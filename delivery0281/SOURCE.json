@@ -1,7 +1,7 @@
 {
   "version": "0.2.81-beta",
   "build": 96,
-  "source_sha256": "40cea48d4ef60ef367e096ea4bef548839a0d59cc84e8282681fcdcbb7d0e59b",
+  "source_sha256": "7cb8f64dab91dd9cc847aaa2348ce50613cb3f3470c81d6eaa9bc1cbbe3d1df9",
   "shell_sha256": "0ab49ebc4687ddcd98b4abab39d3c19351c41b67b8f5aca90f6d67e96ba4ec3a",
   "public_signin_sha256": "e9aea5289d7c8dad42899870ab2f93bb11f382d26056eaead894206b2e7febc3",
   "client_tests": 195,
