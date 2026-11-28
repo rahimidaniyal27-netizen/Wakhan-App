@@ -1,0 +1,14 @@
+{
+  "version": "0.2.81-beta",
+  "build": 96,
+  "package": "app.wakhan.music",
+  "signed": false,
+  "installation": "Requires original release key signing on owner server",
+  "sha256": "a9b68e00deb5df0e17f83b338b0057c3ee633f92d33d550694bd1b87787219eb",
+  "source_sha256": "7cb8f64dab91dd9cc847aaa2348ce50613cb3f3470c81d6eaa9bc1cbbe3d1df9",
+  "shell_sha256": "0ab49ebc4687ddcd98b4abab39d3c19351c41b67b8f5aca90f6d67e96ba4ec3a",
+  "client_tests": 195,
+  "device_verified": false,
+  "backend_update_required": false,
+  "android_certificate_sha256": "eb3eab7d1e1b109187295ebe26e36d7ec4e260c12810f74c2c8114be8dbee1b4"
+}

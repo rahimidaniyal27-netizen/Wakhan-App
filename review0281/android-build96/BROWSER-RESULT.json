@@ -1,0 +1,71 @@
+{
+  "passed": 5,
+  "physical_device": false,
+  "checks": [
+    {
+      "width": 412,
+      "height": 850,
+      "top": 24,
+      "directory": {
+        "canvas": 0,
+        "control": 38,
+        "padding": "0px"
+      },
+      "room_control": 24,
+      "me_control": 38,
+      "shadow_control": 24
+    },
+    {
+      "width": 360,
+      "height": 740,
+      "top": 32,
+      "directory": {
+        "canvas": 0,
+        "control": 46,
+        "padding": "0px"
+      },
+      "room_control": 32,
+      "me_control": 46,
+      "shadow_control": 32
+    },
+    {
+      "width": 430,
+      "height": 930,
+      "top": 48,
+      "directory": {
+        "canvas": 0,
+        "control": 62,
+        "padding": "0px"
+      },
+      "room_control": 48,
+      "me_control": 62,
+      "shadow_control": 48
+    },
+    {
+      "width": 850,
+      "height": 412,
+      "top": 0,
+      "directory": {
+        "canvas": 0,
+        "control": 14,
+        "padding": "0px"
+      },
+      "room_control": 10,
+      "me_control": 14,
+      "shadow_control": 0
+    },
+    {
+      "width": 412,
+      "height": 450,
+      "top": 32,
+      "directory": {
+        "canvas": 0,
+        "control": 46,
+        "padding": "0px"
+      },
+      "room_control": 32,
+      "me_control": 46,
+      "shadow_control": 32
+    }
+  ]
+}

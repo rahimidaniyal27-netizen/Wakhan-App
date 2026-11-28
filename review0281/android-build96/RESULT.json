@@ -1,0 +1,21 @@
+{
+  "ci_run_id": 46186777332,
+  "ci_conclusion": "success",
+  "version": "0.2.81-beta",
+  "build": 96,
+  "unsigned_apk_sha256": "a9b68e00deb5df0e17f83b338b0057c3ee633f92d33d550694bd1b87787219eb",
+  "publisher_sha256": "955c34bfca9e1bf4c4cdd3c30eab48cdf83e7f02044f0a299dc5a93fe56a2638",
+  "tests": {
+    "node": 195,
+    "native_java_geometry": 33,
+    "browser_viewports": 5,
+    "publisher": 7
+  },
+  "full_android_compilation": true,
+  "apk_reopened_and_payload_verified": true,
+  "signed_with_owner_key": false,
+  "published_to_owner_download": false,
+  "physical_device_verified": false,
+  "server_changed": false,
+  "ios_built": false
+}
