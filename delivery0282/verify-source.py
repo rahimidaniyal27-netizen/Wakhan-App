@@ -1,0 +1,16 @@
+import hashlib,json,stat,zipfile
+from pathlib import Path
+root=Path(__file__).resolve().parent
+meta=json.loads((root/'SOURCE.json').read_text());archive=root/'Wakhan-0.2.82-source.zip'
+assert hashlib.sha256(archive.read_bytes()).hexdigest()==meta['source_sha256']
+with zipfile.ZipFile(archive)as z:
+ assert z.testzip()is None
+ assert len(z.infolist())==meta['file_count']
+ for i in z.infolist():
+  p=Path(i.filename);assert not p.is_absolute()and'..'not in p.parts and not stat.S_ISLNK(i.external_attr>>16)
+  assert p.parts[0]=='project'
+ z.extractall('input282')
+p=Path('input282/project');assert hashlib.sha256((p/'public/wakhan-shell.json').read_bytes()).hexdigest()==meta['shell_sha256']
+pkg=json.loads((p/'package.json').read_text());assert pkg['wakhanBuild']==97 and pkg['version']=='0.2.82-beta'
+assert hashlib.sha256((p/'signin-public.json').read_bytes()).hexdigest()==meta['public_signin_sha256']
+print('Reviewed source SHA256, retained playback/photo shell, OAuth settings and build97 verified')
