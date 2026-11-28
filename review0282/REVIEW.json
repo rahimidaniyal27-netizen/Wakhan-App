@@ -1,0 +1,36 @@
+{
+  "public_download_checked": {
+    "version": "0.2.81-beta",
+    "build": 96,
+    "shell_sha256": "0ab49ebc4687ddcd98b4abab39d3c19351c41b67b8f5aca90f6d67e96ba4ec3a",
+    "player_sha256": "3cd3c54702084aeb48f04ca3c2393462605fa7dd5c92efb46fd44ed730043e39"
+  },
+  "reproduced_failures": [
+    "Full build96 API wrapper replaces native YouTube media with null",
+    "Full build96 cinSet wrapper separately replaces native media with null",
+    "Incremental repaint did not reconcile authoritative native pause/resume"
+  ],
+  "current_shell_sha256": "482729a4cf0715920def3d03ef0ba9034d66d54ca8b34550a4d44182910b4efc",
+  "current_player_sha256": "b6a3be2945885167f47b3149eae84f57b391baf22579b207e2603773cee8c25a",
+  "client_tests": 197,
+  "browser_integration": {
+    "passed": [
+      "The complete build96 program reproduces both API-response and cinSet metadata deletion, followed by the inert legacy poster",
+      "The complete corrected salon preserves the API source through its state hook and mounts the native file player",
+      "A real screen-coordinate touch through the full salon CSS and capture handlers starts an actual AAC signal without changing room state",
+      "A subsequent room poll retains native metadata and the playing video element",
+      "Authoritative pause/resume received through real room-state hooks reaches the existing native player"
+    ],
+    "physical_device": false,
+    "real_aac_signal": true
+  },
+  "server_changed": false,
+  "physical_device_verified": false,
+  "android_build_run": 46188205578,
+  "android_build_conclusion": "success",
+  "unsigned_apk_sha256": "1fda39d3d528f50b14c78edde97cfdcad26355877587dd06e40466284bbf9229",
+  "publisher_sha256": "474ce07d7862c763346c65ce924308f8332971b1beb31a8ec97e02ef74a216ec",
+  "owner_signing_pending": true,
+  "android_native_manifest_and_embedded_build": 97,
+  "ci_report_corrected_without_rebuild": true
+}

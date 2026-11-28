@@ -1,0 +1,28 @@
+{
+  "before_shell_sha256": "0ab49ebc4687ddcd98b4abab39d3c19351c41b67b8f5aca90f6d67e96ba4ec3a",
+  "after_shell_sha256": "482729a4cf0715920def3d03ef0ba9034d66d54ca8b34550a4d44182910b4efc",
+  "before_program_sha256": "3cd3c54702084aeb48f04ca3c2393462605fa7dd5c92efb46fd44ed730043e39",
+  "after_program_sha256": "b6a3be2945885167f47b3149eae84f57b391baf22579b207e2603773cee8c25a",
+  "changes": [
+    {
+      "program": "slr3.js",
+      "before": "/* every answer from the server passes here first: a YouTube film loses the server's video-file details, on every path */\nfunction ytNoCopy(){try{if(typeof api!=='function'||api.__ytnc)return;const o=api;const w=async function(){const j=await o.apply(this,arguments);try{const m=j&&j.media;if(m&&m.kind==='native'&&(m.provider==='youtube'||/^[\\w-]{11}$/.test(String(j.vid||''))))j.media=null}catch(e){}return j};w.__ytnc=1;api=w;window.api=w}catch(e){}}\nytNoCopy();\n",
+      "after": "/* Keep server-selected media intact; nativeRoomMedia validates the leased route before use. */\n"
+    },
+    {
+      "program": "slr3.js",
+      "before": "function ytHint(r,c){ytFree();ytRepeat();ytNoCopy();",
+      "after": "function ytHint(r,c){ytFree();ytRepeat();"
+    },
+    {
+      "program": "slr3.js",
+      "before": "const w=function(j){/* a YouTube film never carries an archive film's file details: left over from the film before, they made the whole engine treat YouTube as an archive film */try{if(j&&j.media&&j.media.kind==='native'&&/^[\\w-]{11}$/.test(String(j.vid||'')))j.media=null}catch(e){}",
+      "after": "const w=function(j){"
+    },
+    {
+      "program": "slr3.js",
+      "before": "r.dataset.rows=String(rowsN());setH(r.querySelector('.r-audw'),audH());",
+      "after": "r.dataset.rows=String(rowsN());reNat();setH(r.querySelector('.r-audw'),audH());"
+    }
+  ]
+}

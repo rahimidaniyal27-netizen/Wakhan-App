@@ -17,6 +17,6 @@ with zipfile.ZipFile(source)as z:
  js=b''.join(z.read(n)for n in z.namelist()if n.startswith('assets/public/assets/')and n.endswith('.js'))
  assert b'--wk-android-safe-top'in js and b'WakhanAndroidCanvas'in js
 output.write_bytes(source.read_bytes())
-result=dict(version='0.2.82-beta',build=96,package='app.wakhan.music',signed=False,installation='Requires original release key signing on owner server',sha256=hashlib.sha256(output.read_bytes()).hexdigest(),source_sha256=meta['source_sha256'],shell_sha256=meta['shell_sha256'],client_tests=197,device_verified=False,backend_update_required=False,android_certificate_sha256=meta['android_certificate_sha256'])
+result=dict(version='0.2.82-beta',build=meta['build'],package='app.wakhan.music',signed=False,installation='Requires original release key signing on owner server',sha256=hashlib.sha256(output.read_bytes()).hexdigest(),source_sha256=meta['source_sha256'],shell_sha256=meta['shell_sha256'],client_tests=197,device_verified=False,backend_update_required=False,android_certificate_sha256=meta['android_certificate_sha256'])
 Path('android-build-result.json').write_text(json.dumps(result,indent=2)+'\n')
 print('Verified Android actual manifest, new native edge class, embedded client corrections, release and transparent status config')
