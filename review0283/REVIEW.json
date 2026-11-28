@@ -1,0 +1,10 @@
+{
+  "public_apk_build": 97,
+  "public_shell_sha256": "482729a4cf0715920def3d03ef0ba9034d66d54ca8b34550a4d44182910b4efc",
+  "actual_device_playback": false,
+  "actual_server_response_collected": false,
+  "new_native_build": false,
+  "source_changed": false,
+  "contract_tests_passed": 9,
+  "probe_sha256": "0cd02c0ad04c07814291284a4bbddd05cd72122cbf0e0a22c08a8072b68c6aa7"
+}
