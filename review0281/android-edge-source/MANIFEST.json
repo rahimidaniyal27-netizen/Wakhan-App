@@ -1,0 +1,32 @@
+{
+  "source_only": true,
+  "native_build_created": false,
+  "web_bundle_created": false,
+  "installed_on_phone": false,
+  "required_prior_client_shell_sha256": "0ab49ebc4687ddcd98b4abab39d3c19351c41b67b8f5aca90f6d67e96ba4ec3a",
+  "files": {
+    "capacitor.config.json": "82fba5e415fcf555533b82cae99ee4a22b87b1eebfb9773b0eb19219d2ab93b7",
+    "android/app/src/main/java/app/wakhan/music/MainActivity.java": "18a4c9e5fda9dc15e7a366244a135995970d4b5a89e84e32709612a92a5e4587",
+    "android/app/src/main/java/app/wakhan/music/WakhanLocalePlugin.java": "52313ad7b59aeda5fb4787ee5e3ca24dd2956bc5020729c87312618cf2b02534",
+    "android/app/src/main/java/app/wakhan/music/WakhanEdgeInsets.java": "102e058701e745e9ceda0dcd4531886c7f5b7693f8ff58f6a150d6ea6ec90af7",
+    "src/android-edge.mjs": "ff2809bd615c0e4dfcbf6a022e8ac83279ab06598c078904caaca8e9735b3572",
+    "src/main.mjs": "a7c6c93b1a6091cbf8d38cf90fba23df979a0ae14eabc3161f7f759b6179de0c",
+    "src/edge-canvas.css": "68cc200c5688fe0d9566acc88a156ca8ae132b9735b5c1dd8f3ff24306c6b5d6",
+    "src/ui-insets.css": "70b3fd5e7e6d0dd43eae04ac182a56a9526878759fa0142aa785b73983315dc5",
+    "src/chat-call.mjs": "f1b925403fe10c75ab7ea521694fd0c19e4d57fdfb1210acd706fab3382cec00",
+    "src/auth-view.mjs": "20cac8bbdf9c9538b5974ed6a78ec8b2690801a82aff35cf82ec80ff1d78c82d",
+    "src/chat-stories.mjs": "739a1d61bee1a9d58597e7698265a358ae76a278d950ebd7f7a7678f2dc7b1ba",
+    "src/approved-home.mjs": "23b00f76331f4cf4221f989c633abc92a9d75de4d51a15cc3617d86c9959152f",
+    "src/scroll-doctor.mjs": "17b825885023aae0c2bfc30800c5a137ed32254305dc39e511d7357ef0efb809",
+    "src/native-features.js": "360e350bd1cd8c4abc9b63a4eb464120aca7dcda48479af7325aff164fc95a3f",
+    "src/chat-glass.css": "8f1797d3918eea720e686f04df57d35a888da4ba593160d6c0c6b403a0a5a337",
+    "src/games-controller.mjs": "8893a7192afead612a062162bf1cd81e9f40a8c84b3fa679d84027ac76b5ad78",
+    "src/style.css": "aba24209d817c6104171c9dd27070064042fcbf211389013453985db2aaa0f27",
+    "src/chat2.css": "51275b7811d61fed2920b16848051c3484ff0c2ca0135546ebf10cbe72d2df4b",
+    "src/music-view.mjs": "d2ec68ba075726c840ff561d00a51904e9568f750e7c6ec807d7d0fab0396cde",
+    "src/chat-liquid.css": "4552f6eeea24fbca5a358bef30bda4ddbaf9af9246ec3a086f0d298746027eca",
+    "tests/android-edge.test.mjs": "0897f2ccbc18dbdbcea295627ab1a88fa45e7c443cea478d8fd410bb3a2d05dd",
+    "tests/android-edge.browser.cjs": "e661ca67cb7422de8e740b140ac2c36882becf43ee2af59cd5fac020481ae3bc",
+    "tests/java/app/wakhan/music/EdgeInsetsTest.java": "4ec67f98579878341b6ef1b6d4f6a41905d947d1f648b80668f6c8689781377e"
+  }
+}

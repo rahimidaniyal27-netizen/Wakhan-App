@@ -1,0 +1,433 @@
+/* WAKHAN chat — white liquid glass (approved sample, phase 1). Loaded after every older chat layer. */
+html body :is(#wk-lq,*) .wkchat{
+ --lq-fill:rgba(255,255,255,.055);--lq-fill2:rgba(255,255,255,.1);--lq-line:rgba(255,255,255,.16);--lq-line2:rgba(255,255,255,.3);
+ --lq-text:#fff;--lq-mute:rgba(255,255,255,.58);--lq-green:#4ade80;--lq-blue:#7cc4ff;--lq-danger:#ff8fa3;
+ --lq-shadow:0 10px 30px -14px rgba(0,0,0,.65);
+ --lq-glass:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035));
+ --lq-hi:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.04);
+ background:radial-gradient(120% 60% at 85% 0%,rgba(122,92,255,.28),transparent 60%),radial-gradient(90% 50% at 0% 100%,rgba(40,90,255,.22),transparent 65%),linear-gradient(180deg,#120b2a,#0b0a24 55%,#0a1236)!important;
+ color:var(--lq-text);font-family:Vazirmatn,system-ui,sans-serif;
+}
+html body :is(#wk-lq,*) .wkchat small,html body :is(#wk-lq,*) .wkchat time{color:var(--lq-mute)}
+html body :is(#wk-lq,*) .wkchat svg{stroke-width:1.8}
+/* shared glass recipe */
+html body :is(#wk-lq,*) .wkchat .wc-card,html body :is(#wk-lq,*) .wkchat .wc-lq-tabs,html body :is(#wk-lq,*) .wkchat .wc-search,html body :is(#wk-lq,*) .wkchat .wc-top-tools .wc-icon,html body :is(#wk-lq,*) .wkchat>.wc-header .wc-icon,html body :is(#wk-lq,*) .wkchat .wc-fab,html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap,html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon,html body :is(#wk-lq,*) .wkchat .wc-modal .wc-dialog,html body :is(#wk-lq,*) .wkchat .wc-emoji-panel,html body :is(#wk-lq,*) .wkchat .wc-tile,html body :is(#wk-lq,*) .wkchat .wc-day span{
+ background:var(--lq-glass)!important;border:1px solid var(--lq-line)!important;box-shadow:var(--lq-hi),var(--lq-shadow)!important;
+}
+
+/* ---------- inbox */
+html body :is(#wk-lq,*) .wkchat .wc-lq-head{display:flex!important;align-items:center;justify-content:space-between;gap:10px;padding:14px 4px 6px!important;margin:0!important;position:static!important;background:none!important;border:0!important;flex-direction:row!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-head h1{margin:0;font-size:30px;font-weight:900;letter-spacing:-.3px;color:#fff;line-height:1.2}
+html body :is(#wk-lq,*) .wkchat .wc-lq-head .wc-top-tools{display:flex;gap:8px;position:static!important}
+html body :is(#wk-lq,*) .wkchat .wc-top-tools .wc-icon{width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;border-radius:50%!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-top-tools .wc-icon svg{width:19px;height:19px}
+html body :is(#wk-lq,*) .wkchat .wc-search{border-radius:22px!important;height:44px;margin:8px 0 4px!important}
+html body :is(#wk-lq,*) .wkchat .wc-online-people{display:flex;height:auto!important;max-height:none!important;gap:14px;overflow-x:auto;scrollbar-width:none;padding:12px 2px 8px;margin:2px 0 0;background:none!important;border:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-online-people::-webkit-scrollbar{display:none}
+html body :is(#wk-lq,*) .wkchat .wc-online-people>button{display:flex!important;height:auto!important;min-width:64px!important;flex-direction:column;align-items:center;gap:6px;flex:none;width:64px;padding:0!important;background:none!important;border:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-online-people .wc-avatar{width:60px!important;height:60px!important;font-size:22px!important;box-shadow:0 0 0 2.5px #0f0c2a,0 0 0 4.5px rgba(255,255,255,.85)!important}
+html body :is(#wk-lq,*) .wkchat .wc-online-name{font-size:12px;color:rgba(255,255,255,.82);max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* filter capsule */
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs{position:relative;display:grid!important;grid-template-columns:repeat(4,1fr);height:44px;padding:4px!important;border-radius:22px!important;margin:10px 0 8px!important;overflow:hidden;gap:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs .wc-tabs-track{position:absolute;top:4px;bottom:4px;right:4px;width:calc((100% - 8px)/4)!important;border-radius:18px;background:#fff!important;box-shadow:0 4px 14px -4px rgba(255,255,255,.45)!important;transition:transform .32s cubic-bezier(.2,.8,.2,1);left:auto!important;border:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs button{position:relative;z-index:1;display:flex!important;align-items:center;justify-content:center;gap:5px;font-size:13.5px!important;font-weight:700;color:rgba(255,255,255,.72)!important;background:none!important;border:0!important;min-height:0!important;padding:0!important;box-shadow:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs button.on{color:#120b2a!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs button small{font-size:10.5px;min-width:17px;height:17px;border-radius:9px;display:inline-grid;place-items:center;padding:0 4px;background:rgba(255,255,255,.16);color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs button small:empty{display:none}
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs button.on small{background:#120b2a;color:#fff}
+/* chat rows: no boxes, glass hairline separators */
+html body :is(#wk-lq,*) .wkchat [data-list]{padding-bottom:150px}
+html body :is(#wk-lq,*) .wkchat .wc-thread-row{display:flex!important;align-items:center;gap:12px;width:100%;padding:10px 2px!important;margin:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;text-align:right;position:relative;min-height:74px}
+html body :is(#wk-lq,*) .wkchat .wc-thread-row+.wc-thread-row::before{content:'';position:absolute;top:0;right:68px;left:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.09) 30%,rgba(255,255,255,.09))}
+html body :is(#wk-lq,*) .wkchat .wc-thread-row:active{background:rgba(255,255,255,.04)!important;border-radius:16px!important}
+html body :is(#wk-lq,*) .wkchat .wc-avatar{--wc-hue:265;background:linear-gradient(145deg,hsl(var(--wc-hue) 92% 66%),hsl(calc(var(--wc-hue) + 38) 88% 52%))!important;color:#fff!important;font-weight:800;border:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)!important;position:relative;overflow:visible!important}
+html body :is(#wk-lq,*) .wkchat .wc-avatar img{border-radius:50%}
+html body :is(#wk-lq,*) .wkchat .wc-thread-row .wc-avatar{width:56px!important;height:56px!important;min-width:56px;font-size:21px!important;flex:none}
+html body :is(#wk-lq,*) .wkchat .wc-online-dot{position:absolute;bottom:1px;left:1px;width:14px!important;height:14px!important;border-radius:50%;background:var(--lq-green)!important;box-shadow:0 0 0 2.5px #110c2b!important;border:0!important;right:auto!important;top:auto!important}
+html body :is(#wk-lq,*) .wkchat .wc-thread-row .wc-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+html body :is(#wk-lq,*) .wkchat .wc-row-top,html body :is(#wk-lq,*) .wkchat .wc-row-bottom{display:flex;align-items:center;gap:6px;min-width:0}
+html body :is(#wk-lq,*) .wkchat .wc-row-top b{font-size:15.5px;font-weight:800;min-width:0;overflow:hidden}
+html body :is(#wk-lq,*) .wkchat .wc-row-top b .wc-name{display:flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap}
+html body :is(#wk-lq,*) .wkchat .wc-row-top time{margin-inline-start:auto;font-size:12px;color:var(--lq-mute);white-space:nowrap;direction:ltr}
+html body :is(#wk-lq,*) .wkchat .wc-kind{display:inline-flex;color:rgba(255,255,255,.5)}
+html body :is(#wk-lq,*) .wkchat .wc-kind svg{width:14px;height:14px}
+html body :is(#wk-lq,*) .wkchat .wc-last{flex:1;min-width:0;display:flex!important;align-items:center;gap:4px;font-size:13.5px!important;color:var(--lq-mute)!important;white-space:nowrap;overflow:hidden}
+html body :is(#wk-lq,*) .wkchat .wc-last>span:last-child{overflow:hidden;text-overflow:ellipsis}
+html body :is(#wk-lq,*) .wkchat .wc-last svg{width:15px;height:15px;flex:none;opacity:.8}
+html body :is(#wk-lq,*) .wkchat .wc-last em{font-style:normal;color:rgba(255,255,255,.85);flex:none}
+html body :is(#wk-lq,*) .wkchat .has-unread .wc-last{color:rgba(255,255,255,.86)!important}
+html body :is(#wk-lq,*) .wkchat .wc-last .wc-tick{font-size:11px;letter-spacing:-3px;margin-inline-end:4px;color:rgba(255,255,255,.55)}
+html body :is(#wk-lq,*) .wkchat .wc-last .wc-tick.read{color:var(--lq-blue)}
+html body :is(#wk-lq,*) .wkchat .wc-row-signals{display:flex;align-items:center;gap:6px;flex:none;position:static!important}
+html body :is(#wk-lq,*) .wkchat .wc-row-signals svg{width:15px;height:15px;color:rgba(255,255,255,.45)}
+html body :is(#wk-lq,*) .wkchat .wc-count{min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:#fff!important;color:#120b2a!important;font-size:12px;font-weight:800;display:inline-grid;place-items:center;border:0!important;box-shadow:0 2px 10px -2px rgba(255,255,255,.5)}
+html body :is(#wk-lq,*) .wkchat .wc-thread-row .wc-tier{transform:scale(.85)}
+/* floating new-chat drop */
+html body :is(#wk-lq,*) .wkchat .wc-fab{position:fixed!important;left:20px;right:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 104px);width:58px!important;height:58px!important;min-width:58px!important;border-radius:50%!important;color:#fff!important;z-index:40;top:auto!important}
+html body :is(#wk-lq,*) .wkchat .wc-fab svg{width:22px;height:22px}
+html body :is(#wk-lq,*) .wkchat .wc-fab::after{content:'';position:absolute;inset:6px;border-radius:50%;background:#fff;z-index:-1}
+html body :is(#wk-lq,*) .wkchat .wc-fab{color:#120b2a!important}
+html body :is(#wk-lq,*) .wkchat .wc-request{background:var(--lq-glass)!important}
+
+/* ---------- conversation */
+html body :is(#wk-lq,*) .wkchat>.wc-header:not(.wc-profile-header){margin:8px 0 0!important;padding:6px 8px!important;min-height:62px!important;border-radius:31px!important;background:var(--lq-glass)!important;border:1px solid var(--lq-line)!important;box-shadow:var(--lq-hi),var(--lq-shadow)!important;grid-template-columns:44px minmax(0,1fr) 0!important;gap:6px!important;position:relative;z-index:5}
+html body :is(#wk-lq,*) .wkchat>.wc-header .wc-icon{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;border-radius:50%!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat>.wc-header .wc-title button{display:flex;align-items:center;gap:10px;flex-direction:row;width:100%;justify-content:flex-start;padding:0 4px;background:none;border:0}
+html body :is(#wk-lq,*) .wkchat>.wc-header .wc-title .wc-avatar{width:46px!important;height:46px!important;font-size:18px!important;flex:none}
+html body :is(#wk-lq,*) .wkchat>.wc-header .wc-title b{font-size:16px;font-weight:800;display:block;line-height:1.3}
+html body :is(#wk-lq,*) .wkchat>.wc-header .wc-sub{font-size:12px!important;color:var(--lq-mute)!important;display:block}
+html body :is(#wk-lq,*) .wkchat>.wc-header .wc-sub.is-online{color:var(--lq-green)!important}
+html body :is(#wk-lq,*) .wkchat .wc-day{display:flex;justify-content:center;margin:10px 0 6px;pointer-events:none}
+html body :is(#wk-lq,*) .wkchat .wc-day span{font-size:11.5px;font-weight:700;color:#fff;padding:3px 12px;border-radius:12px;box-shadow:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-divider{color:#fff!important;font-size:12px}
+/* bubbles: mine = white glass on the right, theirs = dark glass on the left */
+html body :is(#wk-lq,*) .wkchat .wc-message{display:flex!important;min-height:0!important;padding:3px 0!important;margin:0 0 4px!important;justify-content:flex-end!important;flex-direction:row!important}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine{justify-content:flex-start!important}
+html body :is(#wk-lq,*) .wkchat .wc-message .wc-bubble{position:relative;max-width:80%;border:1px solid var(--lq-line)!important;box-shadow:var(--lq-hi),0 8px 22px -14px rgba(0,0,0,.7)!important;}
+html body :is(#wk-lq,*) .wkchat .wc-message .wc-bubble:not(.wc-image-bubble){background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05))!important;border-radius:20px 20px 20px 6px!important;padding:9px 13px 6px!important;font-size:14.5px!important;line-height:1.65!important;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-bubble:not(.wc-image-bubble){background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(236,236,255,.92))!important;color:#15112b!important;border-color:rgba(255,255,255,.9)!important;border-radius:20px 20px 6px 20px!important;box-shadow:0 10px 26px -14px rgba(255,255,255,.4)!important}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-bubble .wc-meta time,html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-bubble .wc-meta span{color:rgba(21,17,43,.5)!important}
+html body :is(#wk-lq,*) .wkchat .wc-meta{display:flex;align-items:center;gap:4px;justify-content:flex-end;direction:ltr;font-size:11px;margin-top:1px}
+html body :is(#wk-lq,*) .wkchat .wc-meta time{font-size:11px!important}
+html body :is(#wk-lq,*) .wkchat .wc-tick{font-size:11px;letter-spacing:-3px;color:rgba(255,255,255,.6)}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-tick{color:rgba(21,17,43,.45)!important}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-tick.read{color:#2f7cf6!important}
+html body :is(#wk-lq,*) .wkchat .wc-quote{display:block;width:100%;text-align:right;border-radius:12px!important;padding:6px 10px!important;margin:2px 0 6px!important;background:rgba(255,255,255,.08)!important;border:0!important;border-inline-start:3px solid #fff!important;font-size:12.5px;color:rgba(255,255,255,.75)!important}
+html body :is(#wk-lq,*) .wkchat .wc-quote b{display:block;color:#fff;font-size:12px}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-quote{background:rgba(21,17,43,.06)!important;border-inline-start-color:#6d5cff!important;color:rgba(21,17,43,.65)!important}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-quote b{color:#4b3cd6}
+html body :is(#wk-lq,*) .wkchat .wc-image-bubble{padding:4px!important;border-radius:20px!important;background:var(--lq-glass)!important;overflow:hidden}
+html body :is(#wk-lq,*) .wkchat .wc-image-bubble .wc-media-card,html body :is(#wk-lq,*) .wkchat .wc-image-bubble img{border-radius:16px!important}
+html body :is(#wk-lq,*) .wkchat .wc-image-only .wc-meta{position:absolute;bottom:10px;left:10px;padding:2px 8px;border-radius:10px;background:rgba(0,0,0,.42);backdrop-filter:blur(8px);color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-image-only .wc-meta time,html body :is(#wk-lq,*) .wkchat .wc-image-only .wc-tick{color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-image-bubble .wc-caption{display:block;padding:6px 8px 0;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-voice-player{display:flex!important;align-items:center;gap:9px;min-width:220px;direction:ltr;padding:2px 0}
+html body :is(#wk-lq,*) .wkchat .wc-voice-player>button{width:38px;height:38px;min-width:38px;border-radius:50%!important;background:#fff!important;color:#15112b!important;display:grid;place-items:center;border:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-voice-player>button{background:#15112b!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-voice-player>button svg{width:16px;height:16px;fill:currentColor}
+html body :is(#wk-lq,*) .wkchat .wc-inline-wave{display:flex;align-items:center;gap:2px;flex:1;height:26px}
+html body :is(#wk-lq,*) .wkchat .wc-inline-wave i{display:block;width:2.5px;border-radius:2px;background:currentColor;opacity:.8}
+html body :is(#wk-lq,*) .wkchat .wc-voice-player small{font-size:11.5px!important;color:inherit!important;opacity:.7;direction:ltr}
+html body :is(#wk-lq,*) .wkchat .wc-system{font-size:12px;color:var(--lq-mute)}
+html body :is(#wk-lq,*) .wkchat .wc-sender{color:#c9b8ff!important;font-weight:700}
+/* composer: capsule + detached drop */
+html body :is(#wk-lq,*) .wkchat.wc-full>.wc-compose{background:transparent!important;border:0!important;box-shadow:none!important;padding-top:6px!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form{display:flex!important;align-items:flex-end;gap:8px!important;flex-direction:row!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap{flex:1;display:flex!important;align-items:flex-end;border-radius:26px!important;min-height:50px!important;padding:3px 6px 3px 4px!important;gap:2px!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap textarea{color:#fff;font-size:16px!important;padding:12px 10px 10px!important;min-height:44px!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap textarea::placeholder{font-size:15px!important;color:rgba(255,255,255,.5)}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap>.wc-icon{width:40px!important;min-width:40px!important;height:44px!important;min-height:44px!important;color:rgba(255,255,255,.88)!important;background:none!important;border:0!important;box-shadow:none!important;order:2}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap>.wc-attach{order:3}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap>.wc-attach svg{width:22px;height:22px}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon{width:50px!important;min-width:50px!important;height:50px!important;min-height:50px!important;border-radius:50%!important;color:#120b2a!important;position:relative;flex:none;padding:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#fff;box-shadow:0 4px 14px -4px rgba(255,255,255,.6);z-index:0}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon svg{position:relative;z-index:1;width:20px;height:20px;stroke-width:2.2}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon:disabled{opacity:1}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon:disabled::before{background:rgba(255,255,255,.55)}
+html body :is(#wk-lq,*) .wkchat .wc-form.wc-blank>.wc-send{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-form:not(.wc-blank)>.wc-inline-mic{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-form>.wc-inline-mic[hidden]{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-context{border-radius:18px!important;background:var(--lq-glass)!important;border:1px solid var(--lq-line)!important;margin-bottom:6px!important;}
+html body :is(#wk-lq,*) .wkchat .wc-emoji-panel{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px;border-radius:22px!important;margin:0 0 8px;max-height:212px;overflow-y:auto}
+html body :is(#wk-lq,*) .wkchat .wc-emoji-panel[hidden]{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-emoji-panel button{font-size:25px;height:42px;border-radius:12px;display:grid;place-items:center;padding:0;line-height:1}
+html body :is(#wk-lq,*) .wkchat .wc-emoji-panel button:active{background:rgba(255,255,255,.12)}
+/* menus and sheets */
+html body :is(#wk-lq,*) .wkchat .wc-modal{background:rgba(8,6,24,.45)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-dialog{border-radius:24px!important;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-message-menu .wc-dialog{width:214px!important;padding:6px!important}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-dialog .wc-row{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px!important;border-radius:14px!important;font-size:15px;color:#fff;background:none!important;border:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-dialog .wc-row+.wc-row{border-top:1px solid rgba(255,255,255,.07)!important}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-dialog .wc-row:active{background:rgba(255,255,255,.08)!important}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-option-icon{background:none!important;color:#fff!important;width:24px;height:24px;display:grid;place-items:center;flex:none}
+html body :is(#wk-lq,*) .wkchat .wc-danger,html body :is(#wk-lq,*) .wkchat .wc-danger .wc-option-icon{color:var(--lq-danger)!important}
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-sheet{display:flex!important;align-items:flex-end!important;justify-content:center}
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-sheet .wc-dialog{position:relative!important;width:calc(100% - 20px)!important;max-width:520px;margin:0 10px calc(env(safe-area-inset-bottom,0px) + 10px)!important;border-radius:30px!important;padding:14px 14px 16px!important;top:auto!important;left:auto!important;max-height:70vh;overflow-y:auto}
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-sheet .wc-dialog::before{content:'';display:block;width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.35);margin:0 auto 10px}
+html body :is(#wk-lq,*) .wkchat .wc-dialog-title{display:flex;align-items:center;justify-content:space-between}
+html body :is(#wk-lq,*) .wkchat .wc-dialog-title h3{margin:0 6px;font-size:16px}
+html body :is(#wk-lq,*) .wkchat .wc-sheet-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:6px 2px 4px}
+html body :is(#wk-lq,*) .wkchat .wc-sheet-tile{display:flex!important;flex-direction:column;align-items:center;gap:7px;background:none!important;border:0!important;padding:0!important;min-height:0!important;font-size:12.5px;color:rgba(255,255,255,.85)}
+html body :is(#wk-lq,*) .wkchat .wc-sheet-tile .wc-option-icon{width:60px!important;height:60px!important;border-radius:50%!important;background:var(--lq-glass)!important;border:1px solid var(--lq-line2)!important;box-shadow:var(--lq-hi)}
+html body :is(#wk-lq,*) .wkchat .wc-sheet-tile .wc-option-icon svg{width:24px;height:24px}
+html body :is(#wk-lq,*) .wkchat .wc-forward-list .wc-avatar{width:44px!important;height:44px!important;font-size:17px!important}
+html body :is(#wk-lq,*) .wkchat .wc-forward-list .wc-row{min-height:58px!important}
+html body :is(#wk-lq,*) .wkchat .wc-forward-list .wc-row>svg{margin-inline-start:auto;opacity:.6}
+html body :is(#wk-lq,*) .wkchat .wc-toast{border-radius:18px!important;background:rgba(255,255,255,.95)!important;color:#15112b!important;font-weight:700;border:0!important}
+
+/* ---------- settings and per-chat page */
+html body :is(#wk-lq,*) .wkchat .wc-body h3{font-size:13px!important;font-weight:700;color:var(--lq-mute)!important;margin:20px 10px 8px!important}
+html body :is(#wk-lq,*) .wkchat .wc-card{border-radius:24px!important;padding:4px 6px!important;overflow:hidden}
+html body :is(#wk-lq,*) .wkchat .wc-card>.wc-row,html body :is(#wk-lq,*) .wkchat .wc-card>.wc-settings-row,html body :is(#wk-lq,*) .wkchat .wc-card>.wc-srow{display:flex!important;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 8px!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;color:#fff;text-align:right}
+html body :is(#wk-lq,*) .wkchat .wc-card>*+.wc-row,html body :is(#wk-lq,*) .wkchat .wc-card>*+.wc-settings-row,html body :is(#wk-lq,*) .wkchat .wc-card>*+.wc-srow{border-top:1px solid rgba(255,255,255,.08)!important}
+html body :is(#wk-lq,*) .wkchat .wc-card .wc-option-icon{width:38px!important;height:38px!important;flex:0 0 38px!important;border-radius:12px!important;display:grid;place-items:center;background:rgba(255,255,255,.08)!important;color:#fff!important;border:1px solid rgba(255,255,255,.1)}
+html body :is(#wk-lq,*) .wkchat .wc-card .wc-option-icon svg{width:19px;height:19px}
+html body :is(#wk-lq,*) .wkchat .wc-srow-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+html body :is(#wk-lq,*) .wkchat .wc-srow-text>span{font-size:15px;font-weight:700}
+html body :is(#wk-lq,*) .wkchat .wc-srow-text>small{font-size:12px!important;color:var(--lq-mute)!important;line-height:1.5}
+html body :is(#wk-lq,*) .wkchat .wc-srow>em{font-style:normal;font-size:13px;color:rgba(255,255,255,.7)}
+html body :is(#wk-lq,*) .wkchat .wc-srow>svg:last-child{width:16px;height:16px;opacity:.5}
+html body :is(#wk-lq,*) .wkchat .wc-settings-row input[type=checkbox]{appearance:none;-webkit-appearance:none;width:52px;height:31px;border-radius:16px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);position:relative;flex:none;margin:0;transition:background .2s}
+html body :is(#wk-lq,*) .wkchat .wc-settings-row input[type=checkbox]::after{content:'';position:absolute;top:2px;right:2px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+html body :is(#wk-lq,*) .wkchat .wc-settings-row input[type=checkbox]:checked{background:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-settings-row input[type=checkbox]:checked::after{transform:translateX(-21px);background:#1a1550}
+html body :is(#wk-lq,*) .wkchat .wc-settings-row select{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:6px 10px;font-size:13px;max-width:44%}
+html body :is(#wk-lq,*) .wkchat .wc-settings-row>span:not(.wc-option-icon):not(.wc-srow-text){flex:1;font-size:14.5px}
+html body :is(#wk-lq,*) .wkchat .wc-danger-card .wc-option-icon{background:rgba(255,120,150,.1)!important;color:var(--lq-danger)!important;border-color:rgba(255,120,150,.18)!important}
+html body :is(#wk-lq,*) .wkchat .wc-danger-card .wc-row{color:var(--lq-danger)!important;font-weight:700}
+html body :is(#wk-lq,*) .wkchat .wc-profile-actions{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:10px;width:100%;margin-top:16px}
+html body :is(#wk-lq,*) .wkchat .wc-tile{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;border-radius:20px!important;color:#fff!important;font-size:13px;font-weight:700;padding:8px 4px!important}
+html body :is(#wk-lq,*) .wkchat .wc-tile .wc-option-icon{background:none!important;border:0!important;width:24px!important;height:24px!important;flex:none!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-tile .wc-option-icon svg{width:21px;height:21px}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero .wc-avatar.large{width:118px!important;height:118px!important;font-size:46px!important;box-shadow:0 0 0 3px #120b2a,0 0 0 5px rgba(255,255,255,.85),0 20px 50px -18px hsl(var(--wc-hue) 90% 60%)!important}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero h2{font-size:24px!important;font-weight:900;margin-top:12px!important}
+html body :is(#wk-lq,*) .wkchat .wc-online-people{align-items:flex-start!important;padding:10px 6px 6px!important}
+html body :is(#wk-lq,*) .wkchat .wc-thread-row small.wc-role,html body :is(#wk-lq,*) .wkchat>.wc-header small.wc-role,html body :is(#wk-lq,*) .wkchat .wc-forward-list small.wc-role{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-sheet-grid{grid-template-columns:repeat(auto-fit,82px);justify-content:center;gap:18px}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-sheet-tile .wc-option-icon{width:62px!important;height:62px!important;min-height:62px!important;flex:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-group-message .wc-bubble{order:2}
+html body :is(#wk-lq,*) .wkchat .wc-group-message .wc-message-author{order:3;align-self:flex-end;margin-inline:0 6px!important}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:18px 0 4px!important;margin-top:0!important;overflow:visible}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero .wc-salon-aura,html body :is(#wk-lq,*) .wkchat .wc-profile-hero .wc-salon-orb,html body :is(#wk-lq,*) .wkchat .wc-profile-hero .wc-salon-color-ring{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero .wc-salon-face{margin:0 auto!important;position:relative!important;top:auto!important;transform:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero h2 small.wc-role{display:none}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero p{color:var(--lq-mute)}
+html body :is(#wk-lq,*) .wkchat>.wc-profile-header .wc-icon{width:44px!important;height:44px!important;min-width:44px!important;border-radius:50%!important;background:var(--lq-glass)!important;border:1px solid var(--lq-line)!important;box-shadow:var(--lq-hi)!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero::before,html body :is(#wk-lq,*) .wkchat .wc-profile-hero::after{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero .wc-salon-face{display:grid!important;place-items:center;width:auto!important;height:auto!important;inset:auto!important;margin:0 auto!important;background:none!important;box-shadow:none!important;border:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-profile-hero .wc-salon-face::before,html body :is(#wk-lq,*) .wkchat .wc-profile-hero .wc-salon-face::after{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-sender small.wc-role,html body :is(#wk-lq,*) .wkchat .wc-profile-hero small.wc-role{display:none!important}
+
+/* glass means clear: no frosting on chat surfaces (only the dim layer behind menus blurs) */
+html body :is(#wk-lq,*) .wkchat :is(.wc-card,.wc-lq-tabs,.wc-search,.wc-icon,.wc-fab,.wc-input-wrap,.wc-emoji-panel,.wc-tile,.wc-day span,.wc-bubble,.wc-context,.wc-header){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+/* Telegram-like canvas: the chat wallpaper fills the whole screen, under the status bar, header and composer */
+html body :is(#wk-lq,*) .wkchat.wc-full .wc-thread-stage{isolation:auto!important}
+html body :is(#wk-lq,*) .wkchat.wc-full .wc-thread-stage>.wc-wallpaper{position:fixed!important;inset:0 0 auto 0!important;height:var(--wc-screen,100lvh)!important;z-index:0!important}
+html body :is(#wk-lq,*) .wkchat.wc-full>.wc-header,html body :is(#wk-lq,*) .wkchat.wc-full>.wc-compose{position:relative;z-index:6}
+html body :is(#wk-lq,*) .wkchat.wc-full .wc-thread-stage>.wc-scroll{position:relative;z-index:1}
+/* live recording wave: bars follow the voice level and scroll */
+html body :is(#wk-lq,*) .wkchat .wc-live-wave{display:flex!important;direction:ltr;align-items:center;justify-content:flex-end;gap:2.5px;flex:1;height:32px;overflow:hidden;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-live-wave i{width:3px!important;min-height:3px;border-radius:2px;background:#fff!important;opacity:.95;transition:height .08s linear}
+html body :is(#wk-lq,*) .wkchat .wc-voice-player .wc-inline-wave i{opacity:.38;transition:opacity .15s}
+html body :is(#wk-lq,*) .wkchat .wc-voice-player .wc-inline-wave i.is-played{opacity:1}
+/* reactions */
+html body :is(#wk-lq,*) .wkchat .wc-react-bar{display:flex;justify-content:space-between;gap:2px;padding:4px 4px 8px;margin-bottom:4px;border-bottom:1px solid rgba(255,255,255,.08)}
+html body :is(#wk-lq,*) .wkchat .wc-react-bar button{width:28px;height:34px;font-size:22px;line-height:1;display:grid;place-items:center;border-radius:12px;padding:0;transition:transform .15s}
+html body :is(#wk-lq,*) .wkchat .wc-react-bar button:active{transform:scale(1.3)}
+html body :is(#wk-lq,*) .wkchat .wc-react-bar button.on{background:rgba(255,255,255,.18)}
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-message-menu .wc-dialog{width:252px!important}
+html body :is(#wk-lq,*) .wkchat .wc-reacts{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}
+html body :is(#wk-lq,*) .wkchat .wc-react{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 9px;border-radius:14px;font-size:15px;background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.18)!important;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-react b{font-size:12px;font-weight:800}
+html body :is(#wk-lq,*) .wkchat .wc-react.mine{background:#fff!important;color:#15112b;border-color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-react{background:rgba(21,17,43,.07)!important;border-color:rgba(21,17,43,.1)!important;color:#15112b}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-react.mine{background:#15112b!important;color:#fff;border-color:#15112b!important}
+/* pinned message bar */
+html body :is(#wk-lq,*) .wkchat .wc-pinbar{position:relative;z-index:6;display:flex;align-items:center;gap:6px;margin:8px 0 0;padding:4px 6px 4px 4px;border-radius:20px;background:var(--lq-glass);border:1px solid var(--lq-line);box-shadow:var(--lq-hi)}
+html body :is(#wk-lq,*) .wkchat .wc-pinbar[hidden]{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-pin-open{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:4px 8px;text-align:right;background:none;border:0;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-pin-open>svg{width:18px;height:18px;flex:none}
+html body :is(#wk-lq,*) .wkchat .wc-pin-open span{min-width:0;display:flex;flex-direction:column;line-height:1.35;border-inline-start:2px solid #fff;padding-inline-start:9px}
+html body :is(#wk-lq,*) .wkchat .wc-pin-open b{font-size:12px}
+html body :is(#wk-lq,*) .wkchat .wc-pin-open small{font-size:12.5px!important;color:rgba(255,255,255,.75)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body :is(#wk-lq,*) .wkchat .wc-pinbar .wc-icon{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;color:rgba(255,255,255,.8)}
+html body :is(#wk-lq,*) .wkchat .wc-pinbar .wc-icon svg{width:16px;height:16px}
+/* typing */
+html body :is(#wk-lq,*) .wkchat>.wc-header .wc-sub.is-typing{animation:wcTyping 1.2s ease-in-out infinite}
+@keyframes wcTyping{50%{opacity:.45}}
+html body :is(#wk-lq,*) .wkchat .wc-react-bar button:focus,html body :is(#wk-lq,*) .wkchat .wc-react-bar button:focus-visible{outline:none!important}
+/* ===== Telegram layout: floating glass pieces, messages scroll underneath ===== */
+html body :is(#wk-lq,*) .wkchat.wc-full.wc-full:has(>.wc-tg-head){padding:0!important}
+html body :is(#wk-lq,*) .wkchat.wc-full .wc-thread-stage{flex:1;min-height:0}
+html body :is(#wk-lq,*) .wkchat.wc-full .wc-thread-stage>.wc-scroll{padding:calc(var(--wc-safe-top) + var(--wc-head-h,56px) + 12px) 12px calc(var(--wc-foot-h,72px) + 6px)!important;scroll-padding-bottom:calc(var(--wc-foot-h,72px) + 6px)}
+html body :is(#wk-lq,*) .wkchat.wc-full>.wc-header.wc-tg-head{position:absolute!important;top:calc(var(--wc-safe-top) + 4px)!important;left:10px!important;right:10px!important;margin:0!important;padding:0!important;min-height:0!important;height:auto!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;align-items:center!important;gap:10px!important;direction:ltr!important;z-index:8!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head :is(.wc-tg-back,.wc-title-pill,.wc-head-avatar){background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08))!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 24px -10px rgba(0,0,0,.45)!important;backdrop-filter:blur(10px) saturate(160%)!important;-webkit-backdrop-filter:blur(10px) saturate(160%)!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-tg-back{height:52px!important;min-height:52px!important;width:auto!important;min-width:52px!important;padding:0 12px 0 9px!important;border-radius:26px!important;display:inline-flex!important;align-items:center;gap:6px}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-tg-back svg{width:24px;height:24px;stroke-width:2.2}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-tg-back b{min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:#fff;color:#15112b;font-size:14px;font-weight:800;display:inline-grid;place-items:center}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-title{display:flex!important;justify-content:center!important;min-width:0}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-title-pill{height:52px;max-width:100%;padding:0 22px!important;border-radius:26px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;width:auto!important;text-align:center!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-title-pill>span{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-title-pill b{font-size:16.5px!important;font-weight:800;line-height:1.25!important;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-title-pill b .wc-name{justify-content:center}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-title-pill .wc-sub{font-size:12.5px!important;line-height:1.3!important;color:rgba(255,255,255,.72)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-title-pill .wc-sub.is-online{color:#7dffb0!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-head-avatar{width:52px!important;height:52px!important;min-width:52px;border-radius:50%!important;padding:2px!important;display:grid!important;place-items:center}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-head-avatar .wc-avatar{width:46px!important;height:46px!important;font-size:18px!important}
+html body :is(#wk-lq,*) .wkchat.wc-full .wc-pinbar{position:absolute!important;top:calc(var(--wc-safe-top) + 64px);left:10px;right:10px;margin:0!important;backdrop-filter:blur(10px) saturate(160%);-webkit-backdrop-filter:blur(10px) saturate(160%);background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08))!important}
+/* composer: attach circle | text capsule | mic (send when typing) */
+html body :is(#wk-lq,*) .wkchat.wc-full>.wc-compose{position:absolute!important;left:0!important;right:0!important;bottom:0!important;z-index:8!important;padding:6px 10px max(10px,var(--wc-safe-bottom))!important;margin:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form{direction:ltr!important;gap:9px!important;align-items:flex-end!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon,html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08))!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 24px -10px rgba(0,0,0,.45)!important;backdrop-filter:blur(10px) saturate(160%)!important;-webkit-backdrop-filter:blur(10px) saturate(160%)!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon{width:50px!important;min-width:50px!important;height:50px!important;min-height:50px!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon::before{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-icon svg{width:24px!important;height:24px!important;stroke-width:1.9!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-send{background:#fff!important;color:#15112b!important;border-color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-send svg{stroke-width:2.4!important;width:22px!important;height:22px!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form>.wc-send:disabled{background:rgba(255,255,255,.55)!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap{min-height:50px!important;border-radius:25px!important;padding:2px 4px 2px 16px!important;direction:ltr!important;align-items:flex-end!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap textarea{direction:rtl;text-align:right;padding:12px 4px 11px!important;font-size:17px!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap textarea::placeholder{font-size:17px!important;color:rgba(255,255,255,.55)!important;text-align:right}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap>.wc-emoji{width:42px!important;min-width:42px!important;height:46px!important;color:rgba(255,255,255,.75)!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-input-wrap>.wc-emoji svg{width:24px!important;height:24px!important}
+html body :is(#wk-lq,*) .wkchat .wc-compose .wc-form.wc-recording>.wc-attach{display:none!important}
+/* reactions hang under the bubble edge (approved sample) */
+html body :is(#wk-lq,*) .wkchat .wc-message:has(.wc-reacts){padding-bottom:20px!important}
+html body :is(#wk-lq,*) .wkchat .wc-bubble .wc-reacts{position:absolute;bottom:-16px;left:10px;right:auto;margin:0!important;z-index:3;flex-wrap:nowrap;direction:ltr}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-bubble .wc-reacts{left:auto;right:10px}
+html body :is(#wk-lq,*) .wkchat .wc-bubble .wc-react,html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-bubble .wc-react{height:28px;padding:0 9px;gap:4px;border-radius:14px;font-size:15px;direction:ltr;background:linear-gradient(180deg,rgba(40,34,90,.92),rgba(24,20,60,.92))!important;border:1px solid rgba(255,255,255,.55)!important;color:#fff!important;box-shadow:0 4px 12px -4px rgba(0,0,0,.5)}
+html body :is(#wk-lq,*) .wkchat .wc-bubble .wc-react b{order:-1;font-size:12.5px;font-weight:800}
+html body :is(#wk-lq,*) .wkchat .wc-bubble .wc-react.mine,html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-bubble .wc-react.mine{background:#fff!important;color:#15112b!important;border-color:#fff!important}
+/* ===== 0.2.59 chat additions ===== */
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs{grid-template-columns:repeat(5,1fr)!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs .wc-tabs-track{width:calc((100% - 8px)/5)!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-tabs button{font-size:12.5px!important}
+html body :is(#wk-lq,*) .wkchat .wc-req-btn{position:relative}
+html body :is(#wk-lq,*) .wkchat .wc-req-btn[data-count]:not([data-count=""])::after{content:attr(data-count);position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff5d7a;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1}
+html body :is(#wk-lq,*) .wkchat .wc-req-btn.on{background:#fff!important;color:#120b2a!important}
+/* stories row */
+html body :is(#wk-lq,*) .wkchat .wc-story{display:flex!important;flex-direction:column;align-items:center;gap:6px;flex:none;width:66px;padding:0!important;background:none!important;border:0!important}
+html body :is(#wk-lq,*) .wkchat .wc-story-ring{position:relative;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;padding:3px;background:rgba(255,255,255,.22)}
+html body :is(#wk-lq,*) .wkchat .wc-story.unseen .wc-story-ring{background:conic-gradient(from 210deg,#ffd36e,#ff6f91,#b36bff,#5ac8ff,#ffd36e)}
+html body :is(#wk-lq,*) .wkchat .wc-story-ring.plain{background:none}
+html body :is(#wk-lq,*) .wkchat .wc-story-ring .wc-avatar{width:56px!important;height:56px!important;font-size:21px!important;box-shadow:0 0 0 2.5px #120c2c!important}
+html body :is(#wk-lq,*) .wkchat .wc-story-ring.plain .wc-avatar{box-shadow:0 0 0 2.5px #0f0c2a,0 0 0 4.5px rgba(255,255,255,.85)!important}
+html body :is(#wk-lq,*) .wkchat .wc-story-add-face{background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05))!important}
+html body :is(#wk-lq,*) .wkchat .wc-story-plus{position:absolute;bottom:0;left:0;width:22px;height:22px;border-radius:50%;background:#fff;color:#120b2a;font-style:normal;font-weight:900;font-size:17px;line-height:22px;text-align:center;box-shadow:0 0 0 2.5px #120c2c}
+html body :is(#wk-lq,*) .wkchat .wc-story.me.has .wc-story-plus{display:none}
+/* video, file, location, share cards */
+html body :is(#wk-lq,*) .wkchat .wc-video-card{position:relative;display:block;width:230px;max-width:100%;aspect-ratio:16/10;border-radius:16px;overflow:hidden;background:radial-gradient(120% 90% at 30% 20%,#4b3aa8,#120e2e);border:0;padding:0;color:#fff;margin:2px 0 4px}
+html body :is(#wk-lq,*) .wkchat .wc-video-play{position:absolute;inset:0;margin:auto;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+html body :is(#wk-lq,*) .wkchat .wc-video-play svg{width:24px;height:24px;fill:#fff;stroke:none}
+html body :is(#wk-lq,*) .wkchat .wc-video-play b{font-size:14px}
+html body :is(#wk-lq,*) .wkchat .wc-video-info{position:absolute;left:8px;bottom:8px;display:flex;align-items:center;gap:5px;padding:2px 8px;border-radius:10px;background:rgba(0,0,0,.45);font-size:11.5px;direction:ltr}
+html body :is(#wk-lq,*) .wkchat .wc-video-info svg{width:14px;height:14px}
+html body :is(#wk-lq,*) .wkchat .wc-up-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2)}
+html body :is(#wk-lq,*) .wkchat .wc-up-bar i{display:block;height:100%;background:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-file-card{display:flex;align-items:center;gap:10px;min-width:210px;max-width:100%;padding:4px 2px;background:none;border:0;color:inherit;text-align:right}
+html body :is(#wk-lq,*) .wkchat .wc-file-ic{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#7c6bff,#4b3aa8);color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-file-ic{background:#15112b}
+html body :is(#wk-lq,*) .wkchat .wc-file-ic b{font-size:11px;font-weight:900;letter-spacing:.3px}
+html body :is(#wk-lq,*) .wkchat .wc-file-tx{min-width:0;display:flex;flex-direction:column}
+html body :is(#wk-lq,*) .wkchat .wc-file-tx b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+html body :is(#wk-lq,*) .wkchat .wc-file-tx small{font-size:11.5px!important;color:inherit!important;opacity:.65}
+html body :is(#wk-lq,*) .wkchat .wc-loc-card{display:flex;flex-direction:column;width:240px;max-width:100%;border-radius:16px;overflow:hidden;padding:0;border:0;background:rgba(255,255,255,.06);color:inherit;text-align:right;margin:2px 0 4px}
+html body :is(#wk-lq,*) .wkchat .wc-loc-map{position:relative;height:110px;background:linear-gradient(135deg,#2c5a74 0 30%,#3a7a6a 30% 55%,#2e5f8a 55%),repeating-linear-gradient(0deg,transparent 0 22px,rgba(255,255,255,.18) 22px 24px),repeating-linear-gradient(90deg,transparent 0 30px,rgba(255,255,255,.14) 30px 32px);background-blend-mode:overlay}
+html body :is(#wk-lq,*) .wkchat .wc-loc-pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-70%);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#ff4d6d;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+html body :is(#wk-lq,*) .wkchat .wc-loc-pin svg{width:20px;height:20px}
+html body :is(#wk-lq,*) .wkchat .wc-loc-tx{display:flex;flex-direction:column;padding:8px 10px 2px}
+html body :is(#wk-lq,*) .wkchat .wc-loc-tx small{font-size:11.5px!important;color:inherit!important;opacity:.65}
+html body :is(#wk-lq,*) .wkchat .wc-card-go{display:block;margin:6px 8px 8px;padding:7px;border-radius:12px;background:rgba(255,255,255,.14);font-size:12.5px;font-weight:800;text-align:center}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-loc-card{background:rgba(21,17,43,.06)}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-card-go{background:#15112b;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-share-card{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;width:250px;max-width:100%;padding:4px 0 2px}
+html body :is(#wk-lq,*) .wkchat .wc-share-art{width:54px;height:54px;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(145deg,#8f6bff,#5a3ad8);color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-share-art img,html body :is(#wk-lq,*) .wkchat .wc-share-thumb img{width:100%;height:100%;object-fit:cover}
+html body :is(#wk-lq,*) .wkchat .wc-share-film{grid-template-columns:1fr}
+html body :is(#wk-lq,*) .wkchat .wc-share-thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000}
+html body :is(#wk-lq,*) .wkchat .wc-share-thumb i{position:absolute;inset:0;margin:auto;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.5)}
+html body :is(#wk-lq,*) .wkchat .wc-share-thumb i svg{fill:#fff;stroke:none;width:22px;height:22px}
+html body :is(#wk-lq,*) .wkchat .wc-share-tx{min-width:0;display:flex;flex-direction:column}
+html body :is(#wk-lq,*) .wkchat .wc-share-tx b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body :is(#wk-lq,*) .wkchat .wc-share-tx small{font-size:12px!important;color:inherit!important;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body :is(#wk-lq,*) .wkchat .wc-share-acts{grid-column:1/-1;display:flex;gap:6px;margin-top:6px}
+html body :is(#wk-lq,*) .wkchat .wc-share-acts button{flex:1;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:800;background:rgba(255,255,255,.14);color:inherit;border:0}
+html body :is(#wk-lq,*) .wkchat .wc-share-acts button svg{width:14px;height:14px;fill:currentColor;stroke:none}
+html body :is(#wk-lq,*) .wkchat .wc-share-acts .wc-share-main{background:#fff;color:#15112b}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-share-acts button{background:rgba(21,17,43,.08)}
+html body :is(#wk-lq,*) .wkchat .wc-message.mine .wc-share-acts .wc-share-main{background:#15112b;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-ttl-mark{font-size:10px;opacity:.8}
+/* sheets: eight tiles, pickers, discover */
+html body :is(#wk-lq,*) .wkchat .wc-sheet-grid{grid-template-columns:repeat(4,1fr)!important;gap:16px 6px!important;justify-content:stretch!important}
+html body :is(#wk-lq,*) .wkchat .wc-sheet-tile{font-size:12px!important;text-align:center}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-sheet-tile .wc-option-icon{width:58px!important;height:58px!important;min-height:58px!important}
+html body :is(#wk-lq,*) .wkchat .wc-pick-list{max-height:52vh;overflow-y:auto;margin-top:8px}
+html body :is(#wk-lq,*) .wkchat .wc-pick{gap:10px!important}
+html body :is(#wk-lq,*) .wkchat .wc-pick-art{width:46px;height:46px;flex:none;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+html body :is(#wk-lq,*) .wkchat .wc-pick-art img{width:100%;height:100%;object-fit:cover}
+html body :is(#wk-lq,*) .wkchat .wc-pick .wc-mid{display:flex;flex-direction:column;min-width:0}
+html body :is(#wk-lq,*) .wkchat .wc-pick .wc-mid b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-search{margin:4px 0 8px!important}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-search input{width:100%;padding:0 12px;height:42px;color:#fff;font-size:16px}
+html body :is(#wk-lq,*) .wkchat .wc-modal .wc-primary{width:100%;height:46px;border-radius:23px;background:#fff!important;color:#15112b!important;font-weight:800;margin-top:10px;display:flex;align-items:center;justify-content:center}
+html body :is(#wk-lq,*) .wkchat .wc-disc-row{display:flex;align-items:center;gap:10px;min-height:66px;padding:8px!important}
+html body :is(#wk-lq,*) .wkchat .wc-disc-row .wc-mid{flex:1;min-width:0;display:flex;flex-direction:column}
+html body :is(#wk-lq,*) .wkchat .wc-disc-row .wc-mid small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body :is(#wk-lq,*) .wkchat .wc-disc-row .wc-primary,html body :is(#wk-lq,*) .wkchat .wc-disc-row .wc-secondary{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:800;flex:none}
+html body :is(#wk-lq,*) .wkchat .wc-disc-row .wc-primary{background:#fff!important;color:#15112b!important}
+html body :is(#wk-lq,*) .wkchat .wc-disc-row .wc-secondary{background:rgba(255,255,255,.14)!important;color:#fff!important}
+/* channel: members read only */
+html body :is(#wk-lq,*) .wkchat.wc-readonly .wc-form,html body :is(#wk-lq,*) .wkchat.wc-readonly [data-compose-context]{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-readonly-bar{margin:0 auto;padding:13px 18px;border-radius:25px;text-align:center;font-size:13.5px;font-weight:700;color:rgba(255,255,255,.85);background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+html body :is(#wk-lq,*) .wkchat .wc-readonly-bar[hidden]{display:none!important}
+/* full-screen video */
+.wc-video-view{position:fixed;inset:0;z-index:2147482500;background:#000;display:grid;place-items:center}
+.wc-video-view video{width:100%;max-height:100%}
+.wc-video-view button{position:absolute;top:calc(var(--wk-android-safe-top,env(safe-area-inset-top,0px)) + 12px);right:14px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.15);color:#fff;font-size:26px;line-height:1}
+html body :is(#wk-lq,*) .wkchat .wc-disc-row>.wc-primary,html body :is(#wk-lq,*) .wkchat .wc-disc-row>.wc-secondary{width:auto!important;min-width:0!important;margin:0!important;flex:none!important;display:inline-flex!important;align-items:center}
+html body :is(#wk-lq,*) .wkchat .wc-share-acts button{white-space:nowrap;font-size:12.5px;padding:0 10px}
+html body :is(#wk-lq,*) .wkchat .wc-share-game .wc-share-tx b{white-space:normal}
+
+/* 0.2.60: back capsule stays inside the screen; nothing frosts the wallpaper under the composer */
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-tg-back{margin:0!important;transform:none!important;position:relative!important;inset:auto!important;justify-self:start}
+html body :is(#wk-lq,*) .wkchat .wc-tg-head .wc-head-avatar{margin:0!important;justify-self:end}
+html body :is(#wk-lq,*) .wkchat.wc-full>.wc-compose,html body :is(#wk-lq,*) .wkchat.wc-full>.wc-compose::before,html body :is(#wk-lq,*) .wkchat.wc-full>.wc-compose::after{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;border:0!important}
+html body :is(#wk-lq,*) .wkchat.wc-full .wc-thread-stage,html body :is(#wk-lq,*) .wkchat.wc-full .wc-thread-stage>.wc-scroll{background:transparent!important}
+html body :is(#wk-lq,*) .wkchat.wc-full>.wc-header.wc-tg-head{width:auto!important;max-width:none!important;min-width:0!important}
+/* ===== 0.2.61 Telegram person page ===== */
+html body :is(#wk-lq,*) .wkchat .wc-tg-profile{padding-top:4px}
+html body :is(#wk-lq,*) .wkchat .wc-tg-hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:4px 0 10px}
+html body :is(#wk-lq,*) .wkchat .wc-tg-hero .wc-avatar{width:104px!important;height:104px!important;font-size:42px!important;box-shadow:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-hero h2{font-size:24px!important;font-weight:800;margin:12px 0 2px!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-hero h2 .wc-name{justify-content:center}
+html body :is(#wk-lq,*) .wkchat .wc-tg-hero h2 small.wc-role{display:none}
+html body :is(#wk-lq,*) .wkchat .wc-tg-hero p{margin:0!important;font-size:15px;color:var(--lq-mute)}
+html body :is(#wk-lq,*) .wkchat .wc-tg-hero p.is-online{color:#7dffb0}
+html body :is(#wk-lq,*) .wkchat .wc-tg-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:9px;margin:12px 0 16px}
+html body :is(#wk-lq,*) .wkchat .wc-tg-act{height:64px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;color:#fff!important;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.05))!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-act svg{width:23px;height:23px;stroke-width:1.9}
+html body :is(#wk-lq,*) .wkchat .wc-tg-act span{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.85)}
+html body :is(#wk-lq,*) .wkchat .wc-tg-act:active{background:rgba(255,255,255,.2)!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-info{border-radius:22px;padding:4px 16px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.12);margin-bottom:16px}
+html body :is(#wk-lq,*) .wkchat .wc-info-row{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:11px 0;text-align:right;background:none;border:0;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-info-row small{font-size:12.5px!important;color:rgba(255,255,255,.65)!important}
+html body :is(#wk-lq,*) .wkchat .wc-info-row b{font-size:16px;font-weight:600;color:#8fc4ff}
+html body :is(#wk-lq,*) .wkchat .wc-info-row span{font-size:15px;line-height:1.6}
+html body :is(#wk-lq,*) .wkchat .wc-tg-info>*+*{border-top:1px solid rgba(255,255,255,.08)!important}
+html body :is(#wk-lq,*) .wkchat .wc-info-link{display:block;width:100%;padding:13px 0;text-align:right;background:none;border:0;font-size:16px;color:#8fc4ff}
+html body :is(#wk-lq,*) .wkchat .wc-info-link.danger{color:var(--lq-danger)}
+html body :is(#wk-lq,*) .wkchat .wc-tg-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:4px;border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.12);margin-bottom:10px}
+html body :is(#wk-lq,*) .wkchat .wc-tg-tabs::-webkit-scrollbar{display:none}
+html body :is(#wk-lq,*) .wkchat .wc-tg-tabs button{flex:none;height:36px;padding:0 16px;border-radius:18px;font-size:14px;font-weight:700;color:rgba(255,255,255,.8);background:none;border:0}
+html body :is(#wk-lq,*) .wkchat .wc-tg-tabs button.on{background:rgba(255,255,255,.18);color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-tg-content{min-height:220px;padding-bottom:40px}
+html body :is(#wk-lq,*) .wkchat .wc-tg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;border-radius:14px;overflow:hidden}
+html body :is(#wk-lq,*) .wkchat .wc-tg-cell{position:relative;aspect-ratio:1;padding:0;border:0;background:rgba(255,255,255,.06);overflow:hidden;display:grid;place-items:center;color:#fff}
+html body :is(#wk-lq,*) .wkchat .wc-tg-cell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+html body :is(#wk-lq,*) .wkchat .wc-tg-vid{background:radial-gradient(circle at 30% 20%,#4b3aa8,#120e2e)}
+html body :is(#wk-lq,*) .wkchat .wc-tg-vid svg{width:26px;height:26px;fill:#fff;stroke:none}
+html body :is(#wk-lq,*) .wkchat .wc-tg-vid small{position:absolute;left:6px;bottom:5px;font-size:11px!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-line{padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.07)}
+html body :is(#wk-lq,*) .wkchat .wc-tg-line>small{display:block;margin-bottom:4px;font-size:12px!important}
+html body :is(#wk-lq,*) .wkchat .wc-tg-link{display:flex;align-items:center;gap:12px;padding:10px 4px;color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.07)}
+html body :is(#wk-lq,*) .wkchat .wc-tg-link svg{width:22px;height:22px;flex:none;padding:9px;box-sizing:content-box;border-radius:12px;background:rgba(255,255,255,.1)}
+html body :is(#wk-lq,*) .wkchat .wc-tg-link span{display:flex;flex-direction:column;min-width:0}
+html body :is(#wk-lq,*) .wkchat .wc-tg-link b{font-size:14px;color:#8fc4ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body :is(#wk-lq,*) .wkchat .wc-pf-older{display:block;margin:12px auto 0;height:40px;padding:0 18px;border-radius:20px;background:rgba(255,255,255,.12)!important;color:#fff!important;font-weight:700}
+html body :is(#wk-lq,*) .wkchat .wc-tg-content .wc-primary{width:100%;height:46px;border-radius:23px;background:#fff!important;color:#15112b!important;font-weight:800;margin-top:12px;display:flex;align-items:center;justify-content:center;gap:6px}
+/* «more» popup like Telegram */
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-pop{background:rgba(0,0,0,.25)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-pop .wc-dialog{position:fixed!important;width:250px!important;max-width:calc(100vw - 28px);padding:6px!important;margin:0!important;border-radius:24px!important;background:linear-gradient(180deg,rgba(60,52,96,.9),rgba(34,28,62,.92))!important;backdrop-filter:blur(18px) saturate(150%)!important;-webkit-backdrop-filter:blur(18px) saturate(150%)!important;animation:wcPop .16s ease-out}
+@keyframes wcPop{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:none}}
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-pop .wc-dialog-title{display:none!important}
+html body :is(#wk-lq,*) .wkchat .wc-modal.wc-pop .wc-row{min-height:46px!important;font-size:15px}
+html body :is(#wk-lq,*) .wkchat .wc-tg-hero h2 .wc-name,html body :is(#wk-lq,*) .wkchat .wc-tg-hero h2 .wc-name>span{font-size:24px!important;font-weight:800}
+html body :is(#wk-lq,*) .wkchat .wc-profile-header .wc-icon,html body :is(#wk-lq,*) .wkchat .wc-profile-header [data-action=back]{width:44px!important;height:44px!important;min-width:44px!important;border-radius:50%!important;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08))!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat.wc-profile-page.wc-profile-page.wc-profile-page .wc-profile-header.wc-profile-header .wc-icon.wc-icon.wc-icon{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;border-radius:50%!important;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.08))!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important;color:#fff!important}
+/* 0.2.62: inbox header icons without frames; profile back button below the status bar */
+html body :is(#wk-lq,*) .wkchat .wc-lq-head .wc-top-tools .wc-icon{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;width:40px!important;min-width:40px!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-head .wc-top-tools .wc-icon svg{width:24px!important;height:24px!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-head .wc-req-btn.on{background:none!important;color:#fff!important}
+html body :is(#wk-lq,*) .wkchat .wc-lq-head .wc-req-btn.on::before{content:'';position:absolute;bottom:2px;left:50%;width:16px;height:3px;margin-left:-8px;border-radius:2px;background:#fff}
+html body :is(#wk-lq,*) .wkchat.wc-profile-page.wc-profile-page.wc-profile-page .wc-profile-header.wc-profile-header{padding-top:calc(var(--wc-safe-top) + 6px)!important;margin-top:0!important;top:0!important}

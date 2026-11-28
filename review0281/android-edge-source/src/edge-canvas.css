@@ -1,0 +1,9 @@
+/* Native canvas starts behind the clock; safe-area padding belongs to controls. */
+html:is(.wk-ios,.wk-android-edge) body.wk3-on #view{padding-top:0!important;margin-top:0!important}
+html:is(.wk-ios,.wk-android-edge) body.wk3-on #view [data-wk-page-active]>.wk3{--wk-st:var(--wk-safe-top,var(--wk-android-safe-top,env(safe-area-inset-top,0px)));margin-top:0!important}
+
+html.wk-android-edge body>header{padding-top:calc(12px + var(--wk-android-safe-top,0px))!important}
+/* Directory background reaches y=0; its own controls, rather than #view,
+   clear the status icons. Override the legacy no-header spacer once. */
+html.wk-android-edge body.sl-on:not(.wk47-home) #view{padding-top:0!important;margin-top:0!important}
+html.wk-android-edge body.sl-on #view .sl{padding-top:calc(14px + var(--wk-android-safe-top,0px))!important}
