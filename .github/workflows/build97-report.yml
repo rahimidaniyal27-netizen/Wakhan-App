@@ -1,0 +1,31 @@
+name: Verify and publish Android97 build report
+on:
+  push:
+    branches: [wakhan-audio-salon-review]
+    paths: [.github/workflows/build97-report.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify existing APK and publish the corrected report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download android-0.2.82-beta --pattern 'Wakhan-0.2.82-unsigned.apk' --dir /tmp/wakhan-build97-report
+          python3 - <<'PY'
+          import json,hashlib,zipfile
+          from pathlib import Path
+          p=Path('/tmp/wakhan-build97-report/Wakhan-0.2.82-unsigned.apk')
+          r=json.loads(Path('review0282/android-build-result.json').read_text())
+          assert hashlib.sha256(p.read_bytes()).hexdigest()==r['sha256']
+          with zipfile.ZipFile(p)as z:
+              v=json.loads(z.read('assets/public/wakhan-release.json'))
+              assert v['build']==r['build']==97 and v['version']==r['version']=='0.2.82-beta'
+              assert hashlib.sha256(z.read('assets/public/wakhan-shell.json')).hexdigest()==r['shell_sha256']
+          PY
+          gh release upload android-0.2.82-beta review0282/android-build-result.json --clobber
