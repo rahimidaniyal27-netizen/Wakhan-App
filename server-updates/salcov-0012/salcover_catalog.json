@@ -1,0 +1,218 @@
+[
+{
+"id": "plane",
+"grp": "lux",
+"fa": "پرواز شب",
+"en": "Night flight",
+"credit": "",
+"source": "provided by the owner",
+"sort": 0
+},
+{
+"id": "newyork",
+"grp": "lux",
+"fa": "نیویورک شب",
+"en": "New York night",
+"credit": "King of Hearts · CC BY-SA 4.0",
+"source": "https://commons.wikimedia.org/wiki/File:Midtown_Manhattan_from_Jersey_City_September_2020_HDR.jpg",
+"sort": 1
+},
+{
+"id": "afmosque",
+"grp": "af",
+"fa": "مسجد آبی شب",
+"en": "Blue mosque night",
+"credit": "",
+"source": "provided by the owner",
+"sort": 2
+},
+{
+"id": "herat",
+"grp": "af",
+"fa": "ارگ هرات",
+"en": "Herat citadel",
+"credit": "",
+"source": "provided by the owner",
+"sort": 3
+},
+{
+"id": "bandeamir",
+"grp": "af",
+"fa": "بند امیر",
+"en": "Band-e Amir",
+"credit": "U.S. Department of State · Public domain",
+"source": "https://commons.wikimedia.org/wiki/File:Band-e-Amir_National_Park-9.jpg",
+"sort": 4
+},
+{
+"id": "petra",
+"grp": "won",
+"fa": "پترا",
+"en": "Petra",
+"credit": "",
+"source": "provided by the owner",
+"sort": 5
+},
+{
+"id": "pyramids",
+"grp": "won",
+"fa": "اهرام",
+"en": "Pyramids",
+"credit": "",
+"source": "provided by the owner",
+"sort": 6
+},
+{
+"id": "moai",
+"grp": "won",
+"fa": "موآی",
+"en": "Moai",
+"credit": "",
+"source": "provided by the owner",
+"sort": 7
+},
+{
+"id": "cappa",
+"grp": "won",
+"fa": "کاپادوکیه",
+"en": "Cappadocia",
+"credit": "",
+"source": "provided by the owner",
+"sort": 8
+},
+{
+"id": "balloons",
+"grp": "won",
+"fa": "بالن‌ها",
+"en": "Balloons",
+"credit": "",
+"source": "provided by the owner",
+"sort": 9
+},
+{
+"id": "venice",
+"grp": "won",
+"fa": "ونیز",
+"en": "Venice",
+"credit": "",
+"source": "provided by the owner",
+"sort": 10
+},
+{
+"id": "aurora",
+"grp": "won",
+"fa": "شفق قطبی",
+"en": "Aurora",
+"credit": "",
+"source": "provided by the owner",
+"sort": 11
+},
+{
+"id": "window",
+"grp": "love",
+"fa": "پنجرهٔ طلایی",
+"en": "Golden window",
+"credit": "",
+"source": "provided by the owner",
+"sort": 12
+},
+{
+"id": "rain",
+"grp": "love",
+"fa": "رقص زیر باران",
+"en": "Rain dance",
+"credit": "",
+"source": "provided by the owner",
+"sort": 13
+},
+{
+"id": "rose",
+"grp": "love",
+"fa": "گل سرخ",
+"en": "Red rose",
+"credit": "Laitche · CC BY-SA 4.0",
+"source": "https://commons.wikimedia.org/wiki/File:Red_rose_with_black_background.jpg",
+"sort": 14
+},
+{
+"id": "crown",
+"grp": "art",
+"fa": "تاج",
+"en": "Crown",
+"credit": "",
+"source": "provided by the owner",
+"sort": 15
+},
+{
+"id": "napoleon",
+"grp": "art",
+"fa": "موزه",
+"en": "Museum",
+"credit": "",
+"source": "provided by the owner",
+"sort": 16
+},
+{
+"id": "statue",
+"grp": "art",
+"fa": "اسب‌سوار",
+"en": "Rider",
+"credit": "",
+"source": "provided by the owner",
+"sort": 17
+},
+{
+"id": "mansion",
+"grp": "art",
+"fa": "قصر",
+"en": "Manor",
+"credit": "",
+"source": "provided by the owner",
+"sort": 18
+},
+{
+"id": "shield",
+"grp": "art",
+"fa": "سپر طلایی",
+"en": "Golden shield",
+"credit": "The Metropolitan Museum of Art · Public domain",
+"source": "https://www.metmuseum.org/art/collection/search/32278",
+"sort": 19
+},
+{
+"id": "lion",
+"grp": "ani",
+"fa": "شیر",
+"en": "Lion",
+"credit": "Giles Laurent · CC BY-SA 4.0",
+"source": "https://commons.wikimedia.org/wiki/File:011_The_lion_king_Tryggve_in_the_Serengeti_National_Park_Photo_by_Giles_Laurent.jpg",
+"sort": 20
+},
+{
+"id": "tiger",
+"grp": "ani",
+"fa": "ببر",
+"en": "Tiger",
+"credit": "",
+"source": "provided by the owner",
+"sort": 21
+},
+{
+"id": "cheetah",
+"grp": "ani",
+"fa": "یوزپلنگ",
+"en": "Cheetah",
+"credit": "",
+"source": "provided by the owner",
+"sort": 22
+},
+{
+"id": "serval",
+"grp": "ani",
+"fa": "سروال",
+"en": "Serval",
+"credit": "",
+"source": "provided by the owner",
+"sort": 23
+}
+]
