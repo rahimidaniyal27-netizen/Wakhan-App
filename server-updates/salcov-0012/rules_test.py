@@ -46,7 +46,9 @@ def h(fn):
         uid = request.headers.get('X-U')
         if not uid: return web.json_response({'ok': False, 'err': 'auth'}, status=401)
         try: out = await fn(request, int(uid))
-        except MeError as e: return web.json_response({'ok': False, 'err': e.args[0] if e.args else 'x'}, status=e.args[1] if len(e.args) > 1 else 400)
+        except MeError as e:
+            st = getattr(e, 'status', None) or (e.args[1] if len(e.args) > 1 and isinstance(e.args[1], int) else 400)
+            return web.json_response({'ok': False, 'err': getattr(e, 'code', None) or (e.args[0] if e.args else 'x')}, status=st)
         return web.json_response(out) if isinstance(out, dict) else out
     return handler
 
