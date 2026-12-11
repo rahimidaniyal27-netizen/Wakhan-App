@@ -13,6 +13,9 @@ echo "## push: class, send(), key()"
 grep -n "\.push *=\|self\.push=\|class .*Push\|def send(self\|def key(self" --include=*.py -r . 2>/dev/null | grep -v "/data/\|/cache/\|/web/" | cut -c1-170 | head -20
 echo "## kinds sent with push.send"
 grep -ho "push\.send([^)]\{0,90\}" --include=*.py -r . 2>/dev/null | sed "s/[[:space:]]\+/ /g" | sort | uniq -c | head -25
+echo "## me.n (namespace for the shop)"
+grep -n "self\.n *=\|self\.n, *self\.db\|self\.me, *self\.n" wakhan_me.py wakhan_shop.py 2>/dev/null | cut -c1-170 | head -6
+grep -rn "Me(\|wakhan_me\.install\|import wakhan_me" --include=*.py . 2>/dev/null | grep -v "/data/\|/cache/\|/web/" | cut -c1-170 | head -6
 echo "## preferences fields"
 grep -n "^FIELDS" native_preferences.py 2>/dev/null
 grep -n "async def send" -A4 native_preferences.py 2>/dev/null | cut -c1-200
