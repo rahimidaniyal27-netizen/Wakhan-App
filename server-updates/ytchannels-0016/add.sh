@@ -27,8 +27,8 @@ async def main():
             if not it:
                 print('NOT FOUND:', ref); continue
             cid, title = str(it['id']), str((it.get('snippet') or {}).get('title') or '')[:60]
-            sh.db.execute('INSERT INTO wkyt_channels(id,cat,title,on_,added,fetched) VALUES(?,?,?,1,strftime("%s","now"),0) '
-                          'ON CONFLICT(id) DO UPDATE SET cat=excluded.cat,title=excluded.title,on_=1', (cid, cat, title))
+            sh.db.execute('INSERT INTO wkyt_channels(id,cat,title,on_,added,fetched) VALUES(?,?,?,1,?,0) '
+                          'ON CONFLICT(id) DO UPDATE SET cat=excluded.cat,title=excluded.title,on_=1', (cid, cat, title, int(__import__('time').time())))
             sh.db.commit()
             print('added: %s · %s · %s' % (title, cat, cid))
         except MeError as e:
