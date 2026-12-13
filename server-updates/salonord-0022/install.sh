@@ -59,7 +59,7 @@ sleep 4
 LOG=$(journalctl -u "$SVC" --since "-60 sec" --no-pager 2>/dev/null)
 GL=$(echo "$LOG" | grep -o 'wakhan salon order: rules, timeouts and log (gate [^)]*)' | tail -1)
 [ -n "$GL" ] || rollback "salon order module not loaded (log: $(echo "$LOG" | grep -o 'wakhan salon order: .*' | tail -1))"
-echo "$GL" | grep -q "gate not found" && rollback "the salon chat check was not found, so the rules could not work"
+echo "$GL" | grep -q "gate not found" && rollback "the hall chat check was not found, so the rules could not work"
 for pair in "wakhan_archshelf.py|wakhan archive shelves:" "wakhan_saldoor.py|wakhan salon door:" "wakhan_salcard.py|wakhan salon cards:" "wakhan_ytfeed.py|wakhan youtube: search" "wakhan_seatcap.py|wakhan seat cap:" "wakhan_homewhere.py|wakhan home where:" "wakhan_salonlevel.py|wakhan salon level: levels 1-15"; do
   f=${pair%%|*}; m=${pair#*|}; [ -e "$A/$f" ] || continue
   [ "$(echo "$LOG" | grep -c "$m" || true)" -ge 1 ] || rollback "an earlier module is not loaded any more ($m)"; done

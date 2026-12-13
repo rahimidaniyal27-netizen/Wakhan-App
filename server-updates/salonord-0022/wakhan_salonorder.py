@@ -3,7 +3,7 @@
 GET  /api/app/salon/order?code=          -> {ok, manage, role, rules:{on, words, auto, slow, links, newbie}, timeouts:{uid: until}, stats:{hidden, muted}, log:[...]}
 POST /api/app/salon/order                {code, on?, words?, auto?, slow?, links?, newbie?}   owner or admins
 POST /api/app/salon/order/timeout        {code, uid, secs}   secs 0 = open the chat again, -1 = until the salon empties (max 12 h)
-The room chat is checked through the salon's own chat gate (the same place the old «close chat» is enforced):
+The room chat is checked inside the hall's permission check WM_HALL51.allowed(code, uid, 'chat') (where the salon's «close chat» is enforced too):
   timeout       -> err 'order_muted'
   banned word   -> err 'order_word' (message not sent; auto mute when set)
   slow chat     -> err 'slow'
@@ -12,7 +12,7 @@ The room chat is checked through the salon's own chat gate (the same place the o
 The owner, admins and the playback helper are never limited by the rules (a timeout still applies to admins only when the owner set it).
 Order log: this module's actions, plus roles / remove / ban / unban / off-seat seen on their own endpoints.
 """
-import asyncio, contextvars, functools, inspect, json, re, time, datetime
+import asyncio, contextvars, json, re, time, datetime
 
 from aiohttp import web
 
@@ -239,48 +239,35 @@ class SalonOrder:
         return None
 
     def hook(self):
-        """wrap the salon's chat gate: the method that answers 'salon_chat_off' for a closed chat"""
+        """wrap the hall's own permission check (WM_HALL51.allowed(code, uid, what)), the same place the salon closes a chat"""
+        if self.done.get('gate'):
+            return                      # wrapped once; never wrap a second time
         s = self.salon()
-        if s is None or 'gate' in self.done:
+        n = getattr(s, 'n', None) or {}
+        hall = n.get('WM_HALL51') if hasattr(n, 'get') else None
+        if hall is None or not callable(getattr(hall, 'allowed', None)):
             return
-        cls = type(s)
-        for name, fn in list(vars(cls).items()):
-            if not callable(fn) or name.startswith('__'):
-                continue
-            try:
-                src = inspect.getsource(fn)
-            except Exception:
-                continue
-            if "'salon_chat_off'" not in src or "what" not in src:
-                continue
-            try:
-                sig = inspect.signature(fn)
-            except Exception:
-                continue
-            ps = list(sig.parameters)
-            if 'code' not in ps or 'uid' not in ps or 'what' not in ps:
-                continue
-            me = self
+        old = hall.allowed
+        if getattr(old, 'wko', False):
+            self.done['gate'] = 'hall51.allowed'
+            return
+        me = self
 
-            def make(orig, sig):
-                @functools.wraps(orig)
-                def gate(this, *a, **k):
-                    r = orig(this, *a, **k)
-                    if r:
-                        return r
-                    try:
-                        b = sig.bind(this, *a, **k).arguments
-                        if b.get('what') == 'chat':
-                            e = me.check(b.get('code'), b.get('uid'))
-                            if e:
-                                return e
-                    except Exception:
-                        pass
-                    return r
-                return gate
-            setattr(cls, name, make(fn, sig))
-            self.done['gate'] = name
-            return
+        def allowed(code, uid, what, *a, **k):
+            r = old(code, uid, what, *a, **k)
+            if r is None and what == 'chat':
+                try:
+                    e = me.check(code, uid)
+                    if e:
+                        return e
+                except Exception:
+                    pass
+            return r
+        allowed.wko = True
+        if getattr(old, 'wks', False):
+            allowed.wks = True          # the salon's own wrapper is already inside; keep its mark so it does not wrap again
+        hall.allowed = allowed
+        self.done['gate'] = 'hall51.allowed'
 
     # ---------- middleware: the text being sent, and the order log for actions on other endpoints
     def middleware(self):

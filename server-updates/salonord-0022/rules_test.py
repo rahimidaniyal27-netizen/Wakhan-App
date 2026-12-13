@@ -18,17 +18,28 @@ class Hall:
     def info(self, code, viewer): return {'name': code} if code in ('A', 'B') else None
 
 
+class Hall51:
+    closed = set()
+    def __init__(self):
+        def allowed(code, uid, what):
+            if what == 'chat' and (code, uid) in Hall51.closed:
+                return 'salon_chat_off'
+            return None
+        allowed.wks = True
+        self.allowed = allowed
+
+
+H51 = Hall51()
+
+
 class Salon:
     hall = Hall()
-    n = {'CIN': {'r:A': {'seats': [{'id': 1}, {'id': 5}]}}, 'CV': {'r:A': {'m': {'6': {}, '7': {}}}}}
-    closed = set()
+    n = {'CIN': {'r:A': {'seats': [{'id': 1}, {'id': 5}]}}, 'CV': {'r:A': {'m': {'6': {}, '7': {}}}}, 'WM_HALL51': H51}
+    closed = Hall51.closed
     def visible(self, code, viewer, info=None): return True
     def person(self, uid, viewer): return {'id': uid, 'name': 'P%d' % uid}
     def q(self, sql, *a): return db.execute(sql, a).fetchall()
-    def gate(self, code, uid, what='chat'):
-        if what == 'chat' and (code, uid) in self.closed:
-            return 'salon_chat_off'
-        return None
+    def gate(self, code, uid, what='chat'): return H51.allowed(code, uid, what)
 
 
 class Shop:
@@ -43,7 +54,7 @@ def check(name, cond):
 
 shop = Shop(); m = SO.SalonOrder(shop); m.init(); m.hook()
 S = shop.salcard.salon
-check('gate found', m.done.get('gate') == 'gate')
+check('hall check wrapped once, salon mark kept', m.done.get('gate') == 'hall51.allowed' and H51.allowed.wko and H51.allowed.wks and (m.hook() or True) and H51.allowed.wko)
 def send(code, uid, text):
     tok = SO.CUR.set(text)
     try: return S.gate(code, uid, 'chat')
