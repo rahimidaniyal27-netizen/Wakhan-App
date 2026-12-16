@@ -1,0 +1,76 @@
+name: Wakhan 0.2.86 languages and RTL (iPhone)
+on:
+  push:
+    branches: [wakhan-0.2.86]
+    paths: [.github/workflows/delivery-0286.yml, delivery0286/**]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: delivery-0286-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify source and unpack
+        run: |
+          python3 - <<'PY'
+          import hashlib,zipfile
+          from pathlib import Path
+          p=Path('delivery0286/Wakhan-0.2.86-source.zip')
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='c8d782a520cf0d3c523669a9ea013046fa04e99bc181470595601d9aed43923f'
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              z.extractall('input286')
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build iPhone client
+        working-directory: input286/project
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          npm test
+          bash ios-assets/build-ios.sh
+          python3 - <<'PY'
+          import hashlib,json,plistlib,zipfile
+          from pathlib import Path
+          p=Path('Wakhan-0.2.86-beta.ipa')
+          shell=hashlib.sha256(Path('public/wakhan-shell.json').read_bytes()).hexdigest()
+          assert shell=='4dc806720db72958340fd708579fcf52f1a10dbd67b71c144ad04cddcc66c037'
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              info=next(n for n in z.namelist() if n.count('/')==2 and n.endswith('.app/Info.plist'))
+              v=plistlib.loads(z.read(info))
+              assert v['CFBundleIdentifier']=='app.wakhan.music'
+              assert v['CFBundleShortVersionString']=='0.2.86' and str(v['CFBundleVersion'])=='101'
+              base=info.rsplit('/',1)[0]
+              binary=z.read(base+'/'+v['CFBundleExecutable'])
+              for marker in (b'wakhanKeyboardFrame',b'supportedInterfaceOrientations'):assert marker in binary,marker
+              assert hashlib.sha256(z.read(base+'/public/wakhan-shell.json')).hexdigest()==shell
+              b=json.loads(z.read(base+'/public/wakhan-shell.json'))
+              assert "WM15_VER='d7cbfd66cead'" in json.dumps(b)
+              for l in 'ar de en es fa fr hi id ps pt ru tr ur uz zh'.split():assert base+'/public/i18n/'+l+'.json' in z.namelist(),l
+              rel=json.loads(z.read(base+'/public/wakhan-release.json'));assert rel['version']=='0.2.86-beta' and rel['build']==101
+              js=b''.join(z.read(n) for n in z.namelist() if n.startswith(base+'/public/assets/index-') and n.endswith('.js'))
+              assert b'https://music.kabulcafe.uk' in js and b'2.31.72.140' not in js
+          Path('ios-build-result.json').write_text(json.dumps({'version':'0.2.86-beta','build':101,'signed':False,'installation':'Sideloadly','sha256':hashlib.sha256(p.read_bytes()).hexdigest()},indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wakhan-iPhone-0.2.86-build101
+          path: |
+            input286/project/Wakhan-0.2.86-beta.ipa
+            input286/project/ios-build-result.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish the IPA as a release (direct download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          F=input286/project/Wakhan-0.2.86-beta.ipa
+          gh release delete "ios-0.2.86-beta" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "ios-0.2.86-beta" "$F" --target "$GITHUB_SHA" --prerelease --title "Wakhan 0.2.86 (iPhone, for Sideloadly)" --notes "15 languages with right-to-left and left-to-right layouts fixed across chat, salon, games, home and music"

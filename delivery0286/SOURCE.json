@@ -1,0 +1,11 @@
+{
+  "version": "0.2.86-beta",
+  "build": 101,
+  "source_sha256": "c8d782a520cf0d3c523669a9ea013046fa04e99bc181470595601d9aed43923f",
+  "shell_sha256": "4dc806720db72958340fd708579fcf52f1a10dbd67b71c144ad04cddcc66c037",
+  "public_signin_sha256": "e9aea5289d7c8dad42899870ab2f93bb11f382d26056eaead894206b2e7febc3",
+  "client_tests": 216,
+  "backend_update_required": false,
+  "android_certificate_sha256": "eb3eab7d1e1b109187295ebe26e36d7ec4e260c12810f74c2c8114be8dbee1b4",
+  "file_count": 1050
+}
