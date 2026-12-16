@@ -14,7 +14,7 @@ set -Eeuo pipefail
 # A (app folder) is found from the running service below (step 0a); WK_A overrides it
 SVC=wakhan-app
 PORT=10010
-PIN="__PIN__"                                                                                      # full 40-char commit sha, filled in before the owner sees the script
+PIN="89133faae6f452b33a7698ac7604150b0d2db99f"                                                                                      # full 40-char commit sha, filled in before the owner sees the script
 BASE="https://raw.githubusercontent.com/rahimidaniyal27-netizen/wakhan-app/$PIN/server-updates/games-0003"
 declare -A NEWSHA=( [common.py]="b18413a8e0de84b84a85026933cd8dfaee302f8973c98d36933306ed406ca79f" [ludo.py]="617a3f6d8c96458792fea20f2d3426f0c3dc8a65ebb963a8ee9d92a509743a2b" [service.py]="d135f9ac6c4c2dc99cc1d1e5a2241f3bda4850b3a6931c4f12f312e62682f51f" [coins.py]="ea40da262443fc3fb5af5ccba6067ff1bd99d9c62a2d9f96784ba83e64f33e26" [social.py]="417828f706fb38e70e06b069a8138371eff13b469fcdcf12a4c70f8132d52bfc" )
 CHANGED="common.py ludo.py service.py coins.py social.py"      # all five are written
