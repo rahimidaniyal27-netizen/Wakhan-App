@@ -3,8 +3,8 @@
 set -uo pipefail
 APP=/opt/wakhan-musicbot
 SVC=wakhan-musicbot
-COMMIT=be5d9bb34b7cd8834c291edf553c4c0b897099c3
-SHA=bdcd830db8c31a55534198c1b2ebbc19fbc0c0b0d53ef4ededf78939397a7b9a
+COMMIT=c99e7fbe24eba83bfcdae2297e324b456ec7a794
+SHA=27ed0086a13816b795e940f81ac3b0d2ec3b0521bbb3de6cc437b3c3b1ff6956
 URL="https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App/$COMMIT/musicbot-core.tgz"
 NEW="$APP/releases/core-${COMMIT:0:8}"
 LOG="$APP/logs/musicbot.log"
