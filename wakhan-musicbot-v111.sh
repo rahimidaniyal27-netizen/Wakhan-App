@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Wakhan Music 1.0.11 — emoji uploader fixed (radio becomes nr 46), fast emoji refresh; 1.0.10 — auto loudness to the Hi-Fi target (256k, limiter), custom radio emoji (46); 1.0.9 — real «تنظیم صدا» (in-stream), sound modes removed, «📻 رادیو» auto-DJ; 1.0.8 — background work at lowest CPU priority, one-studio-song search; 1.0.7 — original quality in normal mode, no in-call seek (stream-copied files), closed-VC request plays now, volume/configure/in-call commands; 1.0.6 — sound modes pre-rendered (no filter inside the call), «پایان» never blocked, freeze detector + trace logs; 1.0.5: calm halo + hole, stale end ignored; short titles; detached call events; mode menu, GIF rhythm; call timeouts; sound modes, new caption card, our emoji on every message (+16), thumbnail fallback. Backup + automatic rollback.
+# Wakhan Music 1.0.11 — emoji uploader fixed (radio becomes nr 46), fast emoji refresh, Premium Opus 256k (itag 774) preferred; 1.0.10 — auto loudness to the Hi-Fi target (256k, limiter), custom radio emoji (46); 1.0.9 — real «تنظیم صدا» (in-stream), sound modes removed, «📻 رادیو» auto-DJ; 1.0.8 — background work at lowest CPU priority, one-studio-song search; 1.0.7 — original quality in normal mode, no in-call seek (stream-copied files), closed-VC request plays now, volume/configure/in-call commands; 1.0.6 — sound modes pre-rendered (no filter inside the call), «پایان» never blocked, freeze detector + trace logs; 1.0.5: calm halo + hole, stale end ignored; short titles; detached call events; mode menu, GIF rhythm; call timeouts; sound modes, new caption card, our emoji on every message (+16), thumbnail fallback. Backup + automatic rollback.
 set -uo pipefail
 APP=/opt/wakhan-musicbot
 SVC=wakhan-musicbot
-COMMIT=60a1bd2d0ec3005aced6c33d9fa404ef05ecd322
-SHA=9e05e10c478dfa9769ac617bd0882f0061003fa94b31c3968c0fd956717b7903
+COMMIT=05a064e19d8a1ff5d9f7d4140686f5ccd23ea88a
+SHA=4285149e0a1aa8e9ece6d36e455403600c0e6fb9d6b4b7009c63f94e31e7a04d
 URL="https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App/$COMMIT/musicbot-core.tgz"
 NEW="$APP/releases/core-${COMMIT:0:8}"
 LOG="$APP/logs/musicbot.log"
