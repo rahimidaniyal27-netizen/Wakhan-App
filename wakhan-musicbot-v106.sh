@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# Wakhan Music 1.0.6 — sound modes pre-rendered (no filter inside the call), «پایان» never blocked, freeze detector + trace logs; 1.0.5: calm halo + hole, stale end ignored; short titles; detached call events; mode menu, GIF rhythm; call timeouts; sound modes, new caption card, our emoji on every message (+16), thumbnail fallback. Backup + automatic rollback.
+set -uo pipefail
+APP=/opt/wakhan-musicbot
+SVC=wakhan-musicbot
+COMMIT=b452113f717a344ef1593ac7b2a3e0c9fc768f99
+SHA=25259a1517c6e9699b9a10df3811a69ee5af18bfadf9a8bc3730eb71f36b09b3
+URL="https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App/$COMMIT/musicbot-core.tgz"
+NEW="$APP/releases/core-${COMMIT:0:8}"
+LOG="$APP/logs/musicbot.log"
+Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
+out=()
+say(){ out+=("$1"); }
+finish(){
+  echo; echo "${Y}▼▼▼ از اینجا کپی کن ▼▼▼${N}"
+  printf '%s\n' "${out[@]}"
+  echo "${Y}▲▲▲ تا اینجا ▲▲▲${N}"
+}
+trap finish EXIT
+[ "$(id -u)" = 0 ] || { say "FAIL run as root"; exit 1; }
+cd "$APP" || { say "FAIL no app dir"; exit 1; }
+[ -L "$APP/current" ] || { say "FAIL current is not a symlink"; exit 1; }
+
+OLD=$(readlink -f "$APP/current")
+say "old=$(basename "$OLD")"
+while IFS= read -r l; do say "lastfail: $l"; done < <(grep -E "play failed|fetch failed|panel.art|leave_call timeout|play timeout|stream ended|STALL" "$APP/logs/musicbot.log" 2>/dev/null | tail -6 | cut -c12-190 | sed -E 's/[0-9]{6,}:[A-Za-z0-9_-]{30,}/<redacted>/g')
+[ -d "$OLD" ] || { say "FAIL current release missing"; exit 1; }
+
+# 1) download + verify (no auth header)
+TMP=$(mktemp -d)
+curl --proto '=https' --tlsv1.2 -fsSL --max-time 120 -o "$TMP/b.tgz" "$URL" || { say "FAIL download"; rm -rf "$TMP"; exit 1; }
+echo "$SHA  $TMP/b.tgz" | sha256sum -c --quiet - || { say "FAIL sha256"; rm -rf "$TMP"; exit 1; }
+say "bundle=OK"
+
+# 2) unpack into a NEW release dir (old one stays untouched = backup)
+if [ "$NEW" != "$OLD" ]; then
+  rm -rf "$NEW.tmp" && mkdir -p "$NEW.tmp" && tar xzf "$TMP/b.tgz" -C "$NEW.tmp" \
+    || { say "FAIL unpack"; rm -rf "$NEW.tmp" "$TMP"; exit 1; }
+  chown -R --reference="$OLD" "$NEW.tmp"
+  rm -rf "$NEW" && mv "$NEW.tmp" "$NEW"
+fi
+rm -rf "$TMP"
+
+# 2b) numpy + opencv-headless for the animation, into the venv the service uses (venv4)
+V4="$APP/venv4"
+[ -x "$V4/bin/python" ] || { say "FAIL venv4 missing"; [ "$NEW" != "$OLD" ] && rm -rf "$NEW"; exit 1; }
+if ! "$V4/bin/python" -c "import numpy, cv2" 2>/dev/null; then
+  ERR=$(UV_NO_CONFIG=1 UV_CACHE_DIR=/root/.cache/uv-wkmusic "$APP/bin/uv" pip install -q --python "$V4/bin/python" numpy opencv-python-headless 2>&1) \
+    || { say "FAIL deps: $(echo "$ERR" | tail -1 | cut -c1-150)"; [ "$NEW" != "$OLD" ] && rm -rf "$NEW"; exit 1; }
+  chown -R --reference="$APP/venv" "$V4"
+fi
+say "deps=$("$V4/bin/python" -c 'import numpy,cv2;print("numpy",numpy.__version__,"cv2",cv2.__version__)' 2>&1 | tail -1)"
+
+# 3) preflight as the bot user: resolve + yt-dlp local copy + decode (nothing switched yet)
+PF=$(cd "$NEW" && sudo -u wkmusic env WKMUSIC_BASE="$APP" timeout 120 "$V4/bin/python" -u - <<'PY' 2>&1 | grep -v '^WARNING' | tail -9
+import asyncio, glob, os, subprocess, tempfile, time
+from app.core.panel_art import render_panel
+d = tempfile.mkdtemp(dir="/opt/wakhan-musicbot/cache")
+cover = os.path.join(d, "c.jpg")
+subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=600x600", "-frames:v", "1", cover], check=False)
+aud = sorted(glob.glob("/opt/wakhan-musicbot/cache/media/*.webm"), key=os.path.getmtime)[-1:] or [None]
+async def go():
+    for i in range(2):
+        t = time.time()
+        ok = await render_panel(cover, os.path.join(d, f"o{i}.mp4"), 15, audio_src=aud[0])
+        sz = os.path.getsize(os.path.join(d, f"o{i}.mp4")) / 1048576 if ok else 0
+        print(f"PF render{i}={'OK' if ok else 'FAIL'} {time.time()-t:.1f}s {sz:.2f}MB audio={'yes' if aud[0] else 'no'}")
+asyncio.run(go())
+from app.core import hifi
+from app.utils import diag                      # freeze detector importable
+import app.main                                 # whole bot imports with this venv
+src = os.path.join(d, "clip.webm")
+if aud[0]:
+    subprocess.run(["ffmpeg", "-v", "error", "-t", "40", "-i", aud[0], "-vn", "-c:a", "copy", src], check=False)
+if not os.path.isfile(src):
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=f=90:d=40", "-ac", "2", "-c:a", "libopus", src], check=False)
+async def fx():
+    for m in ("bass", "slowed", "sped", "lofi", "gain"):
+        t = time.time()
+        ok = await hifi.render_fx(src, os.path.join(d, m + ".webm"), hifi.fx_filter(m, {"input_i": -20, "input_tp": -6}))
+        print(f"PF mode {m}={'OK' if ok else 'FAIL'} {40/max(0.01, time.time()-t):.0f}x")
+asyncio.run(fx())
+subprocess.run(["rm", "-rf", d])
+PY
+)
+while IFS= read -r l; do say "$l"; done <<< "$PF"
+if ! grep -q "PF render1=OK" <<< "$PF" || grep -q "PF mode .*=FAIL" <<< "$PF" || [ "$(grep -c "PF mode .*=OK" <<< "$PF")" != 5 ]; then
+  say "${R}PREFLIGHT_FAIL — nothing changed, old version still running${N}"
+  [ "$NEW" != "$OLD" ] && rm -rf "$NEW"
+  exit 1
+fi
+say "df_cache=$(df -h "$APP/cache" | awk 'NR==2{print $4" free"}')"
+
+# 4) switch + restart, watch the log; any problem -> back to the old release
+SZ=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
+ln -sfn "$NEW" "$APP/current.new" && mv -Tf "$APP/current.new" "$APP/current"
+[ "$(readlink -f "$APP/current")" = "$NEW" ] || { say "FAIL switch (old version still running)"; exit 1; }
+systemctl restart "$SVC"
+ok=0
+for i in $(seq 1 45); do
+  sleep 2
+  if tail -c +$((SZ+1)) "$LOG" 2>/dev/null | grep -q " started"; then ok=1; break; fi
+  systemctl is-active --quiet "$SVC" || break
+done
+sleep 4
+if [ $ok = 1 ] && systemctl is-active --quiet "$SVC"; then
+  say "${G}UPDATE_OK 1.0.6 (core-${COMMIT:0:8})${N}"
+  say "errors_after_start=$(tail -c +$((SZ+1)) "$LOG" | grep -c -E 'ERROR|Traceback')"
+  # premium emoji pack: upload through the bot, test once in the owner's private chat, store ids
+  EM=$(cd "$NEW" && sudo -u wkmusic env WKMUSIC_BASE="$APP" timeout 300 "$V4/bin/python" -u tools/emoji_upload.py "$NEW/assets/emoji" 2>&1 \
+       | grep '^EMJ' | sed -E 's/[0-9]{6,}:[A-Za-z0-9_-]{30,}/<redacted>/g' | tail -8)
+  while IFS= read -r l; do say "$l"; done <<< "$EM"
+else
+  say "${R}START_FAIL -> ROLLBACK${N}"
+  while IFS= read -r l; do say "  $l"; done < <(tail -c +$((SZ+1)) "$LOG" 2>/dev/null | grep -E 'ERROR|Error|Traceback' | tail -3 | cut -c1-160)
+  ln -sfn "$OLD" "$APP/current.new" && mv -Tf "$APP/current.new" "$APP/current"
+  systemctl restart "$SVC"; sleep 6
+  say "rollback=$(systemctl is-active "$SVC") -> $(basename "$(readlink -f "$APP/current")")"
+  exit 1
+fi
