@@ -10,6 +10,7 @@ Models live in ./models; if any file is missing or broken, the bot simply keeps 
 import logging
 import os
 import threading
+import time
 
 import numpy as np
 
@@ -71,6 +72,149 @@ def _softmax(z):
     z = z - z.max(-1, keepdims=True); e = np.exp(z); return e / e.sum(-1, keepdims=True)
 
 
+# ---------------- image fingerprints of strong verdicts (catches cropped / resized / re-compressed re-posts) -----------
+# Only very strong local verdicts are remembered (never doubtful ones), for 30 days; a later copy is recognised only
+# when two independent fingerprints (pHash + dHash) are both nearly identical.
+FP_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "fingerprints.sqlite")
+FP_KEEP_DAYS = 30
+FP_MAX = 200000
+FP_P, FP_D = 8, 12                 # max differing bits (of 64) for pHash and dHash (both must match)
+_FP = {"ph": np.zeros(0, np.uint64), "dh": np.zeros(0, np.uint64), "loaded": False}
+_FP_LOCK = threading.Lock()
+
+
+def _hashes(data):
+    """(pHash, dHash) of an encoded image (bytes), both 64-bit."""
+    import cv2
+    g = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_GRAYSCALE)
+    if g is None or g.size == 0:
+        return None
+    a = cv2.resize(g, (32, 32), interpolation=cv2.INTER_AREA).astype(np.float32)
+    d = cv2.dct(a)[:8, :8].flatten()
+    ph = d[1:] > np.median(d[1:])
+    ph = np.concatenate([[False], ph])
+    b = cv2.resize(g, (9, 8), interpolation=cv2.INTER_AREA).astype(np.int16)
+    dh = (b[:, 1:] > b[:, :-1]).flatten()
+    pack = lambda bits: np.uint64(int("".join("1" if x else "0" for x in bits), 2))
+    return pack(ph), pack(dh)
+
+
+def _popcount(x):
+    x = x.astype(np.uint64)
+    c = np.zeros(x.shape, np.uint64)
+    for sh in range(0, 64, 8):
+        c += _POP8[((x >> np.uint64(sh)) & np.uint64(0xFF)).astype(np.intp)]
+    return c
+
+
+_POP8 = np.array([bin(i).count("1") for i in range(256)], np.uint64)
+
+
+def _fp_db():
+    import sqlite3
+    os.makedirs(os.path.dirname(FP_DB), exist_ok=True)
+    c = sqlite3.connect(FP_DB, timeout=10)
+    c.execute("create table if not exists fp(ph integer, dh integer, ts integer)")
+    return c
+
+
+def _fp_load():
+    if _FP["loaded"]:
+        return
+    with _FP_LOCK:
+        if _FP["loaded"]:
+            return
+        try:
+            with _fp_db() as c:
+                c.execute("delete from fp where ts<?", (int(time.time()) - FP_KEEP_DAYS * 86400,))
+                rows = c.execute("select ph, dh from fp order by ts desc limit ?", (FP_MAX,)).fetchall()
+            _FP["ph"] = np.array([r[0] & 0xFFFFFFFFFFFFFFFF for r in rows], np.uint64)
+            _FP["dh"] = np.array([r[1] & 0xFFFFFFFFFFFFFFFF for r in rows], np.uint64)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("fingerprints unavailable: %s", type(exc).__name__)
+        _FP["loaded"] = True
+
+
+def _signed(v):
+    v = int(v)
+    return v - (1 << 64) if v >= (1 << 63) else v
+
+
+def known(images):
+    """True when the media matches a remembered strong verdict (1 image: that image; animation: 2 frames)."""
+    _fp_load()
+    if not len(_FP["ph"]):
+        return False
+    need, hits = (1 if len(images) == 1 else 2), 0
+    for data in images[:32]:
+        h = _hashes(data)
+        if h is None:
+            continue
+        m = (_popcount(_FP["ph"] ^ h[0]) <= FP_P) & (_popcount(_FP["dh"] ^ h[1]) <= FP_D)
+        if m.any():
+            hits += 1
+            if hits >= need:
+                STATS["fingerprint_hits"] = STATS.get("fingerprint_hits", 0) + 1
+                return True
+    return False
+
+
+def strong(d):
+    """A frame verdict strong enough to be remembered."""
+    return d.get("__SEV_HIGH__", 0) >= .85 or (d.get("__WHOLE__", 0) >= .6 and any(d.get(c, 0) >= .85 for c in EXPOSED[:3]))
+
+
+def remember(images, scores):
+    frames = scores.get("__frames__") or [scores]
+    if len(frames) > 1 or len(images) > 1:
+        import nsfw
+        order = nsfw.scan_order(len(images))          # classify_images scores frames in this order
+    else:
+        order = [0]
+    pairs = []
+    for i, d in enumerate(frames):
+        if i < len(order) and strong(d):
+            h = _hashes(images[order[i]])
+            if h:
+                pairs.append(h)
+    if not pairs:
+        return
+    _fp_load()
+    with _FP_LOCK:
+        try:
+            with _fp_db() as c:
+                c.executemany("insert into fp values(?,?,?)", [(_signed(p), _signed(q), int(time.time())) for p, q in pairs])
+            _FP["ph"] = np.concatenate([np.array([p for p, _ in pairs], np.uint64), _FP["ph"]])[:FP_MAX]
+            _FP["dh"] = np.concatenate([np.array([q for _, q in pairs], np.uint64), _FP["dh"]])[:FP_MAX]
+            STATS["fingerprints_saved"] = STATS.get("fingerprints_saved", 0) + len(pairs)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("fingerprint save failed: %s", type(exc).__name__)
+
+
+def _wrap_classify():
+    """Put the fingerprint check in front of nsfw.classify_images (and remember strong verdicts after it)."""
+    import nsfw
+    orig = nsfw.classify_images
+    if getattr(orig, "_wk_fp", False):
+        return
+
+    def classify_images(images, kind, level):
+        try:
+            if known(images):
+                return {"__KNOWN__": 1.0}
+        except Exception as exc:  # noqa: BLE001
+            log.warning("fingerprint check failed: %s", type(exc).__name__)
+        scores = orig(images, kind, level)
+        try:
+            if verdict(scores, level)[0]:
+                remember(images, scores)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("fingerprint remember failed: %s", type(exc).__name__)
+        return scores
+    classify_images._wk_fp = True
+    nsfw.classify_images = classify_images
+
+
 def ready():
     """Load the three models once (thread-safe). False -> callers keep the old behaviour."""
     if _S["ready"] is not None:
@@ -99,7 +243,11 @@ def ready():
                 _S[k].run(None, {"x": np.zeros((1, 3, 448, 448), np.float32)})
             _S["big"].onnx_session.run(None, {_S["big"].input_name: np.zeros((1, 3, 640, 640), np.float32)})
             _S["ready"] = True
-            log.info("vision models ready (640m + marqo384 + eva448)")
+            try:
+                _wrap_classify(); _fp_load()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("fingerprints off: %s", type(exc).__name__)
+            log.info("vision models ready (640m + marqo384 + eva448, %d fingerprints)", len(_FP["ph"]))
         except Exception as exc:  # noqa: BLE001
             _S["ready"] = False
             log.warning("vision models unavailable, single-model check stays: %s", type(exc).__name__ + " " + str(exc)[:80])
@@ -183,6 +331,8 @@ SURE_PART = .90
 def frame_hits(d, level):
     """Hit names for one image's score dict."""
     level = int(level or 2) if int(level or 2) in PART else 2
+    if d.get("__KNOWN__"):
+        return ["KNOWN_REPOST"]
     hits = []
     whole = d.get("__WHOLE__")
     med, high = d.get("__SEV_MED__", 0.0), d.get("__SEV_HIGH__", 0.0)
