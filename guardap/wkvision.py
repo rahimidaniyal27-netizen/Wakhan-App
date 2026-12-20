@@ -191,6 +191,23 @@ def remember(images, scores):
             log.warning("fingerprint save failed: %s", type(exc).__name__)
 
 
+def _read_text(data):
+    """Porn advert written inside the photo (Tesseract); None when Tesseract is not installed."""
+    try:
+        import wkocr
+    except ImportError:
+        return None
+    if not wkocr.available():
+        return None
+    lookup = None
+    try:
+        import wkdomains
+        lookup = wkdomains.lookup
+    except ImportError:
+        pass
+    return wkocr.scan(data, lookup)
+
+
 def _wrap_classify():
     """Put the fingerprint check in front of nsfw.classify_images (and remember strong verdicts after it)."""
     import nsfw
@@ -208,8 +225,12 @@ def _wrap_classify():
         try:
             if verdict(scores, level)[0]:
                 remember(images, scores)
+            elif len(images) == 1 and kind == "photo":
+                reason = _read_text(images[0])
+                if reason:
+                    scores = dict(scores); scores["__OCR__"] = reason
         except Exception as exc:  # noqa: BLE001
-            log.warning("fingerprint remember failed: %s", type(exc).__name__)
+            log.warning("fingerprint/text step failed: %s", type(exc).__name__)
         return scores
     classify_images._wk_fp = True
     nsfw.classify_images = classify_images
@@ -333,6 +354,8 @@ def frame_hits(d, level):
     level = int(level or 2) if int(level or 2) in PART else 2
     if d.get("__KNOWN__"):
         return ["KNOWN_REPOST"]
+    if d.get("__OCR__"):
+        return ["TEXT_IN_IMAGE:" + str(d["__OCR__"])[:40]]
     hits = []
     whole = d.get("__WHOLE__")
     med, high = d.get("__SEV_MED__", 0.0), d.get("__SEV_HIGH__", 0.0)
