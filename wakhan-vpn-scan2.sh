@@ -32,7 +32,7 @@ fi
 say "config_files=${FILES[*]:-none}"
 
 TMP=$(mktemp)
-printf '%s\n' "${FILES[@]}" | python3 - >"$TMP" 2>&1 <<'PY'
+python3 - "${FILES[@]}" >"$TMP" 2>&1 <<'PY'
 import json, sys, os
 def desc_stream(s):
     s = s or {}
@@ -54,7 +54,7 @@ def desc_stream(s):
         x = s.get("xhttpSettings") or s.get("splithttpSettings") or s.get("httpupgradeSettings") or {}
         bits += [f"path={x.get('path')}", f"host={x.get('host')}"]
     return " ".join(bits)
-for path in [l.strip() for l in sys.stdin if l.strip()]:
+for path in [a for a in sys.argv[1:] if a.strip()]:
     try:
         c = json.load(open(path))
     except Exception as e:
