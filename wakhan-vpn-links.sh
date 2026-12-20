@@ -25,12 +25,43 @@ LINKS_OUT="$LINKS_FILE" XB="$XB" IP4="$IP4" python3 - "$CFG" >"$TMP" 2>&1 <<'PY'
 import json, os, subprocess, sys, urllib.parse
 cfg = json.load(open(sys.argv[1]))
 xb, ip = os.environ["XB"], os.environ["IP4"]
+import base64
+P = 2 ** 255 - 19
+def _x25519(k, u=9):
+    """RFC 7748 X25519 in pure Python (no library needed on the server)."""
+    k = bytearray(k); k[0] &= 248; k[31] &= 127; k[31] |= 64
+    k = int.from_bytes(bytes(k), "little")
+    x1, x2, z2, x3, z3, swap = u, 1, 0, u, 1, 0
+    for t in range(254, -1, -1):
+        kt = (k >> t) & 1
+        swap ^= kt
+        if swap:
+            x2, x3 = x3, x2; z2, z3 = z3, z2
+        swap = kt
+        a = (x2 + z2) % P; aa = a * a % P; b = (x2 - z2) % P; bb = b * b % P
+        e = (aa - bb) % P; c = (x3 + z3) % P; d = (x3 - z3) % P
+        da = d * a % P; cb = c * b % P
+        x3 = (da + cb) % P; x3 = x3 * x3 % P
+        z3 = (da - cb) % P; z3 = x1 * (z3 * z3 % P) % P
+        x2 = aa * bb % P; z2 = e * ((aa + 121665 * e) % P) % P
+    if swap:
+        x2, x3 = x3, x2; z2, z3 = z3, z2
+    return (x2 * pow(z2, P - 2, P) % P).to_bytes(32, "little")
 def pubkey(priv):
-    r = subprocess.run([xb, "x25519", "-i", priv], capture_output=True, text=True, timeout=10)
-    for line in (r.stdout + r.stderr).splitlines():
-        k, _, v = line.partition(":")
-        if k.strip().lower() in ("public key", "publickey", "password") and v.strip():
-            return v.strip()
+    try:
+        raw = base64.urlsafe_b64decode(priv + "=" * (-len(priv) % 4))
+        if len(raw) == 32:
+            return base64.urlsafe_b64encode(_x25519(raw)).decode().rstrip("=")
+    except Exception:
+        pass
+    try:                                       # fallback: xray's own tool
+        r = subprocess.run([xb, "x25519", "-i", priv], capture_output=True, text=True, timeout=10)
+        for line in (r.stdout + r.stderr).splitlines():
+            k, _, v = line.partition(":")
+            if k.strip().lower() in ("public key", "publickey", "password") and v.strip():
+                return v.strip()
+    except Exception:
+        pass
     return ""
 ORDER = {"ir-2083": 1, "ir-8443": 2, "ir-2053": 3}          # yahoo first (steadier on Irancell), then microsoft, then xhttp
 NAMES = {"ir-2083": "WAKHAN Irancell 1", "ir-8443": "WAKHAN Irancell 2", "ir-2053": "WAKHAN Irancell 3 (xhttp)"}
@@ -46,7 +77,7 @@ with open(os.environ["LINKS_OUT"], "w") as f:
         r = ss.get("realitySettings") or {}
         pbk = pubkey(r.get("privateKey", ""))
         if not pbk:
-            print(f"ST {tag}: pbk FAIL"); continue
+            print(f"ST {tag}: pbk FAIL priv_len={len(r.get('privateKey', ''))} keys={sorted(r.keys())}"); continue
         clients = (ib.get("settings") or {}).get("clients") or []
         if not clients:
             print(f"ST {tag}: no client"); continue
