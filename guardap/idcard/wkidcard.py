@@ -194,17 +194,78 @@ def avatar_img(data, size):
         return None
 
 
-def render(d):
-    """d: name, username, uid, role, role_kind, premium, dc, msgs, xp, level, next_level, level_from, level_to,
-    rank, total, warns, warn_max, black, since, group, avatar(bytes|None)"""
+ZOOM = 1.08
+
+
+def photo_bg(data, seed):
+    """the full profile photo on the left part of the card, fading into the Wakhan background on the right"""
+    base = plain_bg(seed)
+    bw, bh = base.size
+    pw = int(bw * 0.54)
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    sc = max(pw / im.width, bh / im.height)
+    im = im.resize((max(pw, round(im.width * sc)), max(bh, round(im.height * sc))), Image.LANCZOS)
+    top = int((im.height - bh) * 0.30)
+    left = (im.width - pw) // 2
+    im = im.crop((left, top, left + pw, top + bh))
+    from PIL import ImageEnhance
+    im = ImageEnhance.Color(im).enhance(1.12)
+    import numpy as np
+    x = np.linspace(0, 1, pw, dtype=np.float32)
+    fade = np.clip((1 - x) / 0.45, 0, 1) ** 1.3          # solid on the left, soft fade towards the text side
+    mask = Image.fromarray((np.repeat(fade[None, :], bh, 0) * 255).astype(np.uint8), "L")
+    base.paste(im, (0, 0), mask)
+    return base
+
+
+def plain_bg(seed):
+    bw, bh = int(W * ZOOM), int(H * ZOOM)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, bw, bh)
+    cr = cairo.Context(surf)
+    cr.translate((bw - W) / 2, (bh - H) / 2)
+    cr.save(); cr.translate(-(bw - W) / 2, -(bh - H) / 2); cr.scale(bw / W, bh / H); background(cr, seed); cr.restore()
+    surf.flush()
+    return Image.frombuffer("RGBA", (bw, bh), bytes(surf.get_data()), "raw", "BGRa", 0, 1).convert("RGB")
+
+
+def layers(d):
+    """(background RGB a little larger than the card, UI RGBA, geometry for the animation)"""
     seed = int(d.get("uid") or 0)
+    has_photo = bool(d.get("avatar"))
+    bgimg = None
+    if has_photo:
+        try:
+            bgimg = photo_bg(d["avatar"], seed)
+        except Exception:
+            bgimg, has_photo = None, False
+    if bgimg is None:
+        bgimg = plain_bg(seed)
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     cr = cairo.Context(surf)
-    background(cr, seed)
-    cr.push_group()
-    icon(cr, "shield", 230, 200, 300, (1, 0.85, 0.6))
-    cr.pop_group_to_source()
-    cr.paint_with_alpha(0.06)
+    if has_photo:   # darken / tint so the text stays readable, the photo still shows at the top-left
+        g1 = cairo.LinearGradient(0, 0, W, 0)
+        g1.add_color_stop_rgba(0, 0.04, 0.03, 0.12, 0.10)
+        g1.add_color_stop_rgba(0.30, 0.05, 0.03, 0.12, 0.18)
+        g1.add_color_stop_rgba(0.55, 0.06, 0.02, 0.10, 0.55)
+        g1.add_color_stop_rgba(1, 0.06, 0.02, 0.10, 0.70)
+        cr.set_source(g1); cr.paint()
+        g2 = cairo.LinearGradient(0, H * 0.45, 0, H)
+        g2.add_color_stop_rgba(0, 0.05, 0.02, 0.10, 0)
+        g2.add_color_stop_rgba(0.45, 0.05, 0.02, 0.10, 0.60)
+        g2.add_color_stop_rgba(1, 0.05, 0.02, 0.10, 0.90)
+        cr.set_source(g2); cr.paint()
+        tint = cairo.RadialGradient(W * 0.85, H * 0.1, 0, W * 0.85, H * 0.1, W * 0.6)
+        tint.add_color_stop_rgba(0, 0.75, 0.10, 0.25, 0.28)
+        tint.add_color_stop_rgba(1, 0.75, 0.10, 0.25, 0)
+        cr.set_source(tint); cr.paint()
+        lg = cairo.LinearGradient(0, 0, W, 0)
+        lg.add_color_stop_rgba(0, 1, 1, 1, 0); lg.add_color_stop_rgba(0.5, 1, 0.85, 0.5, 0.55); lg.add_color_stop_rgba(1, 1, 1, 1, 0)
+        cr.set_source(lg); cr.rectangle(0, 0, W, 3); cr.fill()
+    else:
+        cr.push_group()
+        icon(cr, "shield", 230, 200, 300, (1, 0.85, 0.6))
+        cr.pop_group_to_source()
+        cr.paint_with_alpha(0.06)
     AV, AX, AY = 232, 1010, 56            # avatar box (right side, RTL)
     cx, cy = AX + AV / 2, AY + AV / 2
     # avatar glow + gradient ring
@@ -216,7 +277,7 @@ def render(d):
     ring.add_color_stop_rgb(0, 1.0, 0.86, 0.42)
     ring.add_color_stop_rgb(0.5, 0.98, 0.45, 0.20)
     ring.add_color_stop_rgb(1, 0.86, 0.10, 0.32)
-    cr.set_source(ring); cr.arc(cx, cy, AV / 2 + 9, 0, 2 * math.pi); cr.fill()
+    cr.set_source_rgba(1, 1, 1, 0.16); cr.set_line_width(7); cr.arc(cx, cy, AV / 2 + 5.5, 0, 2 * math.pi); cr.stroke()
     cr.set_source_rgb(0.07, 0.06, 0.14); cr.arc(cx, cy, AV / 2 + 2, 0, 2 * math.pi); cr.fill()
     av = avatar_img(d["avatar"], AV) if d.get("avatar") else None
     if av is None:  # initial letter on gradient
@@ -261,9 +322,9 @@ def render(d):
     lo, hi, xp = d.get("level_from") or 0, d.get("level_to"), d.get("xp") or 0
     frac = 1.0 if not hi else max(0.0, min(1.0, (xp - lo) / max(1, hi - lo)))
     fw = max(BH, bw * frac)
-    bg = cairo.LinearGradient(bx + bw - fw, 0, bx + bw, 0)     # fills from the right (RTL)
-    bg.add_color_stop_rgb(0, 1.0, 0.45, 0.25); bg.add_color_stop_rgb(1, 1.0, 0.84, 0.40)
-    rrect(cr, bx + bw - fw, BY, fw, BH, BH / 2); cr.set_source(bg); cr.fill()
+    bgr = cairo.LinearGradient(bx + bw - fw, 0, bx + bw, 0)     # fills from the right (RTL)
+    bgr.add_color_stop_rgb(0, 1.0, 0.45, 0.25); bgr.add_color_stop_rgb(1, 1.0, 0.84, 0.40)
+    rrect(cr, bx + bw - fw, BY, fw, BH, BH / 2); cr.set_source(bgr); cr.fill()
     sh = cairo.LinearGradient(0, BY, 0, BY + BH)
     sh.add_color_stop_rgba(0, 1, 1, 1, 0.5); sh.add_color_stop_rgba(0.55, 1, 1, 1, 0)
     rrect(cr, bx + bw - fw + 4, BY + 3, max(0, fw - 8), BH / 2 - 2, BH / 4); cr.set_source(sh); cr.fill()
@@ -291,7 +352,7 @@ def render(d):
         chip_pos.append((x - (44 if kind else 18), text, col))
         x -= cw + 12
     surf.flush()
-    img = Image.frombuffer("RGBA", (W, H), bytes(surf.get_data()), "raw", "BGRA", 0, 1).convert("RGB")
+    img = Image.frombuffer("RGBA", (W, H), bytes(surf.get_data()), "raw", "BGRa", 0, 1).copy()
     if av is not None:
         mask = Image.new("L", (AV * 3, AV * 3), 0)
         ImageDraw.Draw(mask).ellipse((0, 0, AV * 3 - 1, AV * 3 - 1), fill=255)
@@ -314,7 +375,7 @@ def render(d):
     iw = tsize(idt, font("Bold", 32))[0] + 48
     chip = Image.new("RGBA", (iw, 58), (0, 0, 0, 0))
     ImageDraw.Draw(chip).rounded_rectangle((0, 0, iw - 1, 57), radius=18, fill=(255, 255, 255, 30), outline=(255, 255, 255, 70), width=2)
-    img.paste(chip, (int(RX - iw), 236), chip)
+    img.alpha_composite(chip, (int(RX - iw), 236))
     dr.text((RX - iw / 2, 265), idt, font=font("Bold", 32), fill=(255, 255, 255), anchor="mm")
     # tiles text
     for (xr, label, val) in boxes:
@@ -338,9 +399,118 @@ def render(d):
     draw_text(dr, (gx + 16, 671), gt, gf, (200, 195, 220), anchor="lm")
     for (xr, text, col) in chip_pos:
         draw_text(dr, (xr, 669), text, font("Medium", 24), tuple(int(v * 255) for v in col), anchor="rm")
+    geo = {"ring": (cx, cy, AV / 2 + 5.5), "bar": (bx, BY, bw, BH, fw)}
+    return bgimg, img, geo
+
+
+def ring_img(r, scale):
+    """rotating gold-ruby comet ring"""
+    import numpy as np
+    size = int((r + 8) * 2 * scale) + 2
+    c = size / 2
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    dist = np.hypot(xx - c, yy - c)
+    ang = (np.arctan2(yy - c, xx - c) / (2 * np.pi)) % 1.0
+    w = 5.5 * scale
+    band = np.clip(1 - np.abs(dist - r * scale) / w, 0, 1) ** 0.8
+    gold, orange, ruby = np.array([255, 220, 110]), np.array([250, 120, 50]), np.array([220, 30, 80])
+    t = ang[..., None]
+    col = np.where(t < 0.5, gold + (orange - gold) * (t / 0.5), orange + (ruby - orange) * ((t - 0.5) / 0.5))
+    tail = 0.35 + 0.65 * ang                    # bright head, fading tail
+    head = np.exp(-((1 - ang) * 40) ** 2) * 0.9  # white-hot comet head
+    col = col * (1 - head[..., None]) + 255 * head[..., None]
+    a = (band * tail * 255).clip(0, 255)
+    rgba = np.dstack([col.clip(0, 255), a]).astype(np.uint8)
+    return Image.fromarray(rgba, "RGBA")
+
+
+def sweep_img(w, h):
+    import numpy as np
+    xx = np.arange(w, dtype=np.float32)
+    a = np.exp(-((xx - w / 2) / (w / 5)) ** 2) * 46
+    band = np.zeros((h, w, 4), np.uint8)
+    band[..., :3] = 255
+    band[..., 3] = a.astype(np.uint8)[None, :]
+    return Image.fromarray(band, "RGBA").rotate(-18, resample=Image.BICUBIC, expand=True)
+
+
+def compose(bgimg, ui, geo, t, out_w=W, cache=None):
+    """one frame at time t (0..1, loops); cache keeps the scaled layers between frames"""
+    sc = out_w / W
+    oh = round(H * sc)
+    if cache is None:
+        cache = {}
+    if "ui" not in cache:
+        cache["ui"] = ui if sc == 1 else ui.resize((out_w, oh), Image.LANCZOS)
+        cache["bg"] = bgimg if sc == 1 else bgimg.resize((round(bgimg.width * sc), round(bgimg.height * sc)), Image.LANCZOS)
+        cache["ring"] = ring_img(geo["ring"][2], sc)
+        cache["sweep"] = sweep_img(int(260 * sc), int(H * 1.5 * sc))
+    bg = cache["bg"]
+    z = 1.015 + (ZOOM - 1.015) * (0.5 - 0.5 * math.cos(2 * math.pi * t))   # breathing zoom, seamless loop
+    cw, ch = bg.width / z, bg.height / z
+    mx = (bg.width - cw) / 2
+    ox = mx + math.sin(2 * math.pi * t) * min(mx, 6 * sc)              # slight drift
+    oy = (bg.height - ch) / 2
+    ox, oy = max(0.0, min(ox, bg.width - cw)), max(0.0, min(oy, bg.height - ch))
+    frame = bg.resize((out_w, oh), Image.BILINEAR, box=(ox, oy, ox + cw, oy + ch)).convert("RGBA")
+    frame.alpha_composite(cache["ui"])
+    cx, cy, r = geo["ring"]
+    ring = cache["ring"].rotate(-360 * t, resample=Image.BICUBIC)
+    frame.alpha_composite(ring, (round(cx * sc - ring.width / 2), round(cy * sc - ring.height / 2)))
+    # light sweep across the card in the first half of the loop
+    if 0.08 < t < 0.58:
+        sw = cache["sweep"]
+        p = (t - 0.08) / 0.5
+        x = round(-sw.width + (out_w + sw.width) * p)
+        frame.alpha_composite(sw, (x, round(-0.25 * oh)) if x >= 0 else (0, round(-0.25 * oh)), (0 if x >= 0 else -x, 0))
+    # shimmer running along the level bar (right to left)
+    bx, by, bw, bh, fw = geo["bar"]
+    if fw > bh * 2:
+        hx = bx + bw - ((t * 1.25) % 1.0) * (fw + 60) + 30
+        if bx + bw - fw <= hx <= bx + bw:
+            if "spark" not in cache:
+                sp = Image.new("L", (int(70 * sc) or 1, int(bh * sc) or 1), 0)
+                ImageDraw.Draw(sp).ellipse((0, 0, sp.width - 1, sp.height - 1), fill=150)
+                sp = sp.filter(ImageFilter.GaussianBlur(4 * sc))
+                cache["spark"] = Image.merge("RGBA", (Image.new("L", sp.size, 255),) * 3 + (sp,))
+            spk = cache["spark"]
+            frame.alpha_composite(spk, (round(hx * sc - spk.width / 2), round(by * sc)))
+    return frame.convert("RGB")
+
+
+def render(d):
+    """still PNG (first frame)"""
+    bgimg, ui, geo = layers(d)
     out = io.BytesIO()
-    img.save(out, "PNG")
+    compose(bgimg, ui, geo, 0.0).save(out, "PNG")
     return out.getvalue()
+
+
+def render_video(d, out_w=960, fps=25, secs=3.0):
+    """looping silent MP4 (Telegram shows it like a GIF); returns (mp4 bytes, width, height)"""
+    import subprocess, tempfile
+    bgimg, ui, geo = layers(d)
+    oh = round(H * out_w / W) // 2 * 2
+    n = int(fps * secs)
+    cache = {}
+    with tempfile.TemporaryDirectory() as td:
+        out = os.path.join(td, "card.mp4")
+        p = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                              "-s", "%dx%d" % (out_w, oh), "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast",
+                              "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", out], stdin=subprocess.PIPE)
+        try:
+            for i in range(n):
+                fr = compose(bgimg, ui, geo, i / n, out_w, cache)
+                if fr.size != (out_w, oh):
+                    fr = fr.crop((0, 0, out_w, oh))
+                p.stdin.write(fr.tobytes())
+            p.stdin.close()
+            if p.wait(60) != 0:
+                raise RuntimeError("ffmpeg failed")
+        finally:
+            if p.poll() is None:
+                p.kill()
+        return open(out, "rb").read(), out_w, oh
 
 
 if __name__ == "__main__":
