@@ -27,7 +27,7 @@ mkdir -p "$TMP/fonts"
 for f in $FONTS; do get "guardap/idcard/fonts/Vazirmatn-${f%%:*}.ttf" "$TMP/fonts/Vazirmatn-${f%%:*}.ttf" "${f##*:}" || { say "FAIL font ${f%%:*}"; exit 1; }; done
 # drawing library: system cairo + cairocffi in the bot's venv
 if ! ldconfig -p | grep -q "libcairo.so.2"; then DEBIAN_FRONTEND=noninteractive apt-get install -y -q libcairo2 >/dev/null 2>&1 || { say "FAIL apt libcairo2"; exit 1; }; fi
-sudo -u "$U" "$APP/venv/bin/pip" install -q --disable-pip-version-check cairocffi arabic-reshaper python-bidi >/dev/null 2>&1 || { say "FAIL pip cairocffi"; exit 1; }
+{ sudo -u "$U" "$APP/venv/bin/pip" install -q --disable-pip-version-check cairocffi arabic-reshaper python-bidi >/dev/null 2>&1 || "$APP/venv/bin/pip" install -q --disable-pip-version-check cairocffi arabic-reshaper python-bidi >/dev/null 2>&1; } || { say "FAIL pip cairocffi"; exit 1; }
 mkdir -p "$TMP/stage/wkid_fonts" && cp -a "$APP"/*.py "$TMP/stage/" && cp "$TMP/wkidcard.py" "$TMP/stage/" && cp "$TMP/fonts/"*.ttf "$TMP/stage/wkid_fonts/"
 P=$(python3 "$TMP/patch_idcard.py" "$TMP/stage" 2>&1 | tail -1); say "patch=$P"
 grep -q "^IDC_OK" <<< "$P" || { say "FAIL patch (nothing changed)"; exit 1; }
