@@ -15,7 +15,7 @@ import numpy as np
 
 log = logging.getLogger("wakhan.vision")
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
-FILES = {"big": "640m.onnx", "marqo": "marqo384.onnx", "eva": "eva448.onnx"}
+FILES = {"big": "640m.onnx", "marqo": "marqo384.onnx", "eva": "eva448.onnx", "eva8": "eva448_int8.onnx"}
 EXPOSED = ("FEMALE_GENITALIA_EXPOSED", "MALE_GENITALIA_EXPOSED", "ANUS_EXPOSED", "FEMALE_BREAST_EXPOSED",
            "BUTTOCKS_EXPOSED")
 GRAY_PART = 0.15            # any exposed class at least this sure -> second opinion
@@ -24,8 +24,11 @@ STAGE2_PER_MEDIA = 4        # an album/video/sticker gets at most 4 deep checks 
 _LOCK = threading.Lock()
 _EVA_LOCK = threading.Lock()   # one EVA run at a time, on all 4 cores (faster than two runs fighting for them)
 _TL = threading.local()
-_S = {"ready": None, "marqo": None, "eva": None, "big": None}
-STATS = {"images": 0, "stage2": 0, "skipped_budget": 0, "errors": 0}
+_S = {"ready": None, "marqo": None, "eva": None, "eva8": None, "big": None}
+STATS = {"images": 0, "stage2": 0, "fast_int8": 0, "full_fp32": 0, "big_skipped": 0, "skipped_budget": 0, "errors": 0}
+# EVA int8 (about 2-3x faster) decides alone only when it is far from every limit; otherwise the full model decides.
+CLEAR_NEUTRAL = {"high": .15, "medium": .25}
+CLEAR_HIGH = .92
 
 
 def begin():
@@ -87,14 +90,37 @@ def ready():
             oe = ort.SessionOptions(); oe.intra_op_num_threads = max(1, min(4, os.cpu_count() or 1)); oe.inter_op_num_threads = 1
             oe.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
             _S["eva"] = ort.InferenceSession(paths["eva"], oe, providers=["CPUExecutionProvider"])
+            _S["eva8"] = ort.InferenceSession(paths["eva8"], oe, providers=["CPUExecutionProvider"])
             from nudenet import NudeDetector
             _S["big"] = NudeDetector(model_path=paths["big"], inference_resolution=640)
+            # warm every model once, so the first real photo in a group is not slow
+            _S["marqo"].run(None, {"x": np.zeros((1, 3, 384, 384), np.float32)})
+            for k in ("eva8", "eva"):
+                _S[k].run(None, {"x": np.zeros((1, 3, 448, 448), np.float32)})
+            _S["big"].onnx_session.run(None, {_S["big"].input_name: np.zeros((1, 3, 640, 640), np.float32)})
             _S["ready"] = True
             log.info("vision models ready (640m + marqo384 + eva448)")
         except Exception as exc:  # noqa: BLE001
             _S["ready"] = False
             log.warning("vision models unavailable, single-model check stays: %s", type(exc).__name__ + " " + str(exc)[:80])
     return _S["ready"]
+
+
+def _sev_of(logits):
+    p = _softmax(logits)[0]
+    return float(p[1] + p[2] + p[3]), float(p[2] + p[3]), float(p[3])     # at least low / medium / high
+
+
+def _severity(im):
+    """EVA-02 severity: the int8 model first; the full model whenever the int8 answer is not clear-cut."""
+    x = _prep_eva(im)
+    with _EVA_LOCK:
+        q = _sev_of(_S["eva8"].run(None, {"x": x})[0])
+        if (q[2] < CLEAR_NEUTRAL["high"] and q[1] < CLEAR_NEUTRAL["medium"]) or q[2] >= CLEAR_HIGH:
+            STATS["fast_int8"] += 1
+            return q
+        STATS["full_fp32"] += 1
+        return _sev_of(_S["eva"].run(None, {"x": x})[0])
 
 
 def _parts(dets):
@@ -122,12 +148,14 @@ def enrich(path, small):
                 return out
             _TL.left = left - 1
             STATS["stage2"] += 1
-            x = _prep_eva(im)
-            with _EVA_LOCK:
-                p = _softmax(_S["eva"].run(None, {"x": x})[0])[0]
-            out["__SEV_LOW__"] = float(p[1] + p[2] + p[3])
-            out["__SEV_MED__"] = float(p[2] + p[3])
-            out["__SEV_HIGH__"] = float(p[3])
+            sev = _severity(im)
+            out["__SEV_LOW__"], out["__SEV_MED__"], out["__SEV_HIGH__"] = sev
+            # the big detector only matters when something is still open: skip it when the whole image is clearly clean
+            clean = (sev[2] < CLEAR_NEUTRAL["high"] and sev[1] < CLEAR_NEUTRAL["medium"] and whole < .5
+                     and all(small.get(c, 0) < .4 for c in EXPOSED))
+            if clean:
+                STATS["big_skipped"] += 1
+                return out
             big = _parts(_S["big"].detect(path))
             for c in list(out):
                 if not c.startswith("__"):
