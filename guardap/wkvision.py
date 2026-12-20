@@ -20,9 +20,17 @@ EXPOSED = ("FEMALE_GENITALIA_EXPOSED", "MALE_GENITALIA_EXPOSED", "ANUS_EXPOSED",
            "BUTTOCKS_EXPOSED")
 GRAY_PART = 0.15            # any exposed class at least this sure -> second opinion
 GRAY_WHOLE = 0.20           # whole-image NSFW at least this -> second opinion
+STAGE2_PER_MEDIA = 4        # an album/video/sticker gets at most 4 deep checks (its most doubtful frames come first)
 _LOCK = threading.Lock()
+_EVA_LOCK = threading.Lock()   # one EVA run at a time, on all 4 cores (faster than two runs fighting for them)
+_TL = threading.local()
 _S = {"ready": None, "marqo": None, "eva": None, "big": None}
-STATS = {"images": 0, "stage2": 0, "errors": 0}
+STATS = {"images": 0, "stage2": 0, "skipped_budget": 0, "errors": 0}
+
+
+def begin():
+    """Called by nsfw.classify_images at the start of every media: resets the deep-check budget for this thread."""
+    _TL.left = STAGE2_PER_MEDIA
 
 MARQO_MEAN = np.array([.5, .5, .5], np.float32)
 MARQO_STD = np.array([.5, .5, .5], np.float32)
@@ -76,7 +84,9 @@ def ready():
             o = ort.SessionOptions(); o.intra_op_num_threads = 2; o.inter_op_num_threads = 1
             o.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
             _S["marqo"] = ort.InferenceSession(paths["marqo"], o, providers=["CPUExecutionProvider"])
-            _S["eva"] = ort.InferenceSession(paths["eva"], o, providers=["CPUExecutionProvider"])
+            oe = ort.SessionOptions(); oe.intra_op_num_threads = max(1, min(4, os.cpu_count() or 1)); oe.inter_op_num_threads = 1
+            oe.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            _S["eva"] = ort.InferenceSession(paths["eva"], oe, providers=["CPUExecutionProvider"])
             from nudenet import NudeDetector
             _S["big"] = NudeDetector(model_path=paths["big"], inference_resolution=640)
             _S["ready"] = True
@@ -106,8 +116,15 @@ def enrich(path, small):
         whole = float(_softmax(_S["marqo"].run(None, {"x": _prep_marqo(im)})[0])[0, 0])   # labels: NSFW, SFW
         out = dict(small); out["__WHOLE__"] = whole
         if whole >= GRAY_WHOLE or any(small.get(c, 0) >= GRAY_PART for c in EXPOSED):
+            left = getattr(_TL, "left", STAGE2_PER_MEDIA)
+            if left <= 0:
+                STATS["skipped_budget"] += 1
+                return out
+            _TL.left = left - 1
             STATS["stage2"] += 1
-            p = _softmax(_S["eva"].run(None, {"x": _prep_eva(im)})[0])[0]
+            x = _prep_eva(im)
+            with _EVA_LOCK:
+                p = _softmax(_S["eva"].run(None, {"x": x})[0])[0]
             out["__SEV_LOW__"] = float(p[1] + p[2] + p[3])
             out["__SEV_MED__"] = float(p[2] + p[3])
             out["__SEV_HIGH__"] = float(p[3])
