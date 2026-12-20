@@ -1,5 +1,5 @@
 """ID card v2: animated card (full profile photo, breathing zoom, rotating ring, light sweep), no caption text,
-copy buttons; sent file is reused for 30 min. Usage: patch_idcard2.py APP_DIR -> IDC2_OK / already / FAIL"""
+caption: name + blockquote (username, id, join date, messages), copy buttons; sent file is reused for 30 min. Usage: patch_idcard2.py APP_DIR -> IDC2_OK / already / FAIL"""
 import os, sys
 P = os.path.join(sys.argv[1], "bot.py")
 OLD = '''        png = await asyncio.to_thread(wkidcard.render, data)
@@ -16,11 +16,24 @@ NEW = '''        from aiogram.types import InlineKeyboardMarkup as _KM, InlineKe
         if me:
             rows[0].append(_KB(text="👥 کپی آیدی گروپ", copy_text={"text": str(cid)}))
         kb = _KM(inline_keyboard=rows)
+        def _ce(key, fb):
+            try:
+                return _wv.custom(key, fb, globals())
+            except Exception:
+                return fb
+        _q = []
+        if getattr(tu, "username", None):
+            _q.append("%s @%s" % (_ce("mention", "🔗"), tu.username))
+        _q.append("%s <code>%d</code>" % (_ce("id", "🆔"), tu.id))
+        if since:
+            _q.append("%s عضو از %s" % (_ce("calendar", "📅"), since))
+        _q.append("%s %s پیام" % (_ce("chat", "💬"), "{:,}".format(data["msgs"])))
+        cap = "%s <b>%s</b>\\n<blockquote>%s</blockquote>" % (_ce("card", "🪪"), _h.escape(full), "\\n".join(_q))
         key = (cid, tu.id, photo or "", data["msgs"], data["xp"], data["warns"], kind, rk, black, data["premium"])  # WK_IDCARD_V2
         hit = IDC_CACHE.get(key)
         if hit and time.time() - hit[0] < 1800:
             try:
-                await m.reply_animation(hit[1], reply_markup=kb)
+                await m.reply_animation(hit[1], caption=cap, reply_markup=kb)
                 return True
             except Exception:
                 IDC_CACHE.pop(key, None)
@@ -29,8 +42,8 @@ NEW = '''        from aiogram.types import InlineKeyboardMarkup as _KM, InlineKe
         except Exception:
             pass
         try:
-            mp4, vw, vh = await asyncio.to_thread(wkidcard.render_video, data)
-            sent = await m.reply_animation(BufferedInputFile(mp4, "wakhan_id_%d.mp4" % tu.id), width=vw, height=vh, reply_markup=kb)
+            mp4, vw, vh = await asyncio.to_thread(wkidcard.render_video, data, 960, 25, 3.0, False)
+            sent = await m.reply_animation(BufferedInputFile(mp4, "wakhan_id_%d.mp4" % tu.id), width=vw, height=vh, caption=cap, reply_markup=kb)
             if sent is not None and getattr(sent, "animation", None):
                 if len(IDC_CACHE) > 3000:
                     IDC_CACHE.clear()
@@ -38,8 +51,8 @@ NEW = '''        from aiogram.types import InlineKeyboardMarkup as _KM, InlineKe
             return True
         except Exception as e:
             log.warning("idcard video: %s", e)
-        png = await asyncio.to_thread(wkidcard.render, data)
-        await m.reply_photo(BufferedInputFile(png, "wakhan_id_%d.png" % tu.id), reply_markup=kb)
+        png = await asyncio.to_thread(wkidcard.render, data, False)
+        await m.reply_photo(BufferedInputFile(png, "wakhan_id_%d.png" % tu.id), caption=cap, reply_markup=kb)
         return True
 '''
 SINCE_OLD = '            since = "%d/%02d/%02d" % (jy, jm, jd)\n'
