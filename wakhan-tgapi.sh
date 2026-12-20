@@ -66,6 +66,19 @@ fi
 say "binary=OK $("$BIN" --version 2>/dev/null | head -1 | cut -c1-60)"
 
 # ---- B. API ID / HASH (asked once, stored root-only) ---------------------------------------------------
+HELPER_CFG=/home/ubuntu/wakhan/.profile_guard/config.json      # the guard's helper account already has them
+if [ ! -s "$ENVF" ] && [ -f "$HELPER_CFG" ] && [ ! -L "$HELPER_CFG" ]; then
+  umask 077
+  python3 - "$HELPER_CFG" "$ENVF" <<'PY' && say "api_keys=taken from the helper account's settings (root-only file, not shown)"
+import json, re, sys
+d = json.load(open(sys.argv[1]))
+aid, ah = str(d.get("api_id", "")).strip(), str(d.get("api_hash", "")).strip()
+if not re.fullmatch(r"[0-9]{4,12}", aid) or not re.fullmatch(r"[0-9a-fA-F]{32}", ah):
+    raise SystemExit(1)
+open(sys.argv[2], "w").write(f"TELEGRAM_API_ID={aid}\nTELEGRAM_API_HASH={ah.lower()}\n")
+PY
+  [ -s "$ENVF" ] && chmod 600 "$ENVF"
+fi
 if [ ! -s "$ENVF" ]; then
   echo
   echo "${Y}API ID و API HASH را وارد کن (از my.telegram.org، همان که برای ربات موزیک ساختی هم درست است).${N}"
