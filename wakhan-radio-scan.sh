@@ -63,10 +63,12 @@ def listen(s):
     try:
         p = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", "-rw_timeout", "10000000", "-t", "8", "-i", u,
                             "-vn", "-af", "volumedetect", "-f", "null", "-"],
-                           capture_output=True, text=True, timeout=25)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=25)
         err = p.stderr
     except subprocess.TimeoutExpired:
         return s, "TIMEOUT", None, ""
+    except Exception as e:  # noqa: BLE001  one odd station never stops the scan
+        return s, "ERR-" + type(e).__name__, None, ""
     mv = re.search(r"mean_volume:\s*(-?[\d.]+) dB", err)
     a = re.search(r"Audio:\s*([a-z0-9_]+)[^\n]*?(\d+) kb/s", err) or re.search(r"Audio:\s*([a-z0-9_]+)", err)
     codec = (a.group(1) + ("/" + a.group(2) if a.lastindex and a.lastindex >= 2 else "")) if a else "?"
