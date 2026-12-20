@@ -7,7 +7,7 @@ set -uo pipefail
 trap '' HUP          # a dropped SSH connection must not stop the script half-way
 APP=/home/ubuntu/wakhan
 SVC=wakhan-guard
-CODE_COMMIT=7d6bf67ed424eff4bbaaceb8904da7cee96e8e68
+CODE_COMMIT=df97ea849b48f39ca6e6f55d08482e49a963cf0d
 MODEL_COMMIT=b8613e811c6c8107b3c9d5fd7ea120a58c811b4e
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
 SHA_BIG=04fe3d77980780c1f8297dc6d7f942fd5b3abe6942a188f742a85241e4f634eb
@@ -15,7 +15,7 @@ SHA_EVA=464940fdcac5b082d2d7631045a3b295f45ab3f6e866c208c9457b4b169db8ec
 MODEL8_COMMIT=0506c7493ba6569bd61289cd446fea71baf113e2
 SHA_EVA8=72a172b8a0568d756c3b8c03a1770eecf0475b5a2340d28797d6b6fe340aaf40
 SHA_MARQO=87da600ed6720421055965ec72f978ed80ce4a0edee493352aec0928f2c54b94
-SHA_WKV=dffe56136321feee0c494676882e814c32df9403822f88031f5650264df5230c
+SHA_WKV=767981a1cad915694ee32a82191e87804125339ae3124b38d5b0d32e04c7ea12
 SHA_PATCH2=fca7b5d71f294137cf88a0ce33901ab4b5a2420be3fac6a4f17cf838cda1e519
 SHA_PATCH=c99e82416f1e6122b03540e5a6cb55b5883e419db4a32d1dc8b47cfe033578e0
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
@@ -114,13 +114,21 @@ for i in range(16):
 t = time.time(); sc = nsfw.classify_images(fr, "video", 3)
 print(f"PF video16_worst_case={time.time()-t:.1f}s hit={nsfw.verdict(sc, 3)[0]} deep={wkvision.STATS['stage2']} fast_int8={wkvision.STATS['fast_int8']} full={wkvision.STATS['full_fp32']}")
 x = wkvision._prep_eva(im); t = time.time(); wkvision._S["eva8"].run(None, {"x": x}); print(f"PF eva_int8={(time.time()-t)*1000:.0f}ms")
+import cv2
+src = (np.random.default_rng(3).integers(0, 255, (48, 64, 3), dtype=np.uint8))
+src = cv2.resize(src, (640, 480), interpolation=cv2.INTER_CUBIC)
+enc = lambda a, q=90: cv2.imencode(".jpg", a, [cv2.IMWRITE_JPEG_QUALITY, q])[1].tobytes()
+wkvision.remember([enc(src)], {"__SEV_HIGH__": .95, "__WHOLE__": .95})
+other = cv2.resize(np.random.default_rng(4).integers(0, 255, (48, 64, 3), dtype=np.uint8), (640, 480), interpolation=cv2.INTER_CUBIC)
+fp_ok = wkvision.known([enc(cv2.resize(src, (320, 240)), 35)]) and not wkvision.known([enc(other)])
+print(f"PF fingerprints={'OK' if fp_ok else 'FAIL'} wrapped={getattr(nsfw.classify_images, '_wk_fp', False)}")
 ok = wkvision.verdict({"__WHOLE__": .95, "__SEV_HIGH__": .9, "__SEV_MED__": .95}, 2)[0] and not wkvision.verdict(
     {"FEMALE_BREAST_EXPOSED": .8, "__WHOLE__": .1, "__SEV_HIGH__": .01, "__SEV_MED__": .02}, 3)[0]
 print(f"PF rules={'OK' if ok else 'FAIL'} revision={nsfw.REVISION}")
 PYF
 )
 while IFS= read -r l; do say "$l"; done <<< "$PF"
-if ! grep -q "PF ready=True" <<< "$PF" || ! grep -q "PF clean_images_false_hits=0" <<< "$PF" || ! grep -q "PF rules=OK" <<< "$PF"; then
+if ! grep -q "PF ready=True" <<< "$PF" || ! grep -q "PF clean_images_false_hits=0" <<< "$PF" || ! grep -q "PF rules=OK" <<< "$PF" || ! grep -q "PF fingerprints=OK wrapped=True" <<< "$PF"; then
   say "${R}PREFLIGHT_FAIL — nothing changed, the bot keeps running as before${N}"; rm -rf "$BK"; exit 1
 fi
 
