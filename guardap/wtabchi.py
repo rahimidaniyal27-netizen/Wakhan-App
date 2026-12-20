@@ -14,7 +14,7 @@ from collections import OrderedDict, deque
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup as KM, InlineKeyboardButton as KB
 
-VERSION = "tabchi-v1"
+VERSION = "tabchi-v1.1"
 LOG = logging.getLogger("wakhan.tabchi")
 APP = None
 WINDOW = 86400
@@ -128,6 +128,14 @@ async def _protected(bot, g, user):
         return await APP["is_admin"](bot, g["id"], uid)
     except Exception:
         return True
+
+
+async def _right(bot, cid, uid):
+    """non-staff admins need Telegram's own 'restrict members' right to ban through Wakhan"""
+    if _staff(uid):
+        return True
+    f = APP.get("admin_right")
+    return True if f is None else await f(bot, cid, uid, "can_restrict_members")
 
 
 def _on(g):
@@ -553,6 +561,11 @@ async def admin(m, g):
     """admin text commands; True = handled"""
     txt = _norm(m.text or "")
     bot, cid = m.bot, g["id"]
+    if txt in ("ضد تبچی خودکار", "ضد تبچی گزارش", "تبچی", "تبچی نیست") and not await _right(bot, cid, m.from_user.id):
+        if txt.startswith("ضد") or (m.reply_to_message and m.reply_to_message.from_user):
+            await m.reply("⛔️ برای این کار باید در تلگرام اجازهٔ «محدود کردن اعضا» را داشته باشی.")
+            return True
+        return False
     if txt in ("ضد تبچی خودکار", "ضد تبچی گزارش"):
         g["s"]["tabchi"] = 1
         g["s"]["tabchi_mode"] = "auto" if txt.endswith("خودکار") else "report"
@@ -626,6 +639,8 @@ async def tb_button(q: CallbackQuery):
     staff = _staff(q.from_user.id)
     if not staff and not await APP["is_admin"](bot, cid, q.from_user.id):
         return await q.answer("فقط ادمین همان گروپ می‌تواند.", show_alert=True)
+    if not await _right(bot, cid, q.from_user.id):
+        return await q.answer("باید در تلگرام اجازهٔ «محدود کردن اعضا» را داشته باشی.", show_alert=True)
     g = APP["group"](cid)
     if act == "b":
         _add(uid, "staff_mark" if staff else "admin_mark:%d" % cid, cid,
