@@ -35,7 +35,7 @@ install -d -m 755 "$SUBDIR"; install -d -m 700 "$STATE"
 cat >"$GEN.new" <<'PY'
 #!/usr/bin/env python3
 """Build the WAKHAN subscription file from the live wakhan-xray config. Reads only. Safe to run any time."""
-import base64, ipaddress, json, os, secrets, sys, urllib.parse, urllib.request
+import base64, ipaddress, json, os, secrets, socket, sys, urllib.parse, urllib.request
 CFG = "/usr/local/etc/xray-wk/config.json"
 SUBDIR = "/var/www/sub"                                  # served by nginx as /sub/<token>
 STATE = "/var/lib/wakhan-sub"                            # root only: token + last ip
@@ -68,22 +68,37 @@ def pubkey(priv):
     raw = base64.urlsafe_b64decode(priv + "=" * (-len(priv) % 4))
     return base64.urlsafe_b64encode(x25519(raw)).decode().rstrip("=")
 
+def local_ip():
+    """IPv4 the box itself uses to reach the internet (Hetzner: the public address sits on the interface)."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(3)
+        s.connect(("1.1.1.1", 53)); ip = s.getsockname()[0]; s.close()
+        a = ipaddress.IPv4Address(ip)
+        return "" if (a.is_private or a.is_loopback or a.is_reserved or a.is_link_local) else ip
+    except Exception:
+        return ""
+
+
 def public_ip():
-    """Two of three services must agree on a public IPv4; otherwise '' (the last known ip is kept)."""
+    """Public IPv4. IPv4-only services (plain hosts answer IPv6 on a dual-stack box). Any service that agrees
+    with the interface address wins; behind NAT two services must agree; no answer -> interface address."""
+    local = local_ip()
     seen = {}
-    for url in ("https://api.ipify.org", "https://ifconfig.me/ip", "https://icanhazip.com"):
+    for url in ("https://api4.ipify.org", "https://ipv4.icanhazip.com", "https://v4.ident.me"):
         try:
             with urllib.request.urlopen(url, timeout=8) as r:
                 ip = r.read(64).decode(errors="ignore").strip()
             a = ipaddress.IPv4Address(ip)
             if a.is_private or a.is_loopback or a.is_reserved or a.is_multicast:
                 continue
+            if ip == local:
+                return ip
             seen[ip] = seen.get(ip, 0) + 1
             if seen[ip] >= 2:
                 return ip
         except Exception:
             continue
-    return ""
+    return local
 
 def links(ip):
     cfg = json.load(open(CFG))
