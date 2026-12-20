@@ -34,7 +34,10 @@ def font(weight, size):
 
 
 def shape(text):
-    """text ready for drawing: raqm shapes by itself; otherwise reshape + bidi"""
+    """text ready for drawing: fancy Unicode letters (𝘈𝘳𝘢𝘣𝘪, 𝐁𝐨𝐥𝐝 ...) become plain letters the font has;
+    raqm shapes by itself; otherwise reshape + bidi"""
+    import unicodedata
+    text = unicodedata.normalize("NFKC", text or "")
     if RAQM:
         return text
     try:
@@ -372,8 +375,9 @@ def layers(d):
     # role pill under the avatar
     role = d.get("role") or ""
     c1, c2, tc = ROLE_COLORS.get(d.get("role_kind") or "member", ROLE_COLORS["member"])
-    rw = max(150, min(330, tsize(role, font("Bold", 30))[0] + 64))
-    px, py, ph = cx - rw / 2, AY + AV + 22, 50
+    role, role_f = fit(role, "Bold", 30, 380, 20)
+    rw = max(150, min(430, tsize(role, role_f)[0] + 64))
+    px, py, ph = min(cx - rw / 2, W - 24 - rw), AY + AV + 22, 50       # a long title never runs off the card
     pg = cairo.LinearGradient(px, py, px + rw, py + ph)
     pg.add_color_stop_rgb(0, *c1); pg.add_color_stop_rgb(1, *c2)
     rrect(cr, px, py + 4, rw, ph, ph / 2); cr.set_source_rgba(0, 0, 0, 0.30); cr.fill()
@@ -444,7 +448,7 @@ def layers(d):
         ini = (d.get("name") or "?").strip()[:1] or "?"
         draw_text(dr, (cx, cy + 6), ini, font("Black", 120), (255, 255, 255), anchor="mm")
     # role text
-    draw_text(dr, (cx, py + ph / 2 + 2), role, font("Bold", 30), tuple(int(v * 255) for v in tc), anchor="mm")
+    draw_text(dr, (px + rw / 2, py + ph / 2 + 2), role, role_f, tuple(int(v * 255) for v in tc), anchor="mm")
     # name, username, id (to the left of the avatar, right aligned)
     RX = AX - 44
     name, fn = fit(d.get("name") or "-", "Black", 66, RX - 80)
