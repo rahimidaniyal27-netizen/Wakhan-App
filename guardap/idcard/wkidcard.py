@@ -339,10 +339,8 @@ def layers(d):
     chips.append(("check" if not d.get("black") else "warn",
                   "پرونده پاک" if not d.get("black") else "در لیست سیاه",
                   (0.45, 0.95, 0.70) if not d.get("black") else (1.0, 0.45, 0.45)))
-    if d.get("dc"):
-        chips.append((None, "DC%d" % d["dc"], (0.85, 0.85, 0.95)))
     chip_pos = []
-    x = W - 60
+    x = W - 60 - 150          # the bottom-right corner stays free: Telegram puts the time badge there
     for kind, text, col in chips:
         tw = tsize(text, font("Medium", 24))[0]
         cw = tw + (64 if kind else 36)
@@ -351,6 +349,7 @@ def layers(d):
             icon(cr, kind, x - 28, 670, 22, col)
         chip_pos.append((x - (44 if kind else 18), text, col))
         x -= cw + 12
+    chips_left = x
     surf.flush()
     img = Image.frombuffer("RGBA", (W, H), bytes(surf.get_data()), "raw", "BGRa", 0, 1).copy()
     if av is not None:
@@ -393,10 +392,12 @@ def layers(d):
     draw_text(dr, (60, BY - 14), left + ("  %d٪" % round(frac * 100) if nl else ""), font("Medium", 24), (210, 205, 230), anchor="ls")
     # footer texts
     draw_text(dr, (112, 670), "WAKHAN GUARD", font("Black", 26), (255, 214, 150), anchor="lm")
-    gt, gf = fit(d.get("group") or "", "Medium", 22, 300, 18)
     gx = 112 + tsize("WAKHAN GUARD", font("Black", 26))[0] + 18
-    dr.ellipse((gx, 667, gx + 6, 673), fill=(200, 195, 220))
-    draw_text(dr, (gx + 16, 671), gt, gf, (200, 195, 220), anchor="lm")
+    room = chips_left - gx - 40
+    if d.get("group") and room > 90:
+        gt, gf = fit(d.get("group") or "", "Medium", 22, room, 18)
+        dr.ellipse((gx, 667, gx + 6, 673), fill=(200, 195, 220))
+        draw_text(dr, (gx + 16, 671), gt, gf, (200, 195, 220), anchor="lm")
     for (xr, text, col) in chip_pos:
         draw_text(dr, (xr, 669), text, font("Medium", 24), tuple(int(v * 255) for v in col), anchor="rm")
     geo = {"ring": (cx, cy, AV / 2 + 5.5), "bar": (bx, BY, bw, BH, fw)}
