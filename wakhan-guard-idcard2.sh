@@ -8,8 +8,8 @@ trap '' HUP
 APP=/home/ubuntu/wakhan
 SVC=wakhan-guard
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
-CODE_COMMIT=2d3112c6abe0153a4e24bc8a8f313e409ef12822
-SHA_PATCH=d2fd7e78309891ab2e63d8d0ef1962416b58e3dcc9039b44aad377b1db742a8b
+CODE_COMMIT=f6d12cf968ecf6122a6400e2f87f75bb00dea773
+SHA_PATCH=48e21b9bbb7a07927eb75fdfa21ef76568f8cf12e26dbaad039caf24a87efc62
 SHA_MOD=d0e30aa9e08e428070ae8fe50266980f76cbe0f72d7958a7a0ec5d265b00e7f3
 ICONS="contact:b4ea3904712ca8e77710f0957dd44421bc531c51fa69c15f20e3e57d9ccc567f id:2aacd1adaa6feb000c9d73b5c1bc3fa3af6c2b2be38b32f65943187da642902e calendar:d34a39c94d81b771894febbd9579f3f8f3ba5b984afffab73776dc0529a80c8d chat:678795e7b02b2c927454113a5580ab6a060df2fe6a2ff03f3c253f153f3c5f42"
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
@@ -44,8 +44,8 @@ d = dict(name="محمد ارشاد", username="test", uid=123456789, role="اد�
          xp=600, level="نگهبان", next_level="قهرمان پامیر", level_from=500, level_to=1500, rank=3, total=90, warns=1, warn_max=3,
          black=False, since="1403/08/12", since_ago="2 سال", group="گروپ تست", avatar=b.getvalue())
 t = time.time()
-mp4, w, h = wkidcard.render_video(d)
-print("PF video=%s %.1fs %dKB %dx%d" % ("OK" if len(mp4) > 20000 and (w, h) == (960, 810) else "FAIL", time.time() - t, len(mp4) // 1024, w, h))
+mp4, w, h = wkidcard.render_video(d, 960, 25, 3.0, False)
+print("PF video=%s %.1fs %dKB %dx%d" % ("OK" if len(mp4) > 20000 and (w, h) == (960, 540) else "FAIL", time.time() - t, len(mp4) // 1024, w, h))
 PYF
 )
 while IFS= read -r l; do say "$l"; done <<< "$PF"
