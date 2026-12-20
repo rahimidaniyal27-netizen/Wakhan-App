@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# WAKHAN Guard — health check (read-only; restarts a stopped service only). Prints nothing secret.
+set -uo pipefail
+APP=/home/ubuntu/wakhan
+SVC=wakhan-guard
+Y=$'\e[1;33m'; N=$'\e[0m'
+out=()
+say(){ out+=("$1"); }
+finish(){ echo; echo "${Y}▼▼▼ از اینجا کپی کن ▼▼▼${N}"; printf '%s\n' "${out[@]}"; echo "${Y}▲▲▲ تا اینجا ▲▲▲${N}"; }
+trap finish EXIT
+red(){ sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{30,}/<token>/g; s/(api_hash|API_HASH|secret|SECRET)[^ ]*/<hidden>/g' | cut -c1-170; }
+say "host=$(hostname) now=$(date '+%H:%M:%S')"
+for s in $SVC telegram-bot-api; do
+  st=$(systemctl is-active $s 2>/dev/null); since=$(systemctl show $s -p ActiveEnterTimestamp --value 2>/dev/null)
+  nr=$(systemctl show $s -p NRestarts --value 2>/dev/null)
+  say "$s=$st since=[$since] restarts=$nr"
+done
+# local Bot API answers?
+API=$(sudo -u ubuntu python3 - <<'PY' 2>&1
+import json, urllib.request, re
+tok = ""
+for l in open("/home/ubuntu/wakhan/.env", encoding="utf-8"):
+    if l.startswith("BOT_TOKEN="):
+        tok = l.split("=", 1)[1].strip().strip('"').strip("'")
+def call(base, m):
+    try:
+        with urllib.request.urlopen("%s/bot%s/%s" % (base, tok, m), timeout=8) as r:
+            return json.loads(r.read())
+    except Exception as e:
+        return {"ok": False, "description": type(e).__name__ + ":" + re.sub(r"\d{6,12}:[\w-]{30,}", "<token>", str(e))[:80]}
+me = call("http://127.0.0.1:8081", "getMe")
+wh = call("http://127.0.0.1:8081", "getWebhookInfo")
+print("local_api getMe=%s user=@%s pending_updates=%s webhook=%s last_error=%s" % (
+    me.get("ok"), (me.get("result") or {}).get("username"), (wh.get("result") or {}).get("pending_update_count"),
+    bool((wh.get("result") or {}).get("url")), (wh.get("result") or {}).get("last_error_message") or me.get("description")))
+PY
+)
+say "$API"
+J=$(journalctl -u $SVC --since "-40 min" --no-pager -o cat 2>/dev/null)
+say "last40min: polling_starts=$(grep -c 'Run polling' <<< "$J") tracebacks=$(grep -c Traceback <<< "$J") errors=$(grep -ciE 'error|exception' <<< "$J") idcard_lines=$(grep -ci idcard <<< "$J")"
+say "--- last errors ---"
+grep -E "Error|Exception|Traceback|WARNING|idcard|tabchi:|Failed|failed" <<< "$J" | tail -14 | red | while IFS= read -r l; do say "  $l"; done
+say "--- last lines ---"
+tail -6 <<< "$J" | red | while IFS= read -r l; do say "  $l"; done
+# a stopped service is started again (nothing else is changed)
+for s in telegram-bot-api $SVC; do
+  if ! systemctl is-active --quiet $s; then systemctl restart $s; sleep 6; say "restarted $s -> $(systemctl is-active $s)"; fi
+done
