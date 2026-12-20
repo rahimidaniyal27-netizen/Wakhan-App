@@ -195,6 +195,88 @@ def avatar_img(data, size):
 
 
 ZOOM = 1.08
+PH = 400                       # height of the description panel under the card
+ICONS = os.path.join(BASE, "wkid_icons")
+_SPR = {}
+
+
+def sprite(name, size):
+    k = (name, size)
+    if k not in _SPR:
+        sp = Image.open(os.path.join(ICONS, name + ".png")).convert("RGBA")
+        n = sp.width // sp.height
+        _SPR[k] = [sp.crop((i * sp.height, 0, (i + 1) * sp.height, sp.height)).resize((size, size), Image.LANCZOS) for i in range(n)]
+    return _SPR[k]
+
+
+def panel_layer(d):
+    """the description panel under the card: name+username, numeric id, join date, messages"""
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, PH)
+    cr = cairo.Context(surf)
+    g = cairo.LinearGradient(0, 0, W, PH)
+    g.add_color_stop_rgb(0, 0.06, 0.05, 0.15)
+    g.add_color_stop_rgb(1, 0.13, 0.04, 0.11)
+    cr.set_source(g); cr.paint()
+    rg = cairo.RadialGradient(W * 0.9, 0, 0, W * 0.9, 0, W * 0.55)
+    rg.add_color_stop_rgba(0, 0.85, 0.15, 0.30, 0.20); rg.add_color_stop_rgba(1, 0.85, 0.15, 0.30, 0)
+    cr.set_source(rg); cr.paint()
+    lg = cairo.LinearGradient(0, 0, W, 0)
+    lg.add_color_stop_rgba(0, 1, 0.8, 0.45, 0); lg.add_color_stop_rgba(0.5, 1, 0.8, 0.45, 0.75); lg.add_color_stop_rgba(1, 1, 0.8, 0.45, 0)
+    cr.set_source(lg); cr.rectangle(0, 0, W, 3); cr.fill()
+    top, rh = 22, 79
+    for i in range(1, 4):
+        y = top + i * rh
+        cr.set_source_rgba(1, 1, 1, 0.08); cr.rectangle(60, y, W - 120, 1.5); cr.fill()
+    surf.flush()
+    img = Image.frombuffer("RGBA", (W, PH), bytes(surf.get_data()), "raw", "BGRa", 0, 1).copy()
+    dr = ImageDraw.Draw(img)
+    rows = [("contact", "نام و یوزرنیم"), ("id", "آیدی عددی"), ("calendar", "تاریخ عضویت"), ("chat", "تعداد پیام")]
+    slots = []
+    lab_f, val_f = font("Medium", 27), font("Bold", 32)
+    for i, (ic, label) in enumerate(rows):
+        cy = top + i * rh + rh / 2
+        slots.append((ic, W - 60 - 58, int(cy - 29), 58))
+        draw_text(dr, (W - 60 - 58 - 18, cy + 1), label, lab_f, (200, 195, 222), anchor="rm")
+        x = 60
+        if i == 0:
+            un = ("@" + d["username"]) if d.get("username") else ""
+            if un:
+                dr.text((x, cy + 1), un, font=font("Medium", 30), fill=(120, 185, 255), anchor="lm")
+                x += font("Medium", 30).getlength(un) + 16
+                dr.ellipse((x, cy - 3, x + 7, cy + 4), fill=(170, 165, 195))
+                x += 23
+            nm, nf = fit(d.get("name") or "-", "Bold", 32, W - 60 - 58 - 18 - tsize(label, lab_f)[0] - 50 - x, 22)
+            draw_text(dr, (x, cy + 1), nm, nf, (255, 255, 255), anchor="lm")
+        elif i == 1:
+            dr.text((x, cy + 1), "%d" % d.get("uid", 0), font=font("Black", 34), fill=(255, 214, 140), anchor="lm")
+        elif i == 2:
+            if d.get("since"):
+                dr.text((x, cy + 1), d["since"], font=val_f, fill=(255, 255, 255), anchor="lm")
+                if d.get("since_ago"):
+                    x2 = x + val_f.getlength(d["since"]) + 18
+                    draw_text(dr, (x2, cy + 2), "(" + d["since_ago"] + ")", font("Medium", 26), (190, 185, 215), anchor="lm")
+            else:
+                draw_text(dr, (x, cy + 1), "ثبت نشده", font("Medium", 28), (170, 165, 195), anchor="lm")
+        else:
+            val = "{:,}".format(d.get("msgs") or 0)
+            dr.text((x, cy + 1), val, font=val_f, fill=(255, 255, 255), anchor="lm")
+            draw_text(dr, (x + val_f.getlength(val) + 12, cy + 2), "پیام", font("Medium", 27), (200, 195, 222), anchor="lm")
+    return img, slots
+
+
+def compose_panel(panel, slots, t, out_w, cache):
+    sc = out_w / W
+    if "panel" not in cache:
+        cache["panel"] = panel if sc == 1 else panel.resize((out_w, round(PH * sc)), Image.LANCZOS)
+    fr = cache["panel"].copy()
+    for name, x, y, size in slots:
+        try:
+            frames = sprite(name, max(8, round(size * sc)))
+        except Exception:
+            continue
+        f = frames[int(t * len(frames)) % len(frames)]
+        fr.alpha_composite(f, (round(x * sc), round(y * sc)))
+    return fr
 
 
 def photo_bg(data, seed):
@@ -340,7 +422,7 @@ def layers(d):
                   "پرونده پاک" if not d.get("black") else "در لیست سیاه",
                   (0.45, 0.95, 0.70) if not d.get("black") else (1.0, 0.45, 0.45)))
     chip_pos = []
-    x = W - 60 - 150          # the bottom-right corner stays free: Telegram puts the time badge there
+    x = W - 60
     for kind, text, col in chips:
         tw = tsize(text, font("Medium", 24))[0]
         cw = tw + (64 if kind else 36)
@@ -479,21 +561,38 @@ def compose(bgimg, ui, geo, t, out_w=W, cache=None):
     return frame.convert("RGB")
 
 
-def render(d):
-    """still PNG (first frame)"""
+def full_frame(parts, t, out_w, cache):
+    bgimg, ui, geo, panel, slots = parts
+    top = compose(bgimg, ui, geo, t, out_w, cache)
+    if panel is None:
+        return top
+    bottom = compose_panel(panel, slots, t, out_w, cache).convert("RGB")
+    fr = Image.new("RGB", (top.width, top.height + bottom.height))
+    fr.paste(top, (0, 0)); fr.paste(bottom, (0, top.height))
+    return fr
+
+
+def all_layers(d, with_panel=True):
     bgimg, ui, geo = layers(d)
+    panel, slots = panel_layer(d) if with_panel else (None, [])
+    return bgimg, ui, geo, panel, slots
+
+
+def render(d, with_panel=True):
+    """still PNG (first frame)"""
     out = io.BytesIO()
-    compose(bgimg, ui, geo, 0.0).save(out, "PNG")
+    full_frame(all_layers(d, with_panel), 0.0, W, {}).save(out, "PNG")
     return out.getvalue()
 
 
-def render_video(d, out_w=960, fps=25, secs=3.0):
+def render_video(d, out_w=960, fps=25, secs=3.0, with_panel=True):
     """looping silent MP4 (Telegram shows it like a GIF); returns (mp4 bytes, width, height)"""
     import subprocess, tempfile
-    bgimg, ui, geo = layers(d)
-    oh = round(H * out_w / W) // 2 * 2
+    parts = all_layers(d, with_panel)
     n = int(fps * secs)
     cache = {}
+    probe = full_frame(parts, 0.0, out_w, cache)
+    oh = probe.height // 2 * 2
     with tempfile.TemporaryDirectory() as td:
         out = os.path.join(td, "card.mp4")
         p = subprocess.Popen(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -501,7 +600,7 @@ def render_video(d, out_w=960, fps=25, secs=3.0):
                               "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", out], stdin=subprocess.PIPE)
         try:
             for i in range(n):
-                fr = compose(bgimg, ui, geo, i / n, out_w, cache)
+                fr = full_frame(parts, i / n, out_w, cache)
                 if fr.size != (out_w, oh):
                     fr = fr.crop((0, 0, out_w, oh))
                 p.stdin.write(fr.tobytes())

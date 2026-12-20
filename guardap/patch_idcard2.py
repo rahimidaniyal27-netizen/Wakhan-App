@@ -42,7 +42,14 @@ NEW = '''        from aiogram.types import InlineKeyboardMarkup as _KM, InlineKe
         await m.reply_photo(BufferedInputFile(png, "wakhan_id_%d.png" % tu.id), reply_markup=kb)
         return True
 '''
-E = [(OLD, NEW), ("\n\nasync def _wk_idcard(", "\n\nIDC_CACHE = {}\n\n\nasync def _wk_idcard(")]
+SINCE_OLD = '            since = "%d/%02d/%02d" % (jy, jm, jd)\n'
+SINCE_NEW = ('            since = "%d/%02d/%02d" % (jy, jm, jd)\n'
+             '            _days = int((time.time() - int(fs[0])) // 86400)\n'
+             '            since_ago = ("امروز" if _days < 1 else "%d روز" % _days if _days < 30 else "%d ماه" % (_days // 30) if _days < 365\n'
+             '                         else ("%d سال" % (_days // 365)) + ((" و %d ماه" % ((_days % 365) // 30)) if (_days % 365) // 30 else ""))\n')
+E = [(OLD, NEW), ("\n\nasync def _wk_idcard(", "\n\nIDC_CACHE = {}\n\n\nasync def _wk_idcard("),
+     ('        since = ""\n', '        since, since_ago = "", ""\n'), (SINCE_OLD, SINCE_NEW),
+     ("black=black, since=since,", "black=black, since=since, since_ago=since_ago,")]
 s = open(P, encoding="utf-8").read()
 if "WK_IDCARD_V2" in s:
     print("IDC2_OK already"); raise SystemExit
