@@ -190,7 +190,7 @@ AccuracySec=1min
 WantedBy=timers.target
 EOF
 systemctl daemon-reload && systemctl enable --now wakhan-sub.timer >/dev/null 2>&1
-say "timer=$(systemctl is-active wakhan-sub.timer) next=$(systemctl show -p NextElapseUSecRealtime --value wakhan-sub.timer | cut -d' ' -f2-3)"
+say "timer=$(systemctl is-active wakhan-sub.timer) next=$(systemctl list-timers wakhan-sub.timer --no-legend --no-pager 2>/dev/null | grep -oE '[0-9]+[a-z]+( [0-9]+[a-z]+)? left' | head -1)"
 
 # ---- 3. nginx /sub/ (backup -> edit -> test -> reload, rollback on any failure) --------------------
 if grep -q "location /sub/" "$FRONT"; then
@@ -228,14 +228,26 @@ PY
   systemctl reload nginx || { cp -a "$FRONT.bak-$TS" "$FRONT"; systemctl reload nginx; say "FAIL nginx reload; restored"; exit 1; }
   say "nginx=/sub/-added backup=$FRONT.bak-$TS"
 fi
-TF=$(mktemp)
-LOCAL=$(curl -s -o "$TF" -w '%{http_code}' "http://127.0.0.1:10010/sub/$TOKEN")
-LINES=$(base64 -d "$TF" 2>/dev/null | grep -c '^vless://'); rm -f "$TF"
-say "local_sub=$LOCAL links_in_sub=$LINES"
+# a reload is asynchronous: old workers may still answer for a moment -> poll up to 10 s
+TF=$(mktemp); LOCAL=000; LINES=0; SAME=no; TRIES=0
+for i in $(seq 1 20); do
+  TRIES=$i
+  LOCAL=$(curl -s -o "$TF" -w '%{http_code}' --max-time 5 "http://127.0.0.1:10010/sub/$TOKEN" 2>/dev/null); LOCAL=${LOCAL:-000}
+  LINES=$(base64 -d "$TF" 2>/dev/null | grep -c '^vless://')
+  cmp -s "$TF" "$SUBDIR/$TOKEN" && SAME=yes
+  [ "$LOCAL" = 200 ] && [ "$SAME" = yes ] && break
+  sleep 0.5
+done
+say "local_sub=$LOCAL links_in_sub=$LINES same_as_file=$SAME tries=$TRIES"
 if [ "$LOCAL" != "200" ] || [ "$LINES" -lt 1 ]; then
+  # diagnosis for Claude (counts and headers only; no body, no token)
+  say "  body_bytes=$(stat -c %s "$TF") $(curl -sI --max-time 5 "http://127.0.0.1:10010/sub/$TOKEN" 2>/dev/null | tr -d '\r' | awk 'tolower($1)=="server:"{s=$2} tolower($1)=="content-type:"{c=$2} END{printf "server=%s ctype=%s", s, c}')"
+  say "  file_bytes=$(stat -c %s "$SUBDIR/$TOKEN" 2>/dev/null) sub_block_in_conf=$(grep -c 'location \^~ /sub/' "$FRONT") workers=$(pgrep -c -P "$(systemctl show -p MainPID --value nginx)")"
+  rm -f "$TF"
   [ -f "$FRONT.bak-$TS" ] && { cp -a "$FRONT.bak-$TS" "$FRONT"; systemctl reload nginx; say "rolled back nginx"; }
   say "FAIL subscription not served"; exit 1
 fi
+rm -f "$TF"
 PUBLIC=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$PUB/sub/$TOKEN" 2>/dev/null); PUBLIC=${PUBLIC:-000}
 say "public_sub=$PUBLIC (200 = از بیرون هم می‌رسد)"
 say "panel_still=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$PUB/panel/") app_still=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$PUB/")"
