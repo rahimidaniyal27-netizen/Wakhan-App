@@ -10,6 +10,7 @@ SVC=wakhan-guard
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
 CODE_COMMIT=f31b3d8640454e164edcb9492c370a81a1efba84
 SHA_PATCH=4933ac745696fd4c393483b12792c839d54c1e6e8502be12e6a0dd898cd22262
+SHA_EDITS=e4190c7185ac82ae21adbc82afb551a1d1806bdba3fe53b5153d437950b22ded
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
 out=()
 say(){ out+=("$1"); }
