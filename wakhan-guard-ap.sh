@@ -7,13 +7,14 @@ set -uo pipefail
 trap '' HUP          # a dropped SSH connection must not stop the script half-way
 APP=/home/ubuntu/wakhan
 SVC=wakhan-guard
-CODE_COMMIT=4084c069c421f6dd1fa68755effdf69de0e5d0a6
+CODE_COMMIT=9ea0e0a40fc421466540f39540818e9c74fda92f
 MODEL_COMMIT=b8613e811c6c8107b3c9d5fd7ea120a58c811b4e
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
 SHA_BIG=04fe3d77980780c1f8297dc6d7f942fd5b3abe6942a188f742a85241e4f634eb
 SHA_EVA=464940fdcac5b082d2d7631045a3b295f45ab3f6e866c208c9457b4b169db8ec
 SHA_MARQO=87da600ed6720421055965ec72f978ed80ce4a0edee493352aec0928f2c54b94
-SHA_WKV=9954510e2c398e96568d9de59c4530024dca13772ad98d3cba53f635ea23d012
+SHA_WKV=987386d4c82f30ff6e153f2444c077f405b981ee226f0efe9e8e240c3c90a01b
+SHA_PATCH2=fca7b5d71f294137cf88a0ce33901ab4b5a2420be3fac6a4f17cf838cda1e519
 SHA_PATCH=c99e82416f1e6122b03540e5a6cb55b5883e419db4a32d1dc8b47cfe033578e0
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
 out=()
@@ -62,8 +63,12 @@ curl --proto '=https' --tlsv1.2 -fsSL --max-time 60 -o "$TMP/patch_nsfw.py" "$RA
 TS=$(date +%Y%m%d-%H%M%S); BK="$APP/backup-ap-$TS"; mkdir -p "$BK"
 cp -a "$APP/nsfw.py" "$BK/"; [ -f "$APP/wkvision.py" ] && cp -a "$APP/wkvision.py" "$BK/"
 cp -a "$APP/nsfw.py" "$TMP/nsfw.py"
+curl --proto '=https' --tlsv1.2 -fsSL --max-time 60 -o "$TMP/patch_nsfw2.py" "$RAW/$CODE_COMMIT/guardap/patch_nsfw2.py" \
+  && echo "$SHA_PATCH2  $TMP/patch_nsfw2.py" | sha256sum -c --quiet - || { say "FAIL patch2 download/sha"; rm -rf "$BK"; exit 1; }
 P=$(python3 "$TMP/patch_nsfw.py" "$TMP/nsfw.py" 2>&1 | tail -1); say "patch=$P"
 grep -q PATCH_OK <<< "$P" || { say "FAIL patch (nothing changed)"; rm -rf "$BK"; exit 1; }
+P=$(python3 "$TMP/patch_nsfw2.py" "$TMP/nsfw.py" 2>&1 | tail -1); say "patch2=$P"
+grep -q PATCH2_OK <<< "$P" || { say "FAIL patch2 (nothing changed)"; rm -rf "$BK"; exit 1; }
 
 # ---- 3. preflight in the staging folder, with the bot's own venv, as the bot user -----------------
 mkdir -p "$TMP/stage" && cp -a "$APP"/*.py "$TMP/stage/" 2>/dev/null; cp "$TMP/nsfw.py" "$TMP/wkvision.py" "$TMP/stage/"
@@ -92,6 +97,12 @@ im = wkvision._rgb(os.path.join(d, "skin.jpg")); t = time.time()
 wkvision._S["eva"].run(None, {"x": wkvision._prep_eva(im)}); t2 = time.time()
 wkvision._S["big"].detect(os.path.join(d, "skin.jpg"))
 print(f"PF stage2 eva={(t2-t)*1000:.0f}ms big640={(time.time()-t2)*1000:.0f}ms")
+import io
+fr = []
+for i in range(16):
+    b = io.BytesIO(); Image.fromarray(np.full((480, 360, 3), (224 - i, 172, 140), np.uint8)).save(b, "JPEG"); fr.append(b.getvalue())
+t = time.time(); sc = nsfw.classify_images(fr, "video", 3)
+print(f"PF video16_worst_case={time.time()-t:.1f}s hit={nsfw.verdict(sc, 3)[0]} deep={wkvision.STATS['stage2']} budget_skips={wkvision.STATS['skipped_budget']}")
 ok = wkvision.verdict({"__WHOLE__": .95, "__SEV_HIGH__": .9, "__SEV_MED__": .95}, 2)[0] and not wkvision.verdict(
     {"FEMALE_BREAST_EXPOSED": .8, "__WHOLE__": .1, "__SEV_HIGH__": .01, "__SEV_MED__": .02}, 3)[0]
 print(f"PF rules={'OK' if ok else 'FAIL'} revision={nsfw.REVISION}")
