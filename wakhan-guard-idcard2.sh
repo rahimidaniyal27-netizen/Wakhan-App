@@ -7,9 +7,9 @@ trap '' HUP
 APP=/home/ubuntu/wakhan
 SVC=wakhan-guard
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
-CODE_COMMIT=88522f04f54d258e88cc09e2c4303f66381d9951
+CODE_COMMIT=186b4c45ff6e05c9225c08cfce1f074847086366
 SHA_PATCH=c470721ec29d4acb47fde26eada53737ff71433367758c5fac6e87dd7a749921
-SHA_MOD=20856c7cb321973684323a9ad88c85ba0bde3ec08dd95bf9a0fac61b1efeddfc
+SHA_MOD=2c4733ec929f7e5af0bdef48f2d70cda58c87bcf9e4afe36ad6d8cd34a2d14bc
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
 out=()
 say(){ out+=("$1"); }
