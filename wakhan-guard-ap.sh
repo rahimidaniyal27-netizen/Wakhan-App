@@ -7,13 +7,15 @@ set -uo pipefail
 trap '' HUP          # a dropped SSH connection must not stop the script half-way
 APP=/home/ubuntu/wakhan
 SVC=wakhan-guard
-CODE_COMMIT=9ea0e0a40fc421466540f39540818e9c74fda92f
+CODE_COMMIT=7d6bf67ed424eff4bbaaceb8904da7cee96e8e68
 MODEL_COMMIT=b8613e811c6c8107b3c9d5fd7ea120a58c811b4e
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
 SHA_BIG=04fe3d77980780c1f8297dc6d7f942fd5b3abe6942a188f742a85241e4f634eb
 SHA_EVA=464940fdcac5b082d2d7631045a3b295f45ab3f6e866c208c9457b4b169db8ec
+MODEL8_COMMIT=0506c7493ba6569bd61289cd446fea71baf113e2
+SHA_EVA8=72a172b8a0568d756c3b8c03a1770eecf0475b5a2340d28797d6b6fe340aaf40
 SHA_MARQO=87da600ed6720421055965ec72f978ed80ce4a0edee493352aec0928f2c54b94
-SHA_WKV=987386d4c82f30ff6e153f2444c077f405b981ee226f0efe9e8e240c3c90a01b
+SHA_WKV=dffe56136321feee0c494676882e814c32df9403822f88031f5650264df5230c
 SHA_PATCH2=fca7b5d71f294137cf88a0ce33901ab4b5a2420be3fac6a4f17cf838cda1e519
 SHA_PATCH=c99e82416f1e6122b03540e5a6cb55b5883e419db4a32d1dc8b47cfe033578e0
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
@@ -50,6 +52,14 @@ if ! { [ -f "$MD/eva448.onnx" ] && echo "$SHA_EVA  $MD/eva448.onnx" | sha256sum 
   done
   echo "$SHA_EVA  $MD/eva448.onnx.tmp" | sha256sum -c --quiet - || { say "FAIL model eva sha256"; rm -f "$MD/eva448.onnx.tmp"; exit 1; }
   mv -f "$MD/eva448.onnx.tmp" "$MD/eva448.onnx"
+fi
+if ! { [ -f "$MD/eva448_int8.onnx" ] && echo "$SHA_EVA8  $MD/eva448_int8.onnx" | sha256sum -c --quiet - 2>/dev/null; }; then
+  rm -f "$MD/eva448_int8.onnx.tmp"
+  for i in 0 1; do
+    curl --proto '=https' --tlsv1.2 -fsSL --max-time 900 "$RAW/$MODEL8_COMMIT/eva448_int8.onnx.part$i" >> "$MD/eva448_int8.onnx.tmp" || { say "FAIL model eva8 part$i"; rm -f "$MD/eva448_int8.onnx.tmp"; exit 1; }
+  done
+  echo "$SHA_EVA8  $MD/eva448_int8.onnx.tmp" | sha256sum -c --quiet - || { say "FAIL model eva8 sha256"; rm -f "$MD/eva448_int8.onnx.tmp"; exit 1; }
+  mv -f "$MD/eva448_int8.onnx.tmp" "$MD/eva448_int8.onnx"
 fi
 chown -R "$OWN" "$MD"; chmod 755 "$MD"; chmod 644 "$MD"/*.onnx
 say "models=OK $(du -sh "$MD" | cut -f1)"
@@ -102,7 +112,8 @@ fr = []
 for i in range(16):
     b = io.BytesIO(); Image.fromarray(np.full((480, 360, 3), (224 - i, 172, 140), np.uint8)).save(b, "JPEG"); fr.append(b.getvalue())
 t = time.time(); sc = nsfw.classify_images(fr, "video", 3)
-print(f"PF video16_worst_case={time.time()-t:.1f}s hit={nsfw.verdict(sc, 3)[0]} deep={wkvision.STATS['stage2']} budget_skips={wkvision.STATS['skipped_budget']}")
+print(f"PF video16_worst_case={time.time()-t:.1f}s hit={nsfw.verdict(sc, 3)[0]} deep={wkvision.STATS['stage2']} fast_int8={wkvision.STATS['fast_int8']} full={wkvision.STATS['full_fp32']}")
+x = wkvision._prep_eva(im); t = time.time(); wkvision._S["eva8"].run(None, {"x": x}); print(f"PF eva_int8={(time.time()-t)*1000:.0f}ms")
 ok = wkvision.verdict({"__WHOLE__": .95, "__SEV_HIGH__": .9, "__SEV_MED__": .95}, 2)[0] and not wkvision.verdict(
     {"FEMALE_BREAST_EXPOSED": .8, "__WHOLE__": .1, "__SEV_HIGH__": .01, "__SEV_MED__": .02}, 3)[0]
 print(f"PF rules={'OK' if ok else 'FAIL'} revision={nsfw.REVISION}")
