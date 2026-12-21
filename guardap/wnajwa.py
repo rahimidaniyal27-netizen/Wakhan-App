@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 19   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 20   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -76,8 +76,10 @@ def zz_emoji(key, fallback):
 
 
 def _btn(text, data, style):
+    # whisper buttons live on inline messages (sent by the user via the bot): Telegram drops custom emoji icons there,
+    # so they keep their plain emoji
     if APP.get("is_zz"):
-        return zz_icon({"text": text, "callback_data": data, "style": style})
+        return {"text": text, "callback_data": data, "style": style}
     try:
         return APP["btn"](text, data, style).model_dump(exclude_none=True)
     except Exception:
@@ -513,8 +515,7 @@ def _is_receiver(w, u):
 
 
 def _sw(text, style):
-    b = {"text": text, "switch_inline_query_current_chat": "", "style": style}
-    return zz_icon(b) if APP.get("is_zz") else b
+    return {"text": text, "switch_inline_query_current_chat": "", "style": style}
 
 
 def kb_whisper(wid, read):
