@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 22   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 23   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -75,9 +75,17 @@ def zz_emoji(key, fallback):
     return '<tg-emoji emoji-id="%s">%s</tg-emoji>' % (i, fallback) if i else fallback
 
 
-def _zzt(key, fallback):
+ZZT_OFF = {}    # sender id -> time Telegram refused «زمزی» emoji in their whisper (no Premium); retried after a day
+
+
+def _zzt_ok(uid):
+    t = ZZT_OFF.get(uid)
+    return not (t and time.time() - t < 86400)
+
+
+def _zzt(key, fallback, uid=0):
     """a «زمزی» emoji inside whisper text (ZemZema only; Telegram shows the plain emoji where it does not allow it)"""
-    return zz_emoji(key, fallback) if APP.get("is_zz") and not _S.get("zzt_off") else fallback
+    return zz_emoji(key, fallback) if APP.get("is_zz") and _zzt_ok(uid) else fallback
 
 
 def _btn(text, data, style):
@@ -441,7 +449,7 @@ async def on_inline(q):
                        " values(?,?,?,?,?,?,?,?,?,0,?)",
                        (wid, c.get("cid") or 0, u.id, me_name, c["to"], c["to_name"], text, int(time.time()), c["to_user"] or "",
                         u.username or ""))
-        body = "%s%s نجوا برای %s جان" % (RL, _zzt("sealed", "🔒"), _who(c["to"], c["to_name"], c["to_user"]))
+        body = "%s%s نجوا برای %s جان" % (RL, _zzt("sealed", "🔒", u.id), _who(c["to"], c["to_name"], c["to_user"]))
         why = why_text.get(c.get("why"), "")
         res.append(InlineQueryResultArticle(
             id=wid, title="🔒 نجوا برای %s" % c["to_name"],
@@ -452,9 +460,9 @@ async def on_inline(q):
     try:
         await q.answer(res, cache_time=0, is_personal=True)
     except Exception as e:
-        if _S.get("zzt_off") or "tg-emoji" not in str([r.input_message_content.message_text for r in res]):
+        if "tg-emoji" not in str([r.input_message_content.message_text for r in res]):
             raise
-        _S["zzt_off"] = True   # Telegram refused the «زمزی» emoji in whisper text: plain emoji from now on
+        ZZT_OFF[u.id] = time.time()   # Telegram refused the «زمزی» emoji for this sender: plain emoji for them
         _log("zz text emoji refused: %s" % e)
         for r in res:
             r.input_message_content.message_text = re.sub(r'<tg-emoji emoji-id="\d+">(.*?)</tg-emoji>', r"\1", r.input_message_content.message_text)
@@ -549,9 +557,9 @@ def _nosy(wid):
 
 def render(w):
     """the whisper message as everyone sees it (every line ends with Dari words: iOS aligns it right)"""
-    lines = ["%s%s نجوا برای %s جان" % (RL, _zzt("opened" if w.get("seen_ts") else "sealed", "🔒"), _who(w["to_id"], w["to_name"], w.get("to_user")))]
+    lines = ["%s%s نجوا برای %s جان" % (RL, _zzt("opened" if w.get("seen_ts") else "sealed", "🔒", w.get("from_id", 0)), _who(w["to_id"], w["to_name"], w.get("to_user")))]
     if w.get("seen_ts"):
-        lines.append("%s%s خوانده شد" % (RL, _zzt("check", "✓")))
+        lines.append("%s%s خوانده شد" % (RL, _zzt("check", "✓", w.get("from_id", 0))))
     return "\n".join(lines)
 
 
@@ -567,9 +575,9 @@ async def _redraw(q, w):
                                               parse_mode="HTML", reply_markup=kb)
             return
         except Exception as e:
-            if attempt or _S.get("zzt_off") or "tg-emoji" not in render(w):
+            if attempt or "tg-emoji" not in render(w):
                 return
-            _S["zzt_off"] = True
+            ZZT_OFF[w.get("from_id", 0)] = time.time()
             _log("zz text emoji refused on edit: %s" % e)
 
 
