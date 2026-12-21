@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 11
+PANEL_REV = 12
 import asyncio
 import copy
 import html
@@ -1669,6 +1669,11 @@ def install(dp, app):
     except Exception as e:
         _log("tag install: %s" % e)
     try:
+        import wowner, sys
+        wowner.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("owner install: %s" % e)
+    try:
         import wstats, sys
         wstats.install(app, sys.modules[__name__])
     except Exception as e:
@@ -1711,6 +1716,29 @@ def install(dp, app):
                 if await handle_text(m):
                     return None
             q = getattr(event, "callback_query", None)
+            mcm = getattr(event, "my_chat_member", None)
+            if mcm is not None:
+                try:
+                    if mcm.chat.type in ("group", "supergroup") and mcm.new_chat_member.status == "administrator" \
+                            and mcm.old_chat_member.status != "administrator":
+                        import wowner
+                        asyncio.get_running_loop().create_task(wowner.on_promoted(data.get("bot") or APP.get("BOT"), mcm))
+                except Exception as e:
+                    _log("owner mcm: %s" % e)
+            if m is not None and m.chat.type == "private" and m.text and m.from_user:
+                try:
+                    import wowner
+                    if await wowner.handle_private(m):
+                        return None
+                except Exception as e:
+                    _log("owner pm: %s" % e)
+            if q is not None and (q.data or "").startswith("wp:O:"):
+                try:
+                    import wowner
+                    await wowner.on_callback(q)
+                except Exception as e:
+                    _log("owner cb: %s" % e)
+                return None
             pa = getattr(event, "poll_answer", None)
             if pa is not None:
                 try:
