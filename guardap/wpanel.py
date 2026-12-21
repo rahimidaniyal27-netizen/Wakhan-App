@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 1
+PANEL_REV = 2
 import asyncio
 import copy
 import html
@@ -137,8 +137,7 @@ def B(text, data=None, style=None, icon=None, url=None, sw=None):
         d["switch_inline_query_current_chat"] = sw
     else:
         d["callback_data"] = (data or "wp:0")[:64]
-    if style:
-        d["style"] = style
+    d["style"] = style or "primary"   # rev 2: every button coloured (blue by default)
     i = ICONS().get(icon) if icon else None
     if i:
         d["icon_custom_emoji_id"] = str(i)
@@ -870,7 +869,7 @@ async def page_settings(bot, cid, uid, note=""):
     else:
         head.append("<i>شما حق تنظیمات ندارید؛ فقط می‌توانی ببینی. مالک یا ارشد حق می‌دهد.</i>")
     cur = _preset_now(s)
-    rows = [[B(("● " if cur == k else "") + PRESETS[k][0], "wp:c:pre:" + k, "primary" if cur == k else None) for k in ("normal", "calm", "open")]]
+    rows = [[B(("● " if cur == k else "") + PRESETS[k][0], "wp:c:pre:" + k, "success" if cur == k else None) for k in ("normal", "calm", "open")]]
     rows += [[B("قفل‌ها", "wp:s:l1", None, "lock"), B("محافظت", "wp:s:p", None, "shield")],
              [B("اخطار و مجازات", "wp:s:w", None, "warn"), B("دسترسی مدیران", "wp:s:ad", None, "crown")],
              [B("خوش‌آمد", "wp:s:wl", None, "welcome"), B("حالت شبانه", "wp:s:n", None, "night")],
@@ -898,7 +897,7 @@ async def page_locks(bot, cid, uid, pg=1, open_key=None):
         st = lock_state(s, k)
         rows.append([B("%s  —  %s" % (fa, ST_FA[st]), "wp:s:lk:%s:%d" % ("" if open_key == k else k, pg), ST_STYLE[st] if st in ("free", "ban") else None, ic)])
         if open_key == k:
-            rows.append([B(("● " if st == x else "") + ST_FA[x], "wp:s:ls:%s:%s:%d" % (k, x, pg), ST_STYLE[x] if st == x else None) for x in STATES])
+            rows.append([B(("● " if st == x else "") + ST_FA[x], "wp:s:ls:%s:%s:%d" % (k, x, pg), (ST_STYLE[x] or "success") if st == x else None) for x in STATES])
     rows.append([B("همه قفل", "wp:c:la1", None, "lock"), B("همه آزاد", "wp:c:la0", "success", "unlock")])
     if (SESS.get((cid, uid)) or {}).get("undo"):
         rows.append([B("↩ برگرداندن آخرین تغییر", "wp:u", "primary", "undo")])
@@ -921,7 +920,7 @@ def _tg(label, s, k, icon=None, default=1, extra=""):
 
 
 def _pick(options, cur, data):
-    return [B(("● " if str(cur) == str(v) else "") + fa, "%s:%s" % (data, v), "primary" if str(cur) == str(v) else None) for v, fa in options]
+    return [B(("● " if str(cur) == str(v) else "") + fa, "%s:%s" % (data, v), "success" if str(cur) == str(v) else None) for v, fa in options]
 
 
 async def page_protect(bot, cid, uid):
