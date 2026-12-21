@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 4   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 5   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
 PHOTO = {}      # user -> (time, has_photo)
@@ -178,7 +178,39 @@ def _people(uid):
     return out
 
 
-async def _has_photo(bot, uid):
+COLORS = [((255, 132, 94), (212, 82, 70)), ((254, 187, 91), (246, 129, 54)), ((182, 148, 249), (108, 97, 223)),
+          ((154, 209, 100), (70, 186, 67)), ((91, 203, 227), (53, 154, 212)), ((92, 175, 250), (64, 138, 207)),
+          ((255, 138, 172), (217, 85, 116))]
+
+
+def _letter_avatar(uid, name):
+    """a Telegram-style picture (colour + first letter) for people without a profile photo"""
+    import io, os, unicodedata
+    from PIL import Image, ImageDraw, ImageFont
+    S = 160
+    top, bottom = COLORS[uid % len(COLORS)]
+    im = Image.new("RGB", (S, S))
+    d = ImageDraw.Draw(im)
+    for y in range(S):
+        t = y / (S - 1)
+        d.line((0, y, S, y), fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
+    ch = next((c for c in unicodedata.normalize("NFKC", name or "") if c.isalnum()), "?").upper()
+    font = None
+    for f in (os.path.join(APP.get("_dir", "."), "wkid_fonts", "Vazirmatn-Bold.ttf"),
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+        try:
+            font = ImageFont.truetype(f, 82)
+            break
+        except Exception:
+            pass
+    d.text((S / 2, S / 2), ch, font=font or ImageFont.load_default(), fill=(255, 255, 255), anchor="mm")
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=88)
+    return buf.getvalue()
+
+
+async def _has_photo(bot, uid, name=""):
+    """True when /wk/up/<uid>.jpg will answer: the real profile photo or a letter picture"""
     if not uid:
         return False
     c = PHOTO.get(uid)
@@ -188,6 +220,15 @@ async def _has_photo(bot, uid):
         has = (await bot.get_user_profile_photos(uid, limit=1)).total_count > 0
     except Exception:
         has = False
+    if not has:
+        try:
+            import sys
+            web = sys.modules.get("web")
+            if web is not None and hasattr(web, "UPHOTO"):
+                web.UPHOTO[uid] = (time.time(), _letter_avatar(uid, name))
+                has = True
+        except Exception:
+            has = False
     if len(PHOTO) > 5000:
         PHOTO.clear()
     PHOTO[uid] = (time.time(), has)
@@ -227,7 +268,7 @@ async def on_inline(q):
         return await q.answer([], cache_time=0, is_personal=True,
                               button=InlineQueryResultsButton(text=msg, start_parameter="najwa_help"))
     base = (APP.get("WEBAPP_URL") or "https://sub.kabulcafe.uk/wk/").rstrip("/") + "/"
-    photos = await asyncio.gather(*[_has_photo(bot, c["to"]) for c in uniq])
+    photos = await asyncio.gather(*[_has_photo(bot, c["to"], c["to_name"]) for c in uniq])
     me_name = _plain(u)
     why_text = {"reply": "همان کسی که رویش «نجوا» زدی", "back": "برایت نجوا داده بود", "mine": "نجوای قبلی تو"}
     res = []
@@ -306,8 +347,9 @@ async def on_callback(q):
             if not w["to_id"]:
                 _remember(w["from_id"], u.id, _plain(u), u.username)
             from aiogram.types import InlineKeyboardMarkup as KM
-            text = "%s🔒 نجوا برای %s جان\n%s✅ ساعت %s خوانده شد" % (
-                RL, _tag(u.id, w["to_name"] if w["to_id"] else _plain(u)), RL, _local_time(g))
+            now = int(time.time())   # <tg-time> shows each reader their own local time
+            text = "%s🔒 نجوا برای %s جان\n%s✅ ساعت <tg-time unix=\"%d\" format=\"t\">%s</tg-time> خوانده شد" % (
+                RL, _tag(u.id, w["to_name"] if w["to_id"] else _plain(u)), RL, now, _local_time(g))
             kb = KM.model_validate({"inline_keyboard": [[
                 {"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"},
                 _btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]})
@@ -329,6 +371,8 @@ async def on_callback(q):
 def install(dp, app):
     from aiogram import Router
     APP.update(app)
+    import os
+    APP["_dir"] = os.path.dirname(os.path.abspath(app.get("__file__", "bot.py")))
     _tables()
     old = app["whisper_start"]
 
