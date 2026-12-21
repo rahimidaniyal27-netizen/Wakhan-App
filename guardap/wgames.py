@@ -425,26 +425,74 @@ async def start_tot(bot, cid, uid):
     asyncio.get_running_loop().create_task(ticker())
 
 
-# ---------------- 5. حقیقت یا جرأت ----------------
-async def td_spin(bot, cid, starter, mid=0, rnd=1, prev=0):
-    people = _active_people(cid, exclude={prev})
-    if not people:
-        people = [(starter, "دوست")]
-    uid, name = random.choice(people[:40])
-    gm = {"kind": "td", "by": starter, "who": uid, "name": name, "round": rnd, "end": time.time() + 60, "mid": mid}
+# ---------------- 5. حقیقت یا جرأت (with a lobby) ----------------
+TD_MIN, TD_MAX, TD_LOBBY, TD_TURN = 2, 20, 60, 60
+
+
+def _td_lobby_text(gm):
+    left = max(0, int(gm["end"] - time.time()))
+    names = "\n".join("%d. <b>%s</b>" % (i + 1, _h(n)) for i, n in enumerate(gm["players"].values()))
+    return ("<b>%s</b> · عضوگیری\n\nکی بازی می‌کند؟ ✋\n\n%s\n\n%d بازیکن · کم‌کم %d · حداکثر %d\n%s\n<i>شروع خودکار تا %d ثانیه دیگر</i>" % (
+        TAG["td"], names, len(gm["players"]), TD_MIN, TD_MAX, bar(left / TD_LOBBY), left))
+
+
+def _td_lobby_kb():
+    return P.KB([[P.B("✋ من هستم", "wp:G:tj", "success", "ok"), P.B("بیرون شدن", "wp:G:tl", None, "no")],
+                 [P.B("شروع", "wp:G:ts", "danger", "fire")]])
+
+
+async def td_lobby(bot, cid, starter, starter_name):
+    gm = {"kind": "td", "phase": "lobby", "by": starter, "players": {starter: starter_name}, "end": time.time() + TD_LOBBY,
+          "round": 0, "who": 0, "misses": {}, "dirty": False}
     GAME[cid] = gm
-    text = "<b>%s</b> · دور %d\n\n🎡 چرخ چرخید و رسید به %s!\n\nحقیقت می‌گی یا جرأت؟\n<i>فقط %s انتخاب می‌کند · 60 ثانیه</i>" % (TAG["td"], rnd, _ment(uid, name), _h(name))
-    kb = P.KB([[P.B("حقیقت", "wp:G:tc:t", "primary", "ok"), P.B("جرأت", "wp:G:tc:d", "danger", "fire")]])
-    if mid:
-        await edit(bot, cid, mid, text, kb)
-    else:
-        gm["mid"] = await send(bot, cid, text, kb)
+    gm["mid"] = await send(bot, cid, _td_lobby_text(gm), _td_lobby_kb())
+    while time.time() < gm["end"] and gm["phase"] == "lobby" and not gm.get("done"):
+        await asyncio.sleep(5)
+        if gm["phase"] == "lobby" and not gm.get("done"):
+            await edit(bot, cid, gm["mid"], _td_lobby_text(gm), _td_lobby_kb())
+    if gm.get("done") or gm["phase"] != "lobby":
+        return
+    if len(gm["players"]) < TD_MIN:
+        gm["done"] = True
+        GAME.pop(cid, None)
+        return await edit(bot, cid, gm["mid"], "<b>%s</b>\n\nبازیکن کافی نیامد (کم‌کم %d نفر). دوباره امتحان کنین 🙂" % (TAG["td"], TD_MIN))
+    await td_spin(bot, cid, gm)
+
+
+def _td_turn_kb(picked):
+    if picked:
+        return P.KB([[P.B("نفر بعدی", "wp:G:tn", "success", "refresh"), P.B("✋ من هم هستم", "wp:G:tj", None, "user_add")],
+                     [P.B("پایان بازی", "wp:G:te", None, "no")]])
+    return P.KB([[P.B("حقیقت", "wp:G:tc:t", "primary", "ok"), P.B("جرأت", "wp:G:tc:d", "danger", "fire")],
+                 [P.B("✋ من هم هستم", "wp:G:tj", "success", "user_add"), P.B("پایان بازی", "wp:G:te", None, "no")]])
+
+
+async def td_spin(bot, cid, gm):
+    if gm.get("done"):
+        return
+    if len(gm["players"]) < TD_MIN:
+        gm["done"] = True
+        GAME.pop(cid, None)
+        return await edit(bot, cid, gm["mid"], "<b>%s</b>\n\nبازیکن‌ها کم شدند؛ بازی تمام شد. ممنون از همه 🎉" % TAG["td"])
+    pool = [u for u in gm["players"] if u != gm.get("who")] or list(gm["players"])
+    uid = random.choice(pool)
+    gm.update(phase="turn", who=uid, picked=None, round=gm["round"] + 1)
+    name = gm["players"][uid]
+    text = "<b>%s</b> · دور %d · %d بازیکن\n\n🎡 چرخ چرخید و رسید به %s!\n\nحقیقت می‌گی یا جرأت؟\n<i>فقط %s انتخاب می‌کند · %d ثانیه</i>" % (
+        TAG["td"], gm["round"], len(gm["players"]), _ment(uid, name), _h(name), TD_TURN)
+    await edit(bot, cid, gm["mid"], text, _td_turn_kb(False))
     token = gm["token"] = random.random()
-    await asyncio.sleep(60)
-    if GAME.get(cid) is gm and gm.get("token") == token and not gm.get("picked"):
-        await edit(bot, cid, gm["mid"], "<b>%s</b> · دور %d\n\n⏰ %s جواب نداد." % (TAG["td"], rnd, _h(name)),
-                   P.KB([[P.B("نفر بعدی (شانسی)", "wp:G:tn", "success", "refresh")]]))
-        gm["picked"] = "timeout"
+    await asyncio.sleep(TD_TURN)
+    if GAME.get(cid) is not gm or gm.get("token") != token or gm.get("picked") or gm.get("done"):
+        return
+    gm["misses"][uid] = gm["misses"].get(uid, 0) + 1
+    note = "⏰ %s جواب نداد." % _h(name)
+    if gm["misses"][uid] >= 2:
+        gm["players"].pop(uid, None)
+        note += " دو بار جواب نداد و از بازی بیرون شد."
+    await edit(bot, cid, gm["mid"], "<b>%s</b> · دور %d\n\n%s" % (TAG["td"], gm["round"], note))
+    await asyncio.sleep(3)
+    await td_spin(bot, cid, gm)
 
 
 # ---------------- 6. معما ----------------
@@ -646,7 +694,7 @@ async def menu_action(q, k):
     elif k == "tot":
         await start_tot(bot, cid, u.id)
     elif k == "td":
-        asyncio.get_running_loop().create_task(td_spin(bot, cid, u.id))
+        asyncio.get_running_loop().create_task(td_lobby(bot, cid, u.id, _name(u)))
     elif k == "riddle":
         asyncio.get_running_loop().create_task(start_riddle(bot, cid, u.id))
 
@@ -703,34 +751,69 @@ async def on_callback(q):
             return await q.answer("یک بازی در جریان است.", show_alert=True)
         await q.answer()
         return await start_tot(bot, cid, uid)
-    if act == "tc":
-        if not gm or gm.get("kind") != "td" or gm.get("mid") != msg.message_id or gm.get("picked"):
-            return await q.answer()
-        if uid != gm["who"]:
-            return await q.answer("نوبت %s است 😉" % gm["name"], show_alert=True)
-        gm["picked"] = parts[3]
-        item = random.choice(D.TRUTH if parts[3] == "t" else D.DARE)
-        await q.answer()
-        await edit(bot, cid, gm["mid"], "<b>%s</b> · دور %d\n\n%s %s را انتخاب کرد:\n\n<b>«%s»</b>" % (
-            TAG["td"], gm["round"], _ment(gm["who"], gm["name"]), "حقیقت" if parts[3] == "t" else "جرأت", _h(item)),
-                   P.KB([[P.B("نفر بعدی (شانسی)", "wp:G:tn", "success", "refresh"), P.B("پایان", "wp:G:te", None, "no")]]))
-        return
-    if act == "tn":
-        if gm and gm.get("kind") == "td" and gm.get("mid") == msg.message_id and gm.get("picked"):
-            await q.answer()
-            asyncio.get_running_loop().create_task(td_spin(bot, cid, gm["by"], gm["mid"], gm["round"] + 1, gm["who"]))
+    if act in ("tj", "tl", "ts", "tc", "tn", "te"):
+        if not gm or gm.get("kind") != "td" or gm.get("mid") != msg.message_id or gm.get("done"):
+            return await q.answer("این بازی تمام شده؛ «حقیقت یا جرأت» بزن تا تازه شروع شود.")
+        if act == "tj":
+            if uid in gm["players"]:
+                return await q.answer("تو در بازی هستی ✋")
+            if len(gm["players"]) >= TD_MAX:
+                return await q.answer("بازی پر است (%d نفر)." % TD_MAX, show_alert=True)
+            gm["players"][uid] = _name(q.from_user)
+            gm["misses"].pop(uid, None)
+            await q.answer("خوش آمدی ✋")
+            if gm["phase"] == "lobby":
+                await edit(bot, cid, gm["mid"], _td_lobby_text(gm), _td_lobby_kb())
             return
-        if not gm or gm.get("done"):
-            await q.answer()
-            asyncio.get_running_loop().create_task(td_spin(bot, cid, uid))
+        if act == "tl":
+            if uid not in gm["players"]:
+                return await q.answer()
+            gm["players"].pop(uid, None)
+            await q.answer("بیرون شدی")
+            if gm["phase"] == "lobby":
+                await edit(bot, cid, gm["mid"], _td_lobby_text(gm), _td_lobby_kb())
             return
-        return await q.answer()
-    if act == "te":
-        if gm and gm.get("kind") == "td":
+        rights, role = await P.rights_of(bot, cid, uid)
+        boss = uid == gm["by"] or role is not None
+        if act == "ts":
+            if gm["phase"] != "lobby":
+                return await q.answer()
+            if not boss:
+                return await q.answer("شروع را کسی می‌زند که بازی را راه انداخت.", show_alert=True)
+            if len(gm["players"]) < TD_MIN:
+                return await q.answer("کم‌کم %d بازیکن لازم است." % TD_MIN, show_alert=True)
+            gm["phase"] = "starting"
+            await q.answer("شروع شد 🎡")
+            asyncio.get_running_loop().create_task(td_spin(bot, cid, gm))
+            return
+        if act == "tc":
+            if gm["phase"] != "turn" or gm.get("picked"):
+                return await q.answer()
+            if uid != gm["who"]:
+                return await q.answer("نوبت %s است 😉" % gm["players"].get(gm["who"], ""), show_alert=True)
+            gm["picked"] = parts[3]
+            gm["misses"].pop(uid, None)
+            item = random.choice(D.TRUTH if parts[3] == "t" else D.DARE)
+            await q.answer()
+            return await edit(bot, cid, gm["mid"], "<b>%s</b> · دور %d · %d بازیکن\n\n%s %s را انتخاب کرد:\n\n<b>«%s»</b>" % (
+                TAG["td"], gm["round"], len(gm["players"]), _ment(gm["who"], gm["players"].get(gm["who"], "")),
+                "حقیقت" if parts[3] == "t" else "جرأت", _h(item)), _td_turn_kb(True))
+        if act == "tn":
+            if not gm.get("picked"):
+                return await q.answer()
+            if uid not in gm["players"] and not boss:
+                return await q.answer("فقط بازیکن‌ها نفر بعدی را می‌زنند؛ اول «من هم هستم» بزن.", show_alert=True)
+            gm["picked"] = "next"
+            await q.answer()
+            asyncio.get_running_loop().create_task(td_spin(bot, cid, gm))
+            return
+        if act == "te":
+            if not boss:
+                return await q.answer("پایان را کسی می‌زند که بازی را راه انداخت.", show_alert=True)
             gm["done"] = True
             GAME.pop(cid, None)
-        await q.answer("تمام شد")
-        return await edit(bot, cid, msg.message_id, "<b>%s</b>\n\nبازی تمام شد 🎉 ممنون از همه!" % TAG["td"])
+            await q.answer("تمام شد")
+            return await edit(bot, cid, gm["mid"], "<b>%s</b>\n\nبازی تمام شد 🎉 %d دور بازی شد؛ ممنون از همه!" % (TAG["td"], gm["round"]))
     if act == "ra":
         if not gm or gm.get("kind") != "riddle" or gm.get("mid") != msg.message_id:
             return await q.answer()
@@ -833,7 +916,7 @@ async def handle_text(m, tx):
     elif TOT_RX.match(tx):
         await start_tot(bot, cid, u.id)
     elif TD_RX.match(tx):
-        asyncio.get_running_loop().create_task(td_spin(bot, cid, u.id))
+        asyncio.get_running_loop().create_task(td_lobby(bot, cid, u.id, _name(u)))
     elif RID_RX.match(tx):
         asyncio.get_running_loop().create_task(start_riddle(bot, cid, u.id))
     return True
