@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 20   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 21   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -73,6 +73,11 @@ def zz_icon(btn):
 def zz_emoji(key, fallback):
     i = zz_icons().get(key)
     return '<tg-emoji emoji-id="%s">%s</tg-emoji>' % (i, fallback) if i else fallback
+
+
+def _zzt(key, fallback):
+    """a «زمزی» emoji inside whisper text (ZemZema only; Telegram shows the plain emoji where it does not allow it)"""
+    return zz_emoji(key, fallback) if APP.get("is_zz") and not _S.get("zzt_off") else fallback
 
 
 def _btn(text, data, style):
@@ -241,10 +246,11 @@ async def start(m, g, old):
             "reply": reply_mid, "ts": time.time(), "eid": 0, "by": ""}
     _pend_set(u.id, pend)
     text = "%s🔒 نجوا برای <b>%s</b> جان\n%sدکمه را بزن و متن نجوا را بنویس" % (RL, _h(to_name), RL)
+    textz = "%s%s نجوا برای <b>%s</b> جان\n%sدکمه را بزن و متن نجوا را بنویس" % (RL, zz_emoji("sealed", "🔒"), _h(to_name), RL)
     kb = {"inline_keyboard": [[{"text": "✍️ نوشتن نجوا", "switch_inline_query_current_chat": "", "style": "success"}]]}
     kbz = {"inline_keyboard": [[zz_icon(kb["inline_keyboard"][0][0])]]}
     if APP.get("zz"):   # @ZemZemaBot is in this group: its button puts the short name into the typing field
-        ok, res = await zz_api("sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kbz,
+        ok, res = await zz_api("sendMessage", chat_id=cid, text=textz, parse_mode="HTML", reply_markup=kbz,
                                ephemeral_message_parameters={"receiver_user_id": u.id})
         if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
             pend.update(eid=res["ephemeral_message_id"], by="zz")
@@ -435,7 +441,7 @@ async def on_inline(q):
                        " values(?,?,?,?,?,?,?,?,?,0,?)",
                        (wid, c.get("cid") or 0, u.id, me_name, c["to"], c["to_name"], text, int(time.time()), c["to_user"] or "",
                         u.username or ""))
-        body = "%s🔒 نجوا برای %s جان" % (RL, _who(c["to"], c["to_name"], c["to_user"]))
+        body = "%s%s نجوا برای %s جان" % (RL, _zzt("sealed", "🔒"), _who(c["to"], c["to_name"], c["to_user"]))
         why = why_text.get(c.get("why"), "")
         res.append(InlineQueryResultArticle(
             id=wid, title="🔒 نجوا برای %s" % c["to_name"],
@@ -443,7 +449,16 @@ async def on_inline(q):
             thumbnail_url=_up_url(base, c["to"]) if has else None,
             input_message_content=InputTextMessageContent(message_text=body, parse_mode="HTML"),
             reply_markup=KM.model_validate(kb_whisper(wid, read=False))))
-    await q.answer(res, cache_time=0, is_personal=True)
+    try:
+        await q.answer(res, cache_time=0, is_personal=True)
+    except Exception as e:
+        if _S.get("zzt_off") or "tg-emoji" not in str([r.input_message_content.message_text for r in res]):
+            raise
+        _S["zzt_off"] = True   # Telegram refused the «زمزی» emoji in whisper text: plain emoji from now on
+        _log("zz text emoji refused: %s" % e)
+        for r in res:
+            r.input_message_content.message_text = re.sub(r'<tg-emoji emoji-id="\d+">(.*?)</tg-emoji>', r"\1", r.input_message_content.message_text)
+        await q.answer(res, cache_time=0, is_personal=True)
 
 
 # ---------------- 3. the whisper lands in the group ----------------
@@ -534,23 +549,28 @@ def _nosy(wid):
 
 def render(w):
     """the whisper message as everyone sees it (every line ends with Dari words: iOS aligns it right)"""
-    lines = ["%s🔒 نجوا برای %s جان" % (RL, _who(w["to_id"], w["to_name"], w.get("to_user")))]
+    lines = ["%s%s نجوا برای %s جان" % (RL, _zzt("opened" if w.get("seen_ts") else "sealed", "🔒"), _who(w["to_id"], w["to_name"], w.get("to_user")))]
     if w.get("seen_ts"):
-        lines.append("%s✓ خوانده شد" % RL)
+        lines.append("%s%s خوانده شد" % (RL, _zzt("check", "✓")))
     return "\n".join(lines)
 
 
 async def _redraw(q, w):
     from aiogram.types import InlineKeyboardMarkup as KM
     kb = KM.model_validate(kb_whisper(w["id"], bool(w.get("seen_ts"))))
-    try:
-        if q.inline_message_id:
-            await q.bot.edit_message_text(render(w), inline_message_id=q.inline_message_id, parse_mode="HTML", reply_markup=kb)
-        elif q.message:
-            await q.bot.edit_message_text(render(w), chat_id=q.message.chat.id, message_id=q.message.message_id,
-                                          parse_mode="HTML", reply_markup=kb)
-    except Exception:
-        pass
+    for attempt in (0, 1):
+        try:
+            if q.inline_message_id:
+                await q.bot.edit_message_text(render(w), inline_message_id=q.inline_message_id, parse_mode="HTML", reply_markup=kb)
+            elif q.message:
+                await q.bot.edit_message_text(render(w), chat_id=q.message.chat.id, message_id=q.message.message_id,
+                                              parse_mode="HTML", reply_markup=kb)
+            return
+        except Exception as e:
+            if attempt or _S.get("zzt_off") or "tg-emoji" not in render(w):
+                return
+            _S["zzt_off"] = True
+            _log("zz text emoji refused on edit: %s" % e)
 
 
 def _nosy_tail(wid, room):
