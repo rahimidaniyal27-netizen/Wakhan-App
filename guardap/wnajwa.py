@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 14   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 15   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -338,7 +338,9 @@ def _up_url(base, uid):
             _S["upkey"] = open(os.path.join(APP.get("_dir", "."), "data", "up.key"), "rb").read().strip()
         except Exception:
             _S["upkey"] = b""
-    url = base + "up/%d.jpg" % uid
+    if not _S["upkey"]:
+        return base + "up/%d.jpg" % uid
+    url = base + "zp/%d.jpg" % uid
     if _S["upkey"]:
         url += "?s=" + hmac.new(_S["upkey"], str(uid).encode(), hashlib.sha256).hexdigest()[:20]
     return url
