@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 24   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 25   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -517,6 +517,121 @@ async def _drop_helper(bot, uid, p):
     _log("helper delete by=%s ok=%s %s" % (p.get("by"), ok, "" if ok else res))
 
 
+ADD_ZZ = re.compile(r"^[/!]?افزودن[\s_\u200c]+(?:نجوا|زمزمه)(?:@\w+)?$")
+
+
+async def add_zz(m):
+    """«افزودن نجوا»: the helper account invites @ZemZemaBot, the guard makes it an admin (delete messages only).
+    Same authorization as «افزودن هلپر»: the bot owner and global assistants."""
+    bot, cid, u = m.bot, m.chat.id, m.from_user
+    async def say(t):
+        try:
+            await m.reply("🤫 " + t)
+        except Exception:
+            pass
+    try:
+        import whelper_invite as HI
+        allowed = HI.allowed(u.id) if u and not u.is_bot else False
+    except Exception:
+        allowed = bool(u and u.id == APP.get("OWNER"))
+    if not allowed:
+        return await say("این دستور فقط برای سازنده و دستیارانش است.")
+    z = APP.get("zz")
+    if not z:
+        return await say("ربات زمزمه روی سرور نصب نیست.")
+    if m.chat.type != "supergroup":
+        return await say("برای افزودن زمزمه، گروپ باید سوپرگروپ باشد.")
+    try:
+        own = await bot.get_chat_member(cid, APP["ME"]["id"])
+    except Exception:
+        own = None
+    if not own or own.status != "administrator" or not getattr(own, "can_invite_users", False) or not getattr(own, "can_promote_members", False):
+        return await say("به واخان صلاحیت دعوت اعضا و افزودن ادمین بدهین.")
+
+    async def zz_status():
+        ok, res = await zz_api("getChatMember", chat_id=cid, user_id=z["id"])
+        return res.get("status") if ok and isinstance(res, dict) else ""
+
+    async def promote():
+        try:
+            await bot.promote_chat_member(cid, z["id"], can_delete_messages=True)
+            try:
+                await bot.set_chat_administrator_custom_title(cid, z["id"], "نجوا")
+            except Exception:
+                pass
+            return True
+        except Exception as e:
+            _log("zz promote %s: %s" % (cid, e))
+            return False
+
+    st = await zz_status()
+    if st == "administrator":
+        return await say("زمزمه از قبل در این گروپ ادمین است ✅")
+    if st in ("member", "restricted"):
+        return await say("زمزمه ادمین شد ✅" if await promote() else "زمزمه عضو است ولی ادمین‌کردنش نشد؛ صلاحیت‌های واخان را بررسی کنین.")
+    if st == "kicked":
+        try:
+            await bot.unban_chat_member(cid, z["id"], only_if_banned=True)
+        except Exception:
+            pass
+    # the helper account brings the bot in (bots cannot add bots)
+    try:
+        import wprofile_guard as PG
+        client = await asyncio.wait_for(PG.connect(), 15)
+        helper = await asyncio.wait_for(client.get_me(), 8) if client else None
+    except Exception:
+        client, helper = None, None
+    if not client or not helper:
+        return await say("اکانت کمکی وصل نیست؛ زمزمه را دستی اضافه کنین.")
+    def present(x):
+        return x is not None and (x.status in ("creator", "administrator", "member") or (x.status == "restricted" and getattr(x, "is_member", False)))
+    try:
+        hm = await bot.get_chat_member(cid, helper.id)
+    except Exception:
+        hm = None
+    if not present(hm):
+        try:
+            import whelper_invite as HI
+            await HI.add_helper(m.model_copy(update={"text": "افزودن هلپر"}))
+        except Exception as e:
+            _log("zz add: helper join %s" % e)
+        try:
+            hm = await bot.get_chat_member(cid, helper.id)
+        except Exception:
+            hm = None
+        if not present(hm):
+            return await say("اکانت کمکی وارد گروپ نشد؛ اول «افزودن هلپر» را بزنین.")
+    try:
+        from telethon import functions, types
+        from telethon.errors import UserAlreadyParticipantError
+        try:
+            ch = await client.get_input_entity(types.PeerChannel(int(str(cid)[4:])))
+        except Exception:
+            await client.get_dialogs(limit=200)
+            ch = await client.get_input_entity(types.PeerChannel(int(str(cid)[4:])))
+        ok, me = await zz_api("getMe")
+        target = await client.get_input_entity((me or {}).get("username") or "ZemZemaBot")
+        try:
+            await asyncio.wait_for(client(functions.channels.InviteToChannelRequest(channel=ch, users=[target])), 20)
+        except UserAlreadyParticipantError:
+            pass
+    except Exception as e:
+        secs = getattr(e, "seconds", None)
+        _log("zz invite %s: %s" % (cid, type(e).__name__))
+        return await say(("تلگرام محدودیت داده؛ %d ثانیه بعد دوباره بزنین." % secs) if secs else "دعوت زمزمه نشد (%s)؛ دستی اضافه‌اش کنین." % type(e).__name__)
+    for _ in range(4):
+        if await zz_status() in ("member", "administrator"):
+            break
+        await asyncio.sleep(1)
+    else:
+        return await say("عضویت زمزمه تأیید نشد؛ دستی اضافه‌اش کنین.")
+    if await promote():
+        with _db() as c:
+            c.execute("insert or replace into najwa_zzoffer(cid, ts) values(?,?)", (cid, int(time.time())))
+        return await say("زمزمه اضافه و ادمین شد ✅ حالا «نجوا» با @ZemZemaBot کار می‌کند.")
+    return await say("زمزمه اضافه شد ولی ادمین‌کردنش نشد؛ صلاحیت «افزودن ادمین» واخان را بررسی کنین.")
+
+
 async def offer_zz(bot, cid, admin_id, delay=0):
     """the guard was just made admin: offer that admin a one-tap «add ZemZema» (only they see it)"""
     if delay:
@@ -738,6 +853,12 @@ def install(dp, app):
                     asyncio.create_task(offer_zz(data.get("bot"), mcm.chat.id, mcm.from_user.id, delay=4))
             except Exception as e:
                 _log("zz offer: %s" % e)
+        if m is not None and m.text and m.chat.type in ("group", "supergroup") and ADD_ZZ.match((m.text or "").strip()):
+            try:
+                await add_zz(m)
+            except Exception as e:
+                _log("zz add: %s" % e)
+            return None
         if zid:   # our own whisper bot is never treated as a stranger bot (no kick, no captcha, no welcome)
             if m is not None and m.new_chat_members and all(x.id == zid for x in m.new_chat_members):
                 return None
