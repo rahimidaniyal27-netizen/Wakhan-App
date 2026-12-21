@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 13
+PANEL_REV = 14
 import asyncio
 import copy
 import html
@@ -658,6 +658,7 @@ def help_lines(sec, zz=""):
              "%s %s (ریپلای) · %s %s" % (E("trash", "🗑"), _c("حذف"), _c("حذف 100"), _r("purge")),
              "%s %s %s\n<i>هم‌معنی: بیرون شو · سیک</i>" % (E("kick", "🚪"), _c("اخراج"), _r("ban")),
              "%s %s · %s · %s %s\n<i>ویژه از همهٔ قفل‌ها آزاد است، جز پورن</i>" % (E("star", "⭐"), _c("تنظیم ویژه"), _c("حذف ویژه"), _c("لیست ویژه"), _r("special")),
+             "%s %s (ریپلای) — <i>عضو تازه را زودتر از دورهٔ تازه‌وارد آزاد کن</i> %s" % (E("welcome", "👋"), _c("تایید عضو"), _r("special")),
              "%s %s · %s — <i>با دکمهٔ آزاد کردن</i>" % (E("log", "📋"), _c("لیست سکوت"), _c("لیست بن")),
              "%s %s · %s" % (E("purge", "🧹"), _c("پاکسازی لیست سکوت"), _c("پاکسازی لیست بن")),
              "%s %s · %s — <i>همه</i>" % (E("id", "🪪"), _c("ایدی"), _c("اطلاعات"))]
@@ -955,8 +956,14 @@ async def page_protect(bot, cid, uid):
             [B(("● " if int(1 if s.get("report") is None else s.get("report")) == v else "") + fa, "wp:s:v:report:%d" % v,
                "success" if int(1 if s.get("report") is None else s.get("report")) == v else None, "report")
              for v, fa in ((1, "گزارش‌ها: پیوی مدیران"), (2, "در گروپ"), (0, "خاموش"))]]
+    nh = 24 if s.get("newbie_h") is None else int(s.get("newbie_h"))
+    rows.append([B(("● " if nh == h else "") + fa, "wp:s:v:newbie_h:%d" % h, "success" if nh == h else None, "welcome" if h == 0 else None)
+                 for h, fa in ((0, "تازه‌واردها: خاموش"), (6, "6 ساعت"), (24, "24 ساعت"), (72, "3 روز"))])
+    if nh:
+        rows.append([B("%s: %s" % (fa, "بسته" if s.get(k, 1) else "آزاد"), "wp:s:t:" + k, "success" if s.get(k, 1) else "danger", ic)
+                     for k, fa, ic in (("nb_link", "لینک", "link"), ("nb_fwd", "فوروارد", "forward"), ("nb_media", "رسانه", "photo"))])
     rows += _nav(home="s", back="wp:s", undo=bool((SESS.get((cid, uid)) or {}).get("undo")))
-    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی اخراج می‌کند\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد" % (
+    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی اخراج می‌کند\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد\n<b>تازه‌واردها:</b> عضو تازه چند ساعت اول لینک، فوروارد و رسانه نمی‌فرستد" % (
         _crumb("تنظیمات", "محافظت"), E("shield", "🛡"))
     return txt, KB(rows)
 
@@ -1369,7 +1376,7 @@ async def on_callback(q):
             k, v = parts[3], ":".join(parts[4:])
             if not can_set:
                 return await q.answer("حق تنظیمات نداری؛ مالک یا ارشد می‌تواند بدهد.", show_alert=True)
-            if k in ("porn_level", "flood_n", "flood_t", "warn_max", "warn_mute_hours", "night_from", "night_to", "vban_n", "game_daily", "stats_auto", "report"):
+            if k in ("porn_level", "flood_n", "flood_t", "warn_max", "warn_mute_hours", "night_from", "night_to", "vban_n", "game_daily", "stats_auto", "report", "newbie_h"):
                 val = int(v)
             elif k in ("porn_action", "warn_action", "city_tz", "welcome_text"):
                 val = v
@@ -1560,6 +1567,10 @@ async def handle_text(m):
         rights, role = await rights_of(bot, cid, u.id)
         if await wtag.handle_text(m, tx, rights, role):
             return True
+    import wnewbie
+    if wnewbie.OK_RX.match(tx):
+        if await wnewbie.handle_text(m, tx):
+            return True
     import wreport
     if wreport.REP_RX.match(tx):
         if await wreport.handle_text(m, tx):
@@ -1677,6 +1688,11 @@ def install(dp, app):
     except Exception as e:
         _log("tag install: %s" % e)
     try:
+        import wnewbie, sys
+        wnewbie.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("newbie install: %s" % e)
+    try:
         import wreport, sys
         wreport.install(app, sys.modules[__name__])
     except Exception as e:
@@ -1724,6 +1740,26 @@ def install(dp, app):
                     wstats.observe(m)
                 except Exception:
                     pass
+            if m is not None and m.chat.type in ("group", "supergroup"):
+                try:
+                    import wnewbie
+                    for nu in (m.new_chat_members or []):
+                        wnewbie.joined(m.chat.id, nu)
+                    if not m.new_chat_members and await wnewbie.check(m):
+                        return None
+                except Exception as e:
+                    _log("newbie: %s" % e)
+            cmu = getattr(event, "chat_member", None)
+            if cmu is not None:
+                try:
+                    old, new = cmu.old_chat_member, cmu.new_chat_member
+                    was_in = old.status in ("member", "administrator", "creator") or (old.status == "restricted" and getattr(old, "is_member", False))
+                    now_in = new.status == "member" or (new.status == "restricted" and getattr(new, "is_member", False))
+                    if not was_in and now_in and cmu.chat.type in ("group", "supergroup"):
+                        import wnewbie
+                        wnewbie.joined(cmu.chat.id, new.user)
+                except Exception as e:
+                    _log("newbie cmu: %s" % e)
             if m is not None and m.chat.type in ("group", "supergroup") and m.from_user and not m.from_user.is_bot and m.text \
                     and getattr(m, "sender_chat", None) is None:
                 if await handle_text(m):
