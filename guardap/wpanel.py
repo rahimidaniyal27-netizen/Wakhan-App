@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 5
+PANEL_REV = 6
 import asyncio
 import copy
 import html
@@ -702,6 +702,8 @@ def help_lines(sec, zz=""):
                  E("megaphone", "📣"), _c("تگ"), _c("تگ"), _c("تگ متن اعلان"), _c("توقف تگ"), _r("tag")),
              "%s %s (ریپلای) · %s · %s · %s — <i>همه</i>\n<i>سر وقت روی همان پیام صدایت می‌زند</i>" % (
                  E("bell", "🔔"), _c("یادآوری"), _c("یادآوری 2 ساعت متن"), _c("یادآوری ساعت 21:30 متن"), _c("یادآوری‌های من")),
+             "%s %s (ریپلای) · %s · %s — <i>همه</i>\n<i>دری به انگلیسی، بقیه به دری؛ با دکمه‌های پرچم زبان عوض می‌شود</i>" % (
+                 E("lang", "🌐"), _c("ترجمه"), _c("ترجمه پشتو"), _c("ترجمه متن")),
              "%s %s · %s" % (E("id", "🪪"), _c("ایدی"), _c("اطلاعات")) + " · " + _c("لینک گروپ"),
              "%s %s · %s · %s" % (E("stats", "📊"), _c("آمار"), _c("آمار ماهانه"), _c("دعوت‌ها")),
              "%s %s (ریپلای) · %s %s" % (E("pin", "📌"), _c("سنجاق"), _c("حذف سنجاق"), _r("pin")),
@@ -1526,6 +1528,10 @@ async def handle_text(m):
         rights, role = await rights_of(bot, cid, u.id)
         if await wtag.handle_text(m, tx, rights, role):
             return True
+    import wtrans
+    if wtrans.TR_RX.match(tx):
+        if await wtrans.handle_text(m, tx):
+            return True
     import wremind
     if wremind.REM_RX.match(tx) or wremind.LIST_RX.match(tx):
         rights, role = await rights_of(bot, cid, u.id)
@@ -1635,6 +1641,11 @@ def install(dp, app):
     except Exception as e:
         _log("tag install: %s" % e)
     try:
+        import wtrans, sys
+        wtrans.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("translate install: %s" % e)
+    try:
         import wremind, sys
         wremind.install(app, sys.modules[__name__])
     except Exception as e:
@@ -1660,6 +1671,13 @@ def install(dp, app):
                 if await handle_text(m):
                     return None
             q = getattr(event, "callback_query", None)
+            if q is not None and (q.data or "").startswith("wp:T:"):
+                try:
+                    import wtrans
+                    await wtrans.on_public_cb(q)
+                except Exception as e:
+                    _log("translate cb: %s" % e)
+                return None
             if q is not None and (q.data or "").startswith("wp:R:"):
                 try:
                     import wremind
