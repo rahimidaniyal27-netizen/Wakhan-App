@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 7   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 8   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
 PHOTO = {}      # user -> (time, has_photo)
@@ -327,13 +327,6 @@ async def on_sent(m):
         return
     p = PEND.get(u.id)
     post_mid = m.message_id   # stays the sender's own message ("name via @bot"); it tags the receiver
-    if w["to_id"] and not any(e.type in ("mention", "text_mention") for e in (m.entities or [])):
-        # Telegram removed the link (receiver without @username): one short tag from the bot under the whisper
-        try:
-            await bot.send_message(cid, "%s🔔 %s جان، یک نجوا برایت آمده" % (RL, _tag(w["to_id"], w["to_name"])),
-                                   parse_mode="HTML", reply_to_message_id=m.message_id)
-        except Exception:
-            pass
     with _db() as c:
         c.execute("update najwa set sent=1, cid=?, post_mid=?, ts=? where id=?", (cid, post_mid, int(time.time()), wid))
     _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
