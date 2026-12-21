@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 26   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 27   # rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -115,6 +115,10 @@ def _tables():
             c.execute("alter table najwa add column sent INTEGER DEFAULT 0")
         if "from_user" not in cols:
             c.execute("alter table najwa add column from_user TEXT DEFAULT ''")
+        for col, typ in (("mode", "TEXT DEFAULT ''"), ("expire", "INTEGER DEFAULT 0"), ("react", "TEXT DEFAULT ''"),
+                         ("imid", "TEXT DEFAULT ''"), ("by_bot", "INTEGER DEFAULT 0")):
+            if col not in cols:
+                c.execute("alter table najwa add column %s %s" % (col, typ))
         c.execute("CREATE TABLE IF NOT EXISTS najwa_nosy(wid TEXT, uid INTEGER, name TEXT, ts INTEGER, PRIMARY KEY(wid, uid))")
         c.execute("DELETE FROM najwa_nosy WHERE ts < ?", (int(time.time()) - 90 * 86400,))
         c.execute("CREATE TABLE IF NOT EXISTS najwa_people(uid INTEGER, pid INTEGER, name TEXT, username TEXT, ts INTEGER,"
@@ -443,20 +447,28 @@ async def on_inline(q):
     me_name = _plain(u)
     why_text = {"reply": "همان کسی که رویش «نجوا» زدی", "back": "برایت نجوا داده بود", "mine": "نجوای قبلی تو"}
     res = []
-    for c, has in zip(uniq, photos):
-        wid = hashlib.sha1(("%d|%s|%s|%s" % (u.id, c["to"], c["to_user"], text)).encode()).hexdigest()[:12]
+    variants = []
+    for i, (c, has) in enumerate(zip(uniq, photos)):
+        variants.append((c, has, ""))
+        if i == 0:     # the first person also gets the one-time and the one-hour whisper
+            variants += [(c, has, "once"), (c, has, "hour")]
+    for c, has, mode in variants:
+        seed = "%d|%s|%s|%s" % (u.id, c["to"], c["to_user"], text) + ("|" + mode if mode else "")
+        wid = hashlib.sha1(seed.encode()).hexdigest()[:12]
         with _db() as db:
-            db.execute("insert or ignore into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,to_user,sent,from_user)"
-                       " values(?,?,?,?,?,?,?,?,?,0,?)",
+            db.execute("insert or ignore into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,to_user,sent,from_user,mode,expire,by_bot)"
+                       " values(?,?,?,?,?,?,?,?,?,0,?,?,?,?)",
                        (wid, c.get("cid") or 0, u.id, me_name, c["to"], c["to_name"], text, int(time.time()), c["to_user"] or "",
-                        u.username or ""))
-        body = "%s%s نجوا برای %s جان" % (RL, _zzt("sealed", "🔒", u.id), _who(c["to"], c["to_name"], c["to_user"]))
+                        u.username or "", mode, int(time.time()) + 3600 if mode == "hour" else 0, (APP.get("ME") or {}).get("id") or 0))
+        w0 = {"id": wid, "to_id": c["to"], "to_name": c["to_name"], "to_user": c["to_user"], "from_id": u.id, "mode": mode, "seen_ts": 0}
         why = why_text.get(c.get("why"), "")
+        title = {"": "🔒 نجوا برای %s", "once": "🔥 یک‌بار خواندنی برای %s", "hour": "⏳ نجوای 1 ساعته برای %s"}[mode] % c["to_name"]
+        desc = {"": "%s%d از %d حرف" % ((why + " • ") if why else "", len(text), MAX_LEN),
+                "once": "بعد از خواندن می‌سوزد • %d حرف" % len(text), "hour": "یک ساعت بعد خودش پاک می‌شود • %d حرف" % len(text)}[mode]
         res.append(InlineQueryResultArticle(
-            id=wid, title="🔒 نجوا برای %s" % c["to_name"],
-            description="%s%d از %d حرف" % ((why + " • ") if why else "", len(text), MAX_LEN),
+            id=wid, title=title, description=desc,
             thumbnail_url=_up_url(base, c["to"]) if has else None,
-            input_message_content=InputTextMessageContent(message_text=body, parse_mode="HTML"),
+            input_message_content=InputTextMessageContent(message_text=render(w0), parse_mode="HTML"),
             reply_markup=KM.model_validate(kb_whisper(wid, read=False))))
     try:
         await q.answer(res, cache_time=0, is_personal=True)
@@ -678,6 +690,10 @@ async def on_chosen(r):
         return
     with _db() as c:
         c.execute("update najwa set sent=1 where id=? and sent=0", (wid,))
+        if r.inline_message_id:
+            c.execute("update najwa set imid=? where id=?", (r.inline_message_id, wid))
+        if w.get("mode") == "hour":
+            c.execute("update najwa set expire=? where id=?", (int(time.time()) + 3600, wid))
     _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
     p = _pend_get(u.id)
     if p and p.get("by") == "zz":   # our own helper: remove it; the guard's helper is left for the guard to remove
@@ -695,13 +711,17 @@ def _sw(text, style):
     return {"text": text, "switch_inline_query_current_chat": "", "style": style}
 
 
-def kb_whisper(wid, read):
-    """before it is read: only «خواندن نجوا»; after it is read: delete · answer · read"""
+REACTS = ["❤️", "😂", "😮", "😢", "👍"]
+
+
+def kb_whisper(wid, read, mode="", burned=False):
+    """before it is read: only «خواندن نجوا»; after: reactions (receiver only) + delete · answer · read; burned: only answer"""
+    if burned:
+        return {"inline_keyboard": [[_sw("جواب", "primary")]]}
     if not read:
         return {"inline_keyboard": [[_btn("خواندن نجوا", "nj:~w" + wid, "success")]]}
-    return {"inline_keyboard": [[_btn("حذف", "nj:~x" + wid, "danger"),
-                                 _sw("جواب", "primary"),
-                                 _btn("خواندن", "nj:~w" + wid, "success")]]}
+    return {"inline_keyboard": [[_btn(e, "nj:~r%d%s" % (i, wid), "primary") for i, e in enumerate(REACTS)],
+                                [_btn("حذف", "nj:~x" + wid, "danger"), _sw("جواب", "primary"), _btn("خواندن", "nj:~w" + wid, "success")]]}
 
 
 def _nosy(wid):
@@ -711,15 +731,30 @@ def _nosy(wid):
 
 def render(w):
     """the whisper message as everyone sees it (every line ends with Dari words: iOS aligns it right)"""
-    lines = ["%s%s نجوا برای %s جان" % (RL, _zzt("opened" if w.get("seen_ts") else "sealed", "🔒", w.get("from_id", 0)), _who(w["to_id"], w["to_name"], w.get("to_user")))]
-    if w.get("seen_ts"):
-        lines.append("%s%s خوانده شد" % (RL, _zzt("check", "✓", w.get("from_id", 0))))
+    mode, fid = w.get("mode") or "", w.get("from_id", 0)
+    icon = {"once": ("once", "🔥"), "hour": ("timer", "⏳")}.get(mode) or (("opened", "🔓") if w.get("seen_ts") else ("sealed", "🔒"))
+    lines = ["%s%s نجوا برای %s جان" % (RL, _zzt(icon[0], icon[1], fid), _who(w["to_id"], w["to_name"], w.get("to_user")))]
+    if w.get("expired"):
+        lines.append("%s⏳ وقت این نجوا تمام شد و پاک شد" % RL)
+    elif mode == "once" and w.get("seen_ts"):
+        lines.append("%s🔥 خوانده شد و سوخت — دیگر کسی نمی‌تواند بخواند" % RL)
+    elif w.get("seen_ts"):
+        line = "%s%s خوانده شد" % (RL, _zzt("check", "✓", fid))
+        if w.get("react"):
+            nm = w["to_name"] if w.get("to_name") and not str(w["to_name"]).startswith("@") else "گیرنده"
+            line += " · واکنش %s: %s" % (_h(nm), w["react"])
+        lines.append(line)
+    elif mode == "once":
+        lines.append("%s🔥 یک‌بار خواندنی — بعد از خواندن می‌سوزد" % RL)
+    elif mode == "hour":
+        lines.append("%s⏳ یک ساعت بعد خودش پاک می‌شود" % RL)
     return "\n".join(lines)
 
 
 async def _redraw(q, w):
     from aiogram.types import InlineKeyboardMarkup as KM
-    kb = KM.model_validate(kb_whisper(w["id"], bool(w.get("seen_ts"))))
+    burned = bool(w.get("expired")) or ((w.get("mode") == "once") and bool(w.get("seen_ts")))
+    kb = KM.model_validate(kb_whisper(w["id"], bool(w.get("seen_ts")), w.get("mode") or "", burned))
     for attempt in (0, 1):
         try:
             if q.inline_message_id:
@@ -769,10 +804,29 @@ def _alert(head, text, tail=""):
 async def on_callback(q):
     bot, u = q.bot, q.from_user
     act, wid = q.data[4], q.data[5:]
+    ridx = None
+    if act == "r":
+        ridx, wid = int(q.data[5]), q.data[6:]
     w = _get(wid)
+    if w and w.get("sent") == -2:
+        return await q.answer("🔥 این نجوا خوانده شد و سوخت", show_alert=True)
+    if w and w.get("sent") == -3:
+        return await q.answer("⏳ وقت این نجوا تمام شد", show_alert=True)
     if not w or w.get("text") is None or w.get("sent") == -1:
         return await q.answer("⌛ این نجوا دیگر نیست", show_alert=True)
     is_from, is_to = u.id == w["from_id"], _is_receiver(w, u)
+    if w.get("mode") == "hour" and w.get("expire") and time.time() > w["expire"]:
+        await _expire(bot, w, q)
+        return await q.answer("⏳ وقت این نجوا تمام شد", show_alert=True)
+    if act == "r":   # reaction: only the receiver, after reading
+        if not is_to or not w.get("seen_ts"):
+            return await q.answer("💬 فقط گیرندهٔ نجوا می‌تواند واکنش بدهد", show_alert=True)
+        e = REACTS[ridx % len(REACTS)]
+        w["react"] = "" if w.get("react") == e else e
+        with _db() as c:
+            c.execute("update najwa set react=? where id=?", (w["react"], wid))
+        await q.answer(("واکنش برداشته شد" if not w["react"] else "واکنش تو: " + e))
+        return await _redraw(q, w)
     if act == "x":   # delete: only the sender
         if not is_from:
             return await q.answer("🗑 فقط فرستنده می‌تواند این نجوا را پاک کند", show_alert=True)
@@ -798,6 +852,13 @@ async def on_callback(q):
         return
     # act == "w": read
     if is_to:
+        if w.get("mode") == "once":
+            await q.answer(_alert("🔥 ", w["text"], "\n\n🔥 همین یک بار — بعد از بستن می‌سوزد"), show_alert=True)
+            w["seen_ts"], w["to_id"] = int(time.time()), u.id
+            with _db() as c:
+                c.execute("update najwa set seen_ts=?, to_id=?, text='', sent=-2 where id=?", (w["seen_ts"], u.id, wid))
+                c.execute("delete from najwa_nosy where wid=?", (wid,))
+            return await _redraw(q, w)
         tail = _nosy_tail(wid, 200 - 3 - len(w["text"]) - 1)
         await q.answer(_alert("🤫 ", w["text"], ("\n" + tail) if tail else ""), show_alert=True)
         if not w["seen_ts"]:
@@ -807,6 +868,8 @@ async def on_callback(q):
             _remember(w["from_id"], u.id, w["to_name"] if w["to_name"] and not w["to_name"].startswith("@") else _plain(u), u.username)
             await _redraw(q, w)
         return
+    if is_from and w.get("mode") == "once":
+        return await q.answer(_alert("🔥 ", w["text"], "\n\n🔥 هنوز خوانده نشده؛ بعد از خواندن می‌سوزد"), show_alert=True)
     if is_from:   # the sender can read their own whisper again
         state = ("\n\n✅ %s خوانده شد" % _ago(w["seen_ts"])) if w["seen_ts"] else ""
         state += _nosy_tail(wid, max(40, 200 - 3 - len(w["text"]) - len(state)))
@@ -817,12 +880,56 @@ async def on_callback(q):
         c.execute("insert or ignore into najwa_nosy(wid,uid,name,ts) values(?,?,?,?)", (wid, u.id, _plain(u), int(time.time())))
 
 
+# ---------------- one-hour whispers ----------------
+async def _expire(bot, w, q=None):
+    with _db() as c:
+        c.execute("update najwa set text='', sent=-3 where id=?", (w["id"],))
+        c.execute("delete from najwa_nosy where wid=?", (w["id"],))
+    w["expired"] = True
+    if q is not None:
+        return await _redraw(q, w)
+    from aiogram.types import InlineKeyboardMarkup as KM
+    kb = KM.model_validate(kb_whisper(w["id"], True, "hour", True))
+    try:
+        if w.get("imid"):
+            await bot.edit_message_text(render(w), inline_message_id=w["imid"], parse_mode="HTML", reply_markup=kb)
+    except Exception as e:
+        if "tg-emoji" in render(w):
+            ZZT_OFF[w.get("from_id", 0)] = time.time()
+            try:
+                await bot.edit_message_text(render(w), inline_message_id=w["imid"], parse_mode="HTML", reply_markup=kb)
+            except Exception:
+                pass
+        else:
+            _log("expire edit: %s" % e)
+
+
+async def expiry_loop(bot):
+    me = (APP.get("ME") or {}).get("id") or 0
+    while True:
+        await asyncio.sleep(60)
+        try:
+            with _db() as c:
+                rows = [dict(r) for r in c.execute("select * from najwa where mode='hour' and sent>=0 and expire>0 and expire<? and (by_bot=? or by_bot=0) limit 50",
+                                                   (int(time.time()), me))]
+            for w in rows:
+                await _expire(bot, w)
+                await asyncio.sleep(0.3)
+        except Exception as e:
+            _log("expiry: %s" % e)
+
+
 # ---------------- wiring ----------------
 def install(dp, app):
     from aiogram import Router
     APP.update(app)
     APP["_dir"] = os.path.dirname(os.path.abspath(app.get("__file__", "bot.py")))
     _tables()
+    if app.get("BOT") is not None and not _S.get("expiry"):
+        try:
+            _S["expiry"] = asyncio.get_running_loop().create_task(expiry_loop(app["BOT"]))
+        except Exception:
+            pass
     try:
         tok = open(os.path.join(APP["_dir"], "zemzema.token")).read().strip()
         if re.fullmatch(r"\d{5,15}:[\w-]{30,}", tok):
