@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 10
+PANEL_REV = 11
 import asyncio
 import copy
 import html
@@ -704,6 +704,7 @@ def help_lines(sec, zz=""):
                  E("bell", "🔔"), _c("یادآوری"), _c("یادآوری 2 ساعت متن"), _c("یادآوری ساعت 21:30 متن"), _c("یادآوری‌های من")),
              "%s %s (ریپلای) · %s · %s — <i>همه</i>\n<i>دری به انگلیسی، بقیه به دری؛ با دکمه‌های پرچم زبان عوض می‌شود</i>" % (
                  E("lang", "🌐"), _c("ترجمه"), _c("ترجمه پشتو"), _c("ترجمه متن")),
+             "%s %s · %s · %s — <i>کارت تصویری هفته و ماه</i>" % (E("stats", "📊"), _c("آمار"), _c("آمار ماهانه"), _c("آمار من")),
              "%s %s · %s" % (E("id", "🪪"), _c("ایدی"), _c("اطلاعات")) + " · " + _c("لینک گروپ"),
              "%s %s · %s · %s" % (E("stats", "📊"), _c("آمار"), _c("آمار ماهانه"), _c("دعوت‌ها")),
              "%s %s (ریپلای) · %s %s" % (E("pin", "📌"), _c("سنجاق"), _c("حذف سنجاق"), _r("pin")),
@@ -1012,10 +1013,12 @@ async def page_xp(bot, cid, uid):
     dh = -1 if dh is None else int(dh)
     rows = [[_tg("سرگرمی و بازی‌ها", s, "games", "game")],
             [B(("● " if dh == h else "") + fa, "wp:s:v:game_daily:%d" % h, "success" if dh == h else None, "time") for h, fa in ((-1, "بازی روز: خاموش"), (20, "20:00"), (21, "21:00"), (22, "22:00"))],
+            [B(("● " if int(s.get("stats_auto") or 0) == v else "") + fa, "wp:s:v:stats_auto:%d" % v, "success" if int(s.get("stats_auto") or 0) == v else None, "stats")
+             for v, fa in ((0, "گزارش خودکار: خاموش"), (1, "در گروپ"), (2, "پیوی مالک"))],
             [_tg("امتیاز فعالیت", s, "xp", "star"), _tg("رای‌گیری بن", s, "vban", "report")],
             [B("+", "wp:s:v:vban_n:%d" % min(50, vn + 1)), B("رای لازم برای بن: %d" % vn, "wp:0"), B("−", "wp:s:v:vban_n:%d" % max(2, vn - 1))]]
     rows += _nav(home="s", back="wp:s", undo=bool((SESS.get((cid, uid)) or {}).get("undo")))
-    txt = "%s\n%s <b>رای، امتیاز و بازی</b>\n\n<b>بازی روز:</b> هر شب سر همان ساعت (وقت گروپ) یک «حدس کلمه» خودش شروع می‌شود.\n\nامتیاز: %s و %s · رای‌گیری: اعضا با %s روی پیام کسی رای می‌دهند." % (_crumb("تنظیمات", "رای و امتیاز"), E("star", "⭐"), _c("رتبه"), _c("برترین‌ها"), _c("رای بن"))
+    txt = "%s\n%s <b>رای، امتیاز و بازی</b>\n\n<b>بازی روز:</b> هر شب سر همان ساعت (وقت گروپ) یک «حدس کلمه» خودش شروع می‌شود.\n<b>گزارش خودکار:</b> کارت آمار هر جمعه ساعت 20 و اول هر ماه ساعت 10.\n\nامتیاز: %s و %s · رای‌گیری: اعضا با %s روی پیام کسی رای می‌دهند." % (_crumb("تنظیمات", "رای و امتیاز"), E("star", "⭐"), _c("رتبه"), _c("برترین‌ها"), _c("رای بن"))
     return txt, KB(rows)
 
 
@@ -1362,7 +1365,7 @@ async def on_callback(q):
             k, v = parts[3], ":".join(parts[4:])
             if not can_set:
                 return await q.answer("حق تنظیمات نداری؛ مالک یا ارشد می‌تواند بدهد.", show_alert=True)
-            if k in ("porn_level", "flood_n", "flood_t", "warn_max", "warn_mute_hours", "night_from", "night_to", "vban_n", "game_daily"):
+            if k in ("porn_level", "flood_n", "flood_t", "warn_max", "warn_mute_hours", "night_from", "night_to", "vban_n", "game_daily", "stats_auto"):
                 val = int(v)
             elif k in ("porn_action", "warn_action", "city_tz", "welcome_text"):
                 val = v
@@ -1537,6 +1540,12 @@ async def handle_text(m):
     if not APP["active"](g):
         return False
     try:
+        import wstats
+        if (wstats.STATS_RX.match(tx) or wstats.MONTH_RX.match(tx) or wstats.ME_RX.match(tx)) and await wstats.handle_text(m, tx):
+            return True
+    except Exception as e:
+        _log("stats text: %s" % e)
+    try:
         import wgames
         if await wgames.handle_text(m, tx):
             return True
@@ -1660,6 +1669,11 @@ def install(dp, app):
     except Exception as e:
         _log("tag install: %s" % e)
     try:
+        import wstats, sys
+        wstats.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("stats install: %s" % e)
+    try:
         import wgames, sys
         wgames.install(app, sys.modules[__name__])
     except Exception as e:
@@ -1688,6 +1702,8 @@ def install(dp, app):
                 try:
                     import wtag
                     wtag.observe(m)
+                    import wstats
+                    wstats.observe(m)
                 except Exception:
                     pass
             if m is not None and m.chat.type in ("group", "supergroup") and m.from_user and not m.from_user.is_bot and m.text \
@@ -1702,6 +1718,13 @@ def install(dp, app):
                     await wgames.on_poll_answer(pa)
                 except Exception as e:
                     _log("poll answer: %s" % e)
+            if q is not None and (q.data or "").startswith("wp:S:"):
+                try:
+                    import wstats
+                    await wstats.on_callback(q)
+                except Exception as e:
+                    _log("stats cb: %s" % e)
+                return None
             if q is not None and (q.data or "").startswith("wp:G:"):
                 try:
                     import wgames
