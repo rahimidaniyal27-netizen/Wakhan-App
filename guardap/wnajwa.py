@@ -4,7 +4,7 @@
   2. The button puts @WakhanGuardBot into your typing field. Type the text: cards appear with the
      people you can whisper to, each with name and profile photo — the person you replied to first,
      then the people who whispered to you and the people you whispered to before.
-  3. Tap a card: the whisper is posted as a reply to that person's message and tags them.
+  3. Tap a card: the whisper is posted as your own message (name via @bot) and tags them.
   4. Only the receiver can read it (Telegram's small window, up to 190 characters).
      After it is read, a «جواب» button lets them answer the same way.
 Next time you only type @ and pick the bot: your people are already in the list.
@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
+NAJWA_REV = 4   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
 PHOTO = {}      # user -> (time, has_photo)
@@ -236,7 +237,7 @@ async def on_inline(q):
             db.execute("insert or ignore into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,to_user,sent)"
                        " values(?,?,?,?,?,?,?,?,?,0)",
                        (wid, c.get("cid") or 0, u.id, me_name, c["to"], c["to_name"], text, int(time.time()), c["to_user"] or ""))
-        body = "%s🔒 نجوا از <b>%s</b> برای %s جان" % (RL, _h(me_name), _tag(c["to"], c["to_name"]))
+        body = "%s🔒 نجوا برای %s جان" % (RL, _tag(c["to"], c["to_name"]))
         why = why_text.get(c.get("why"), "")
         res.append(InlineQueryResultArticle(
             id=wid, title="🔒 نجوا برای %s" % c["to_name"],
@@ -272,27 +273,7 @@ async def on_sent(m):
     if not w or w["from_id"] != u.id:
         return
     p = PEND.get(u.id)
-    reply = 0
-    if not m.reply_to_message:
-        if p and p["cid"] == cid and ((p["to"] and p["to"] == w["to_id"]) or
-                                      (p["to_user"] and p["to_user"].lower() == (w["to_user"] or "").lower())):
-            reply = p["reply"]
-        elif w["to_id"]:   # an answer: under the last whisper that person sent you here
-            with _db() as c:
-                r = c.execute("select post_mid from najwa where cid=? and from_id=? and to_id=? and sent=1"
-                              " order by ts desc limit 1", (cid, w["to_id"], u.id)).fetchone()
-            reply = r["post_mid"] if r else 0
-    post_mid = m.message_id
-    if reply:
-        from aiogram.types import InlineKeyboardMarkup as KM
-        try:
-            sent = await bot.send_message(cid, m.html_text, parse_mode="HTML", reply_to_message_id=reply,
-                                          allow_sending_without_reply=True, reply_markup=KM.model_validate(
-                                              {"inline_keyboard": [[_btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]}))
-            post_mid = sent.message_id
-            await APP["_del"](bot, cid, m.message_id)
-        except Exception:
-            post_mid = m.message_id
+    post_mid = m.message_id   # stays the sender's own message ("name via @bot"); it tags the receiver
     with _db() as c:
         c.execute("update najwa set sent=1, cid=?, post_mid=?, ts=? where id=?", (cid, post_mid, int(time.time()), wid))
     _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
@@ -325,8 +306,8 @@ async def on_callback(q):
             if not w["to_id"]:
                 _remember(w["from_id"], u.id, _plain(u), u.username)
             from aiogram.types import InlineKeyboardMarkup as KM
-            text = "%s🔒 نجوا از <b>%s</b> برای %s جان\n%s✅ ساعت %s خوانده شد" % (
-                RL, _h(w["from_name"]), _tag(u.id, w["to_name"] if w["to_id"] else _plain(u)), RL, _local_time(g))
+            text = "%s🔒 نجوا برای %s جان\n%s✅ ساعت %s خوانده شد" % (
+                RL, _tag(u.id, w["to_name"] if w["to_id"] else _plain(u)), RL, _local_time(g))
             kb = KM.model_validate({"inline_keyboard": [[
                 {"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"},
                 _btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]})
