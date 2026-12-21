@@ -169,35 +169,52 @@ class _Proxy:
         return p
 
 
+_HS = {}
+
+
+async def _helper_mark(bot, cid, hid):
+    hit = _HS.get(cid)
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    h = "❔"
+    if hid:
+        try:
+            cm = await bot.get_chat_member(cid, hid)
+            h = "✅" if cm.status == "administrator" else "🟡" if _present(cm) else "❌"
+        except Exception:
+            h = "❌"
+    _HS[cid] = (time.time(), h)
+    return h
+
+
 async def page_list(bot, page):
+    """short text + one button per group; groups that still need the helper come first"""
     with APP["db"]() as c:
-        rows = c.execute("select chat_id, title, paid_until from groups order by paid_until desc").fetchall()
+        rows = c.execute("select chat_id, title, paid_until from groups").fetchall()
     rows = [r for r in rows if r[0] < 0]
-    total = len(rows)
-    rows = rows[page * PAGE:(page + 1) * PAGE]
     hid, hname = await helper_user()
-    lines = ["🛡 <b>گروپ‌های واخان</b> (%d) · هلپر: %s" % (total, _h(hname or "وصل نیست")), ""]
-    kb = []
+    items = []
     for cid, title, paid in rows:
-        h = "?"
-        if hid:
-            try:
-                cm = await bot.get_chat_member(cid, hid)
-                h = "✅" if cm.status == "administrator" else "🟡" if _present(cm) else "❌"
-            except Exception:
-                h = "❌"
-        act = "🟢" if (paid or 0) > time.time() else "⚪️"
-        t = re.sub(r"[<>&]", "", title or str(cid))[:28]
-        lines.append("%s %s — هلپر %s" % (act, _h(t), h))
-        kb.append([P.B("%s %s" % (h, t), "wp:O:c:%d" % cid, "success" if h != "✅" else None)])
+        h = await _helper_mark(bot, cid, hid)
+        active = (paid or 0) > time.time()
+        items.append((h == "✅", not active, -(paid or 0), cid, re.sub(r"[<>&]", "", title or str(cid))[:28], h))
+    items.sort()
+    total, ok_n = len(items), sum(1 for i in items if i[0])
+    page = max(0, min(page, (total - 1) // PAGE if total else 0))
+    lines = ["🛡 <b>گروپ‌های واخان</b> · %d گروپ" % total,
+             "🧑‍💼 هلپر: %s" % _h(hname or "وصل نیست"),
+             "✅ %d با هلپر · ❌ %d بدون هلپر" % (ok_n, total - ok_n),
+             "", "<i>روی هر گروپ بزن تا هلپر و زمزمه را اضافه کنی.</i>"]
+    kb = []
+    for done, inactive, _p, cid, t, h in items[page * PAGE:(page + 1) * PAGE]:
+        kb.append([P.B("%s %s%s" % (h, t, " · تمام‌شده" if inactive else ""), "wp:O:c:%d" % cid, None if done else "success")])
     nav = []
     if page > 0:
-        nav.append(P.B("قبلی", "wp:O:l:%d" % (page - 1), None, "back"))
+        nav.append(P.B("قبلی", "wp:O:l:%d" % (page - 1), None))
     if (page + 1) * PAGE < total:
         nav.append(P.B("بعدی", "wp:O:l:%d" % (page + 1), "primary"))
     if nav:
         kb.append(nav)
-    lines.append("\n<i>🟢 اشتراک فعال · ⚪️ تمام شده · روی هر گروپ بزن تا هلپر و زمزمه را اضافه کنی</i>")
     return "\n".join(lines), P.KB(kb)
 
 
@@ -220,6 +237,7 @@ async def on_callback(q):
         return await P.api(bot, "sendMessage", chat_id=to, text=text, parse_mode="HTML", reply_markup=kb)
     cid = arg
     if act in ("r", "c"):
+        _HS.pop(cid, None)
         await q.answer("بررسی می‌شود…")
         st = await status(bot, cid)
         if msg is not None:
@@ -246,6 +264,7 @@ async def on_callback(q):
             P._log("owner %s: %s" % (act, e))
             await bot.send_message(to, "خطا: %s" % type(e).__name__)
         await asyncio.sleep(1)
+        _HS.pop(cid, None)
         return await send_card(bot, to, cid)
     return await q.answer()
 
