@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 12
+PANEL_REV = 13
 import asyncio
 import copy
 import html
@@ -678,7 +678,7 @@ def help_lines(sec, zz=""):
         L = ["%s %s · %s %s" % (E("antiporn", "🔞"), _c("ضد پورن روشن"), _c("ضد پورن خاموش"), _r("settings")),
              "%s %s" % (E("shield", "🛡"), " · ".join(_c(x + " روشن") for x in tg[1:])),
              "%s %s — <i>وضعیت امنیت</i>" % (E("fingerprint", "🧬"), _c("امنیت")),
-             "%s %s (ریپلای) — <i>همه</i> · %s (ریپلای) — <i>رای‌گیری بن</i>" % (E("report", "📣"), _c("گزارش"), _c("رای بن")),
+             "%s %s (ریپلای) — <i>همه؛ به مدیران می‌رسد</i> · %s (ریپلای) — <i>رای‌گیری بن</i>" % (E("report", "📣"), _c("گزارش"), _c("رای بن")),
              "%s %s · %s · %s %s" % (E("channel", "📢"), _c("کانال اجباری @id"), _c("حذف کانال اجباری"), _c("اد اجباری 3"), _r("settings"))]
         foot = "سطح و مجازات ضد پورن و فلود را از «تنظیمات ← محافظت» با دکمه عوض کن."
     elif sec == "r":
@@ -724,6 +724,7 @@ def help_lines(sec, zz=""):
              "%s %s (ریپلای) — <i>درخواست گپ خصوصی</i>" % (E("headset", "💬"), _c("پیوی")),
              "%s %s · %s — <i>هر کس خودش: در تگ‌ها صدایم نزن / بزن</i>" % (E("megaphone", "📣"), _c("تگ نکن"), _c("تگ کن")),
              "%s %s · %s · %s — <i>امتیاز فعالیت</i>" % (E("star", "⭐"), _c("رتبه"), _c("برترین‌ها"), _c("فعال‌ها")),
+             "%s %s یا %s (ریپلای) — <i>پیام بد را به مدیران خبر بده</i>" % (E("report", "🚩"), _c("گزارش"), _c("@ادمین")),
              "%s %s — <i>روی پیام کسی که اذیت می‌کند</i>" % (E("report", "🗳"), _c("رای بن"))]
         foot = "نجواها هیچ وقت پاک نمی‌شوند."
     else:
@@ -950,9 +951,12 @@ async def page_protect(bot, cid, uid):
             [_tg("ضد تبچی", s, "tabchi", "spam"), _tg("ضد حمله", s, "raid", "alert")],
             [_tg("کپچای ورود", s, "captcha", "captcha"), _tg("ضد خیانت", s, "abm", "fingerprint")],
             [_tg("ضد فحش", s, "ai", "filter"), _tg("ضد مواد", s, "drugs", "no")],
-            [_tg("لیست سیاه", s, "gban", "ban"), _tg("فیلتر متن پورن", s, "porn_text", "text")]]
+            [_tg("لیست سیاه", s, "gban", "ban"), _tg("فیلتر متن پورن", s, "porn_text", "text")],
+            [B(("● " if int(1 if s.get("report") is None else s.get("report")) == v else "") + fa, "wp:s:v:report:%d" % v,
+               "success" if int(1 if s.get("report") is None else s.get("report")) == v else None, "report")
+             for v, fa in ((1, "گزارش‌ها: پیوی مدیران"), (2, "در گروپ"), (0, "خاموش"))]]
     rows += _nav(home="s", back="wp:s", undo=bool((SESS.get((cid, uid)) or {}).get("undo")))
-    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی اخراج می‌کند" % (
+    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی اخراج می‌کند\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد" % (
         _crumb("تنظیمات", "محافظت"), E("shield", "🛡"))
     return txt, KB(rows)
 
@@ -1365,7 +1369,7 @@ async def on_callback(q):
             k, v = parts[3], ":".join(parts[4:])
             if not can_set:
                 return await q.answer("حق تنظیمات نداری؛ مالک یا ارشد می‌تواند بدهد.", show_alert=True)
-            if k in ("porn_level", "flood_n", "flood_t", "warn_max", "warn_mute_hours", "night_from", "night_to", "vban_n", "game_daily", "stats_auto"):
+            if k in ("porn_level", "flood_n", "flood_t", "warn_max", "warn_mute_hours", "night_from", "night_to", "vban_n", "game_daily", "stats_auto", "report"):
                 val = int(v)
             elif k in ("porn_action", "warn_action", "city_tz", "welcome_text"):
                 val = v
@@ -1556,6 +1560,10 @@ async def handle_text(m):
         rights, role = await rights_of(bot, cid, u.id)
         if await wtag.handle_text(m, tx, rights, role):
             return True
+    import wreport
+    if wreport.REP_RX.match(tx):
+        if await wreport.handle_text(m, tx):
+            return True
     import wtrans
     if wtrans.TR_RX.match(tx):
         if await wtrans.handle_text(m, tx):
@@ -1669,6 +1677,11 @@ def install(dp, app):
     except Exception as e:
         _log("tag install: %s" % e)
     try:
+        import wreport, sys
+        wreport.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("report install: %s" % e)
+    try:
         import wowner, sys
         wowner.install(app, sys.modules[__name__])
     except Exception as e:
@@ -1732,6 +1745,17 @@ def install(dp, app):
                         return None
                 except Exception as e:
                     _log("owner pm: %s" % e)
+            if q is not None and (q.data or "").startswith("wp:P:"):
+                try:
+                    import wreport
+                    await wreport.on_callback(q)
+                except Exception as e:
+                    _log("report cb: %s" % e)
+                    try:
+                        await q.answer("خطا؛ دوباره امتحان کن.")
+                    except Exception:
+                        pass
+                return None
             if q is not None and (q.data or "").startswith("wp:O:"):
                 try:
                     import wowner
