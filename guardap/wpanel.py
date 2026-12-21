@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 3
+PANEL_REV = 4
 import asyncio
 import copy
 import html
@@ -17,10 +17,10 @@ _HIT = {}          # (cid, uid, lock) -> ts   (punish throttle)
 _S = {"http": None, "task": None}
 TTL = 300
 
-RIGHTS = ("ban", "mute", "warn", "purge", "settings", "special", "pin", "locks")
-R_FA = {"ban": "بن", "mute": "سکوت", "warn": "اخطار", "purge": "پاکسازی", "settings": "تنظیمات", "special": "ویژه", "pin": "سنجاق", "locks": "قفل‌ها"}
-R_ICON = {"ban": "ban", "mute": "mute", "warn": "warn", "purge": "trash", "settings": "settings", "special": "star", "pin": "pin", "locks": "lock"}
-R_EMO = {"ban": "🚫", "mute": "🔇", "warn": "⚠️", "purge": "🗑", "settings": "⚙️", "special": "⭐", "pin": "📌", "locks": "🔒"}
+RIGHTS = ("ban", "mute", "warn", "purge", "settings", "special", "pin", "locks", "tag")
+R_FA = {"ban": "بن", "mute": "سکوت", "warn": "اخطار", "purge": "پاکسازی", "settings": "تنظیمات", "special": "ویژه", "pin": "سنجاق", "locks": "قفل‌ها", "tag": "تگ"}
+R_ICON = {"ban": "ban", "mute": "mute", "warn": "warn", "purge": "trash", "settings": "settings", "special": "star", "pin": "pin", "locks": "lock", "tag": "megaphone"}
+R_EMO = {"ban": "🚫", "mute": "🔇", "warn": "⚠️", "purge": "🗑", "settings": "⚙️", "special": "⭐", "pin": "📌", "locks": "🔒", "tag": "📣"}
 
 # lock key, Dari name, icon, page (1 = frequent, 2 = media)
 LK = [("link", "لینک", "link", 1), ("forward", "فوروارد", "forward", 1), ("tg", "تگ", "mention", 1), ("bot", "ربات", "bot", 1),
@@ -276,7 +276,7 @@ async def rights_of(bot, cid, uid):
         base.add("warn")
         if cm is not None:
             if getattr(cm, "can_restrict_members", False):
-                base |= {"ban", "mute", "special"}
+                base |= {"ban", "mute", "special", "tag"}
             if getattr(cm, "can_delete_messages", False):
                 base.add("purge")
             if getattr(cm, "can_pin_messages", False):
@@ -563,6 +563,8 @@ async def show(bot, cid, uid, text, kb, page=None, home=None):
             return True
         sess["mid"] = 0
     new = {"eid": 0, "mid": 0, "page": page or "s", "ts": time.time(), "undo": (sess or {}).get("undo"), "home": home or (sess or {}).get("home") or "s"}
+    for k, v in (sess or {}).items():   # keep extra state (e.g. the tag picker) when a new panel is opened
+        new.setdefault(k, v)
     ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb, disable_notification=True,
                         link_preview_options={"is_disabled": True}, ephemeral_message_parameters={"receiver_user_id": uid})
     if not ok and _emoji_err(res):
@@ -696,7 +698,9 @@ def help_lines(sec, zz=""):
              "%s %s · %s · %s" % (E("megaphone", "📣"), _c("تبلیغ"), _c("قیمت تبلیغ متن"), _c("حذف قیمت تبلیغ"))]
         foot = "در خوش‌آمد می‌توانی {name} و {group} بنویسی."
     elif sec == "t":
-        L = ["%s %s · %s · %s" % (E("id", "🪪"), _c("ایدی"), _c("اطلاعات"), _c("لینک گروپ")),
+        L = ["%s %s · %s (ریپلای) · %s · %s %s\n<i>پنل انتخاب: فعال امروز، این هفته، همه، ادمین‌ها، تازه‌واردها، ویژه‌ها</i>" % (
+                 E("megaphone", "📣"), _c("تگ"), _c("تگ"), _c("تگ متن اعلان"), _c("توقف تگ"), _r("tag")),
+             "%s %s · %s" % (E("id", "🪪"), _c("ایدی"), _c("اطلاعات")) + " · " + _c("لینک گروپ"),
              "%s %s · %s · %s" % (E("stats", "📊"), _c("آمار"), _c("آمار ماهانه"), _c("دعوت‌ها")),
              "%s %s (ریپلای) · %s %s" % (E("pin", "📌"), _c("سنجاق"), _c("حذف سنجاق"), _r("pin")),
              "%s %s · %s — <i>همه</i>" % (E("time", "⏰"), _c("ساعت"), _c("ربات")),
@@ -707,6 +711,7 @@ def help_lines(sec, zz=""):
         zzl = " یا در کادر پیام بنویس %s" % _c("@%s متن @یوزرنیم" % zz) if zz else ""
         L = ["%s %s (ریپلای) — <i>نجوا فقط برای همان شخص باز می‌شود</i>%s" % (E("chat", "🤫"), _c("نجوا"), zzl),
              "%s %s (ریپلای) — <i>درخواست گپ خصوصی</i>" % (E("headset", "💬"), _c("پیوی")),
+             "%s %s · %s — <i>هر کس خودش: در تگ‌ها صدایم نزن / بزن</i>" % (E("megaphone", "📣"), _c("تگ نکن"), _c("تگ کن")),
              "%s %s · %s · %s — <i>امتیاز فعالیت</i>" % (E("star", "⭐"), _c("رتبه"), _c("برترین‌ها"), _c("فعال‌ها")),
              "%s %s — <i>روی پیام کسی که اذیت می‌کند</i>" % (E("report", "🗳"), _c("رای بن"))]
         foot = "نجواها هیچ وقت پاک نمی‌شوند."
@@ -1031,7 +1036,7 @@ async def page_admins(bot, cid, uid, target=None):
         name = _uname(tu) if tu else str(target)
         tr, trole = await rights_of(bot, cid, target)
         rows = []
-        for i in range(0, 8, 2):
+        for i in range(0, len(RIGHTS), 2):
             rows.append([B(R_FA[r], "wp:s:adr:%d:%s" % (target, r), "success" if r in tr else "danger", R_ICON[r]) for r in RIGHTS[i:i + 2]])
         rows.append([B("انتخاب ادمین دیگر", "wp:s:ad", "primary", "user_remove")])
         rows += _nav(home="s", back="wp:s:ad")
@@ -1050,7 +1055,7 @@ async def page_admins(bot, cid, uid, target=None):
         tag = " · ارشد" if sen else (" · %d تغییر" % len(ov) if ov else "")
         rows.append([B(_uname(a.user) + tag, "wp:s:ad:%d" % a.user.id, "primary" if sen else None, "star" if sen else "user_add")])
     rows += _nav(home="s", back="wp:s")
-    txt = "%s\n%s <b>دسترسی مدیران</b>\n\nیک ادمین را انتخاب کن تا 8 حقش را ببینی و عوض کنی: بن، سکوت، اخطار، پاکسازی، تنظیمات، ویژه، سنجاق، قفل‌ها.\n<i>پیش‌فرض از حق‌های تلگرامِ همان ادمین می‌آید؛ ارشدها همه را دارند.</i>" % (
+    txt = "%s\n%s <b>دسترسی مدیران</b>\n\nیک ادمین را انتخاب کن تا 9 حقش را ببینی و عوض کنی: بن، سکوت، اخطار، پاکسازی، تنظیمات، ویژه، سنجاق، قفل‌ها، تگ.\n<i>پیش‌فرض از حق‌های تلگرامِ همان ادمین می‌آید؛ ارشدها همه را دارند.</i>" % (
         _crumb("تنظیمات", "دسترسی مدیران"), E("crown", "👑"))
     if not admins:
         txt += "\n\nهنوز ادمینی جز مالک نیست."
@@ -1198,6 +1203,9 @@ async def on_callback(q):
         label = _undo(cid, uid)
         await q.answer("برگشت: %s" % label if label else "چیزی برای برگرداندن نیست")
         return await show(bot, cid, uid, *await page_settings(bot, cid, uid, note="↩ <b>برگردانده شد:</b> %s" % _h(label) if label else ""), page="s")
+    if op == "g":
+        import wtag
+        return await wtag.on_callback(q, parts, rights, role)
     if op == "c":   # confirm screens
         what = ":".join(parts[2:])
         if what in ("la1", "la0") and not can_lock or what.startswith("pre:") and not can_set:
@@ -1508,6 +1516,11 @@ async def handle_text(m):
         return True
     if not APP["active"](g):
         return False
+    import wtag
+    if wtag.TAG_RX.match(tx) or wtag.STOP_RX.match(tx) or wtag.OPT_RX.match(tx):
+        rights, role = await rights_of(bot, cid, u.id)
+        if await wtag.handle_text(m, tx, rights, role):
+            return True
     mt = NIGHT_RX.match(tx)
     if mt:
         rights, role = await rights_of(bot, cid, u.id)
@@ -1606,6 +1619,11 @@ def install(dp, app):
         APP["_wmw"] = _wmw
     except Exception:
         pass
+    try:
+        import wtag, sys
+        wtag.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("tag install: %s" % e)
     if _S["task"] is None:
         try:
             _S["task"] = asyncio.get_running_loop().create_task(_sweeper())
@@ -1616,6 +1634,12 @@ def install(dp, app):
     async def _panel_mw(handler, event, data):
         try:
             m = getattr(event, "message", None)
+            if m is not None and m.chat.type in ("group", "supergroup"):
+                try:
+                    import wtag
+                    wtag.observe(m)
+                except Exception:
+                    pass
             if m is not None and m.chat.type in ("group", "supergroup") and m.from_user and not m.from_user.is_bot and m.text \
                     and getattr(m, "sender_chat", None) is None:
                 if await handle_text(m):
