@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 14
+PANEL_REV = 15
 import asyncio
 import copy
 import html
@@ -695,9 +695,11 @@ def help_lines(sec, zz=""):
         L = ["%s %s · %s · %s %s" % (E("welcome", "👋"), _c("تنظیم خوش‌آمد متن"), _c("خوش‌آمد روشن"), _c("خوش‌آمد خاموش"), _r("settings")),
              "%s %s · %s · %s (ریپلای روی عکس)" % (E("photo", "🖼"), _c("تست خوش‌آمد"), _c("خوش‌آمد پیش‌فرض"), _c("تنظیم عکس خوش‌آمد")),
              "%s %s · %s — <i>قوانین را همه می‌بینند</i>" % (E("rules", "📜"), _c("تنظیم قوانین متن"), _c("قوانین")),
+             "%s %s · %s · %s · %s %s\n<i>ریپلای روی استیکر یا عکس: «پاسخ کلمه» · چند جواب با | · هر جای پیام: «پاسخ هرجا …»</i>" % (
+                 E("chat", "💬"), _c("پاسخ کلمه = جواب"), _c("حذف پاسخ کلمه"), _c("پاسخ‌ها"), _c("پاسخ خودکار"), _r("settings")),
              "%s %s · %s · %s" % (E("calendar", "🗓"), _c("پیام روزانه 09:00 متن"), _c("لیست پیام‌ها"), _c("حذف پیام روزانه 1")),
              "%s %s · %s · %s" % (E("megaphone", "📣"), _c("تبلیغ"), _c("قیمت تبلیغ متن"), _c("حذف قیمت تبلیغ"))]
-        foot = "در خوش‌آمد می‌توانی {name} و {group} بنویسی."
+        foot = "در خوش‌آمد می‌توانی {name} و {group} بنویسی؛ در پاسخ خودکار {نام} و {گروپ}."
     elif sec == "t":
         L = ["%s %s · %s (ریپلای) · %s · %s %s\n<i>پنل انتخاب: فعال امروز، این هفته، همه، ادمین‌ها، تازه‌واردها، ویژه‌ها</i>" % (
                  E("megaphone", "📣"), _c("تگ"), _c("تگ"), _c("تگ متن اعلان"), _c("توقف تگ"), _r("tag")),
@@ -893,7 +895,7 @@ async def page_settings(bot, cid, uid, note=""):
              [B("خوش‌آمد", "wp:s:wl", None, "welcome"), B("حالت شبانه", "wp:s:n", None, "night")],
              [B("زبان و شهر", "wp:s:lang", None, "lang"), B("بازی و امتیاز", "wp:s:xp", None, "game")],
              [B("لیست سکوت", "wp:s:lm", None, "mute"), B("لیست بن", "wp:s:lb", None, "ban")],
-             [B("اشتراک", "wp:s:sub", None, "premium"), B("راهنما", "wp:h", None, "help")]]
+             [B("پاسخ خودکار", "wp:A:p:0", None, "chat"), B("اشتراک", "wp:s:sub", None, "premium"), B("راهنما", "wp:h", None, "help")]]
     sess = SESS.get((cid, uid)) or {}
     if sess.get("undo"):
         rows.append([B("↩ برگرداندن آخرین تغییر", "wp:u", "primary", "undo")])
@@ -1212,6 +1214,11 @@ async def on_callback(q):
     op = parts[1] if len(parts) > 1 else ""
     g = APP["group"](cid)
     rights, role = await rights_of(bot, cid, uid)
+    if op == "A":
+        import wreply
+        if role is None:
+            return await q.answer("فقط مدیران.", show_alert=True)
+        return await wreply.on_callback(q, cid, uid, parts, rights)
     can_set = "settings" in rights
     can_lock = "locks" in rights or can_set
 
@@ -1522,9 +1529,16 @@ async def handle_text(m):
     """returns True when the message was consumed here"""
     bot, cid, u = m.bot, m.chat.id, m.from_user
     tx = _norm(m.text)
+    g = APP["group"](cid)
+    if tx and APP["active"](g):
+        try:
+            import wreply
+            if await wreply.handle_text(m):
+                return True
+        except Exception as e:
+            _log("reply cmd: %s" % e)
     if not tx or len(tx) > 200:
         return False
-    g = APP["group"](cid)
     mt = HELP_RX.match(tx)
     if (mt and (not mt.group(2) or mt.group(1).lower() in ("راهنما", "help"))) or tx in HELP_ONE:
         if not APP["active"](g) and not await role_of(bot, cid, u.id):
@@ -1660,6 +1674,13 @@ async def handle_text(m):
             if role not in (None, "developer", "assistant", "owner") and right not in rights:
                 await _deny(m, right)
                 return True
+    else:
+        try:
+            import wreply
+            if wreply.rows(cid):
+                asyncio.get_running_loop().create_task(wreply.trigger(m, tx))
+        except Exception as e:
+            _log("reply trigger: %s" % e)
     return False
 
 
@@ -1687,6 +1708,11 @@ def install(dp, app):
         wtag.install(app, sys.modules[__name__])
     except Exception as e:
         _log("tag install: %s" % e)
+    try:
+        import wreply, sys
+        wreply.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("reply install: %s" % e)
     try:
         import wnewbie, sys
         wnewbie.install(app, sys.modules[__name__])
