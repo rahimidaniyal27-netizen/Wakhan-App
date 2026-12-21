@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 11   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 12   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -446,12 +446,12 @@ def _is_receiver(w, u):
 
 
 def kb_whisper(wid, read):
-    """one compact row: delete (sender) · answer (after it is read) · read"""
-    row = [_btn("🗑 حذف", "nj:~x" + wid, "danger")]
-    if read:
-        row.append({"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"})
-    row.append(_btn("🔒 خواندن" if read else "🔒 خواندن نجوا", "nj:~w" + wid, "success"))
-    return {"inline_keyboard": [row]}
+    """before it is read: only «خواندن نجوا»; after it is read: delete · answer · read"""
+    if not read:
+        return {"inline_keyboard": [[_btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]}
+    return {"inline_keyboard": [[_btn("🗑 حذف", "nj:~x" + wid, "danger"),
+                                 {"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"},
+                                 _btn("🔒 خواندن", "nj:~w" + wid, "success")]]}
 
 
 def _nosy(wid):
