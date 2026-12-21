@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 23   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 24   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -120,6 +120,7 @@ def _tables():
         c.execute("CREATE TABLE IF NOT EXISTS najwa_people(uid INTEGER, pid INTEGER, name TEXT, username TEXT, ts INTEGER,"
                   " PRIMARY KEY(uid, pid))")
         c.execute("CREATE TABLE IF NOT EXISTS najwa_pend(uid INTEGER PRIMARY KEY, data TEXT, ts INTEGER)")
+        c.execute("CREATE TABLE IF NOT EXISTS najwa_zzoffer(cid INTEGER PRIMARY KEY, ts INTEGER)")
         c.execute("DELETE FROM najwa WHERE ts < ? OR (sent=0 AND ts < ?)", (int(time.time()) - 90 * 86400, int(time.time()) - 2 * 86400))
 
 
@@ -516,6 +517,37 @@ async def _drop_helper(bot, uid, p):
     _log("helper delete by=%s ok=%s %s" % (p.get("by"), ok, "" if ok else res))
 
 
+async def offer_zz(bot, cid, admin_id, delay=0):
+    """the guard was just made admin: offer that admin a one-tap «add ZemZema» (only they see it)"""
+    if delay:
+        await asyncio.sleep(delay)   # after the guard's own welcome
+    z = APP.get("zz")
+    if not z or not admin_id:
+        return
+    with _db() as c:
+        r = c.execute("select ts from najwa_zzoffer where cid=?", (cid,)).fetchone()
+    if r and time.time() - r["ts"] < 30 * 86400:
+        return
+    ok, res = await zz_api("getChatMember", chat_id=cid, user_id=z["id"])
+    if ok and isinstance(res, dict) and res.get("status") in ("administrator", "creator"):
+        return
+    ok, me = await zz_api("getMe")
+    uname = (me or {}).get("username") if ok else ""
+    if not uname:
+        return
+    text = ("%s🤫 <b>زمزمه</b> را هم به این گروپ اضافه کن\n\n"
+            "%sبا زمزمه اعضا همین‌جا نجوای مخفی می‌فرستند؛ فقط گیرنده متن را می‌بیند.\n"
+            "%sیک لمس کافی است؛ هیچ دسترسی خاصی لازم ندارد." % (RL, RL, RL))
+    kb = {"inline_keyboard": [[{"text": "➕ افزودن زمزمه", "url": "https://t.me/%s?startgroup=zz&admin=delete_messages" % uname,
+                                "style": "success"}]]}
+    ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
+                        ephemeral_message_parameters={"receiver_user_id": admin_id})
+    _log("zz offer %s to %s: %s" % (cid, admin_id, "ok" if ok else res))
+    if ok:
+        with _db() as c:
+            c.execute("insert or replace into najwa_zzoffer(cid, ts) values(?,?)", (cid, int(time.time())))
+
+
 async def on_chosen(r):
     """ZemZema: the person picked a card (inline feedback) — works in every group, even without the bot inside"""
     u, wid = r.from_user, r.result_id
@@ -698,6 +730,14 @@ def install(dp, app):
     async def _najwa_mw(handler, event, data):
         m = getattr(event, "message", None)
         zid = (APP.get("zz") or {}).get("id")
+        mcm = getattr(event, "my_chat_member", None)
+        if zid and mcm is not None:
+            try:
+                if (mcm.new_chat_member.status == "administrator" and mcm.old_chat_member.status != "administrator"
+                        and mcm.chat.type in ("group", "supergroup") and mcm.from_user and not mcm.from_user.is_bot):
+                    asyncio.create_task(offer_zz(data.get("bot"), mcm.chat.id, mcm.from_user.id, delay=4))
+            except Exception as e:
+                _log("zz offer: %s" % e)
         if zid:   # our own whisper bot is never treated as a stranger bot (no kick, no captcha, no welcome)
             if m is not None and m.new_chat_members and all(x.id == zid for x in m.new_chat_members):
                 return None
