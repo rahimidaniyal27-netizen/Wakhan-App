@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 16   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 17   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -72,6 +72,13 @@ def _tables():
                   " PRIMARY KEY(uid, pid))")
         c.execute("CREATE TABLE IF NOT EXISTS najwa_pend(uid INTEGER PRIMARY KEY, data TEXT, ts INTEGER)")
         c.execute("DELETE FROM najwa WHERE ts < ? OR (sent=0 AND ts < ?)", (int(time.time()) - 90 * 86400, int(time.time()) - 2 * 86400))
+
+
+def _log(t):
+    try:
+        (APP.get("log") or __import__("logging").getLogger("wakhan")).warning("najwa-info: %s", str(t)[:200])
+    except Exception:
+        pass
 
 
 def _pend_set(uid, p):
@@ -208,6 +215,7 @@ async def start(m, g, old):
             return
         if ok and isinstance(res, dict) and res.get("message_id"):
             await zz_api("deleteMessage", chat_id=cid, message_id=res["message_id"])
+        _log("zz helper %s: %s" % (cid, res if not ok else "no ephemeral id"))
     ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
                         ephemeral_message_parameters={"receiver_user_id": u.id})
     if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
@@ -419,12 +427,16 @@ async def on_sent(m):
         data = next(b.callback_data for row in m.reply_markup.inline_keyboard for b in row
                     if (b.callback_data or "").startswith("nj:~w"))
     except Exception:
+        _log("sent: no read button in message %s (markup=%s)" % (m.message_id, bool(m.reply_markup)))
         return
     wid = data[5:]
     w = _get(wid)
     if not w or w["from_id"] != u.id:
+        _log("sent: whisper %s not found for %s" % (wid, u.id))
         return
     p = _pend_pop(u.id)
+    if not p:
+        _log("sent: no pending helper for %s" % u.id)
     post_mid = m.message_id   # stays the sender's own message ("name via @bot"); it tags the receiver
     with _db() as c:
         c.execute("update najwa set sent=1, cid=?, post_mid=?, ts=? where id=?", (cid, post_mid, int(time.time()), wid))
@@ -436,10 +448,12 @@ async def _drop_helper(bot, uid, p):
     if not p or not p.get("eid"):
         return
     kw = dict(chat_id=p["cid"], receiver_user_id=uid, ephemeral_message_id=p["eid"])
+    ok, res = None, ""
     if p.get("by") == "zz" and APP.get("zz") and not APP.get("is_zz"):
-        await zz_api("deleteEphemeralMessage", **kw)
+        ok, res = await zz_api("deleteEphemeralMessage", **kw)
     elif p.get("by") == ("zz" if APP.get("is_zz") else "me"):
-        await api(bot, "deleteEphemeralMessage", **kw)
+        ok, res = await api(bot, "deleteEphemeralMessage", **kw)
+    _log("helper delete by=%s ok=%s %s" % (p.get("by"), ok, "" if ok else res))
 
 
 async def on_chosen(r):
