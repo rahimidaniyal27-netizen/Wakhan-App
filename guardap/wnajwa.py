@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 5   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 6   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
 PHOTO = {}      # user -> (time, has_photo)
@@ -34,6 +34,14 @@ def _plain(u):
 
 def _tag(uid, name):
     return '<a href="tg://user?id=%d">%s</a>' % (uid, _h(name)) if uid else _h(name)
+
+
+def _who(uid, name, username):
+    """how the receiver is named inside a whisper: @username works everywhere (clickable, notifies);
+    Telegram drops id links in messages sent through a bot, so they are only the fallback"""
+    if username:
+        return "@" + username
+    return _tag(uid, name)
 
 
 def _btn(text, data, style):
@@ -57,6 +65,8 @@ def _tables():
             c.execute("alter table najwa add column to_user TEXT DEFAULT ''")
         if "sent" not in cols:
             c.execute("alter table najwa add column sent INTEGER DEFAULT 0")
+        if "from_user" not in cols:
+            c.execute("alter table najwa add column from_user TEXT DEFAULT ''")
         c.execute("CREATE TABLE IF NOT EXISTS najwa_people(uid INTEGER, pid INTEGER, name TEXT, username TEXT, ts INTEGER,"
                   " PRIMARY KEY(uid, pid))")
         c.execute("DELETE FROM najwa WHERE ts < ? OR (sent=0 AND ts < ?)", (int(time.time()) - 90 * 86400, int(time.time()) - 2 * 86400))
@@ -168,7 +178,7 @@ def _people(uid):
         mine = [dict(r, why="mine") for r in c.execute(
             "select pid, name, username, ts from najwa_people where uid=? order by ts desc limit 8", (uid,))]
         back = [dict(r, why="back") for r in c.execute(
-            "select from_id as pid, from_name as name, '' as username, max(ts) as ts from najwa"
+            "select from_id as pid, from_name as name, max(from_user) as username, max(ts) as ts from najwa"
             " where to_id=? and sent=1 and ts>? group by from_id order by ts desc limit 4", (uid, int(time.time()) - 7 * 86400))]
     out, seen = [], set()
     for p in back[:2] + mine + back[2:]:
@@ -275,10 +285,11 @@ async def on_inline(q):
     for c, has in zip(uniq, photos):
         wid = hashlib.sha1(("%d|%s|%s|%s" % (u.id, c["to"], c["to_user"], text)).encode()).hexdigest()[:12]
         with _db() as db:
-            db.execute("insert or ignore into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,to_user,sent)"
-                       " values(?,?,?,?,?,?,?,?,?,0)",
-                       (wid, c.get("cid") or 0, u.id, me_name, c["to"], c["to_name"], text, int(time.time()), c["to_user"] or ""))
-        body = "%s🔒 نجوا برای %s جان" % (RL, _tag(c["to"], c["to_name"]))
+            db.execute("insert or ignore into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,to_user,sent,from_user)"
+                       " values(?,?,?,?,?,?,?,?,?,0,?)",
+                       (wid, c.get("cid") or 0, u.id, me_name, c["to"], c["to_name"], text, int(time.time()), c["to_user"] or "",
+                        u.username or ""))
+        body = "%s🔒 نجوا برای %s جان" % (RL, _who(c["to"], c["to_name"], c["to_user"]))
         why = why_text.get(c.get("why"), "")
         res.append(InlineQueryResultArticle(
             id=wid, title="🔒 نجوا برای %s" % c["to_name"],
@@ -315,6 +326,13 @@ async def on_sent(m):
         return
     p = PEND.get(u.id)
     post_mid = m.message_id   # stays the sender's own message ("name via @bot"); it tags the receiver
+    if w["to_id"] and not any(e.type in ("mention", "text_mention") for e in (m.entities or [])):
+        # Telegram removed the link (receiver without @username): one short tag from the bot under the whisper
+        try:
+            await bot.send_message(cid, "%s🔔 %s جان، یک نجوا برایت آمده" % (RL, _tag(w["to_id"], w["to_name"])),
+                                   parse_mode="HTML", reply_to_message_id=m.message_id)
+        except Exception:
+            pass
     with _db() as c:
         c.execute("update najwa set sent=1, cid=?, post_mid=?, ts=? where id=?", (cid, post_mid, int(time.time()), wid))
     _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
@@ -349,7 +367,7 @@ async def on_callback(q):
             from aiogram.types import InlineKeyboardMarkup as KM
             now = int(time.time())   # <tg-time> shows each reader their own local time
             text = "%s🔒 نجوا برای %s جان\n%s✅ ساعت <tg-time unix=\"%d\" format=\"t\">%s</tg-time> خوانده شد" % (
-                RL, _tag(u.id, w["to_name"] if w["to_id"] else _plain(u)), RL, now, _local_time(g))
+                RL, _who(u.id, w["to_name"] if w["to_id"] else _plain(u), u.username), RL, now, _local_time(g))
             kb = KM.model_validate({"inline_keyboard": [[
                 {"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"},
                 _btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]})
