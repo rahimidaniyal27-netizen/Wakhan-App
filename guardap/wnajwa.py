@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 12   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 13   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -463,8 +463,7 @@ def render(w):
     """the whisper message as everyone sees it (every line ends with Dari words: iOS aligns it right)"""
     lines = ["%s🔒 نجوا برای %s جان" % (RL, _who(w["to_id"], w["to_name"], w.get("to_user")))]
     if w.get("seen_ts"):
-        lines.append('%s✅ ساعت <tg-time unix="%d" format="t">%s</tg-time> خوانده شد' % (
-            RL, w["seen_ts"], datetime.fromtimestamp(w["seen_ts"], timezone(timedelta(hours=4, minutes=30))).strftime("%H:%M")))
+        lines.append("%s✓ خوانده شد" % RL)
     return "\n".join(lines)
 
 
@@ -491,6 +490,18 @@ def _nosy_tail(wid, room):
         if len(t) <= room:
             return t
     return ""
+
+
+def _ago(ts):
+    """how long ago, in plain words (the popup cannot show each viewer's own clock)"""
+    d = max(0, int(time.time()) - int(ts))
+    if d < 60:
+        return "همین حالا"
+    if d < 3600:
+        return "%d دقیقه پیش" % (d // 60)
+    if d < 86400:
+        return "%d ساعت پیش" % (d // 3600)
+    return "%d روز پیش" % (d // 86400)
 
 
 def _alert(head, text, tail=""):
@@ -542,7 +553,7 @@ async def on_callback(q):
             await _redraw(q, w)
         return
     if is_from:   # the sender can read their own whisper again
-        state = "\n\n✅ خوانده شد" if w["seen_ts"] else ""
+        state = ("\n\n✅ %s خوانده شد" % _ago(w["seen_ts"])) if w["seen_ts"] else ""
         state += _nosy_tail(wid, max(40, 200 - 3 - len(w["text"]) - len(state)))
         return await q.answer(_alert("🤫 ", w["text"], state), show_alert=True)
     # nosy: tell them off and add them to the list everyone sees
