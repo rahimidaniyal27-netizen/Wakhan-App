@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 17   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 18   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -465,7 +465,9 @@ async def on_chosen(r):
     with _db() as c:
         c.execute("update najwa set sent=1 where id=? and sent=0", (wid,))
     _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
-    await _drop_helper(r.bot, u.id, _pend_pop(u.id))
+    p = _pend_get(u.id)
+    if p and p.get("by") == "zz":   # our own helper: remove it; the guard's helper is left for the guard to remove
+        await _drop_helper(r.bot, u.id, _pend_pop(u.id))
 
 
 # ---------------- 4. reading ----------------
