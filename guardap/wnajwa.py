@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 21   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 22   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -536,10 +536,10 @@ def _sw(text, style):
 def kb_whisper(wid, read):
     """before it is read: only «خواندن نجوا»; after it is read: delete · answer · read"""
     if not read:
-        return {"inline_keyboard": [[_btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]}
-    return {"inline_keyboard": [[_btn("🗑 حذف", "nj:~x" + wid, "danger"),
-                                 _sw("↩️ جواب", "primary"),
-                                 _btn("🔒 خواندن", "nj:~w" + wid, "success")]]}
+        return {"inline_keyboard": [[_btn("خواندن نجوا", "nj:~w" + wid, "success")]]}
+    return {"inline_keyboard": [[_btn("حذف", "nj:~x" + wid, "danger"),
+                                 _sw("جواب", "primary"),
+                                 _btn("خواندن", "nj:~w" + wid, "success")]]}
 
 
 def _nosy(wid):
