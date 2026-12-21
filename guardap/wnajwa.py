@@ -9,15 +9,14 @@
      After it is read, a «جواب» button lets them answer the same way.
 Next time you only type @ and pick the bot: your people are already in the list.
 """
-import asyncio, hashlib, html, re, time
+import asyncio, hashlib, html, json, os, re, time
 from datetime import datetime, timedelta, timezone
 
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 10   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 11   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
-PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
 _S = {"http": None, "inline": None}
@@ -48,7 +47,7 @@ def _btn(text, data, style):
     try:
         return APP["btn"](text, data, style).model_dump(exclude_none=True)
     except Exception:
-        return {"text": text, "callback_data": data}
+        return {"text": text, "callback_data": data, "style": style}
 
 
 def _db():
@@ -71,7 +70,48 @@ def _tables():
         c.execute("DELETE FROM najwa_nosy WHERE ts < ?", (int(time.time()) - 90 * 86400,))
         c.execute("CREATE TABLE IF NOT EXISTS najwa_people(uid INTEGER, pid INTEGER, name TEXT, username TEXT, ts INTEGER,"
                   " PRIMARY KEY(uid, pid))")
+        c.execute("CREATE TABLE IF NOT EXISTS najwa_pend(uid INTEGER PRIMARY KEY, data TEXT, ts INTEGER)")
         c.execute("DELETE FROM najwa WHERE ts < ? OR (sent=0 AND ts < ?)", (int(time.time()) - 90 * 86400, int(time.time()) - 2 * 86400))
+
+
+def _pend_set(uid, p):
+    """«نجوا» on someone's message: kept in the database so both bots (guard and ZemZema) see it"""
+    with _db() as c:
+        c.execute("insert or replace into najwa_pend(uid,data,ts) values(?,?,?)", (uid, json.dumps(p), int(time.time())))
+
+
+def _pend_get(uid):
+    with _db() as c:
+        r = c.execute("select data, ts from najwa_pend where uid=?", (uid,)).fetchone()
+    if not r or time.time() - r["ts"] > 900:
+        return None
+    try:
+        return json.loads(r["data"])
+    except Exception:
+        return None
+
+
+def _pend_pop(uid):
+    p = _pend_get(uid)
+    with _db() as c:
+        c.execute("delete from najwa_pend where uid=? or ts<?", (uid, int(time.time()) - 900))
+    return p
+
+
+async def zz_api(method, **params):
+    """calls of the whisper bot (@ZemZemaBot) — always on Telegram's own server"""
+    z = APP.get("zz")
+    if not z:
+        return False, "no zz"
+    if _S["http"] is None or _S["http"].closed:
+        _S["http"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20))
+    try:
+        async with _S["http"].post("https://api.telegram.org/bot%s/%s" % (z["token"], method),
+                                   json={k: v for k, v in params.items() if v is not None}) as r:
+            d = await r.json(content_type=None)
+    except Exception as e:
+        return False, str(e)
+    return bool(d.get("ok")), d.get("result") if d.get("ok") else d.get("description", "")
 
 
 def _get(wid):
@@ -154,14 +194,25 @@ async def start(m, g, old):
         await APP["_del"](bot, cid, m.message_id)
     except Exception:
         pass
-    PEND[u.id] = {"to": to_id, "to_name": re.sub(r"[<>&]", "", to_name)[:32], "to_user": to_user, "cid": cid,
-                  "reply": reply_mid, "ts": time.time(), "eid": 0}
+    pend = {"to": to_id, "to_name": re.sub(r"[<>&]", "", to_name)[:32], "to_user": to_user, "cid": cid,
+            "reply": reply_mid, "ts": time.time(), "eid": 0, "by": ""}
+    _pend_set(u.id, pend)
     text = "%s🔒 نجوا برای <b>%s</b> جان\n%sدکمه را بزن و متن نجوا را بنویس" % (RL, _h(to_name), RL)
     kb = {"inline_keyboard": [[{"text": "✍️ نوشتن نجوا", "switch_inline_query_current_chat": "", "style": "success"}]]}
+    if APP.get("zz"):   # @ZemZemaBot is in this group: its button puts the short name into the typing field
+        ok, res = await zz_api("sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
+                               ephemeral_message_parameters={"receiver_user_id": u.id})
+        if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
+            pend.update(eid=res["ephemeral_message_id"], by="zz")
+            _pend_set(u.id, pend)
+            return
+        if ok and isinstance(res, dict) and res.get("message_id"):
+            await zz_api("deleteMessage", chat_id=cid, message_id=res["message_id"])
     ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
                         ephemeral_message_parameters={"receiver_user_id": u.id})
     if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
-        PEND[u.id]["eid"] = res["ephemeral_message_id"]
+        pend.update(eid=res["ephemeral_message_id"], by="me")
+        _pend_set(u.id, pend)
         return
     if ok and isinstance(res, dict) and res.get("message_id"):   # not private: remove at once
         await api(bot, "deleteMessage", chat_id=cid, message_id=res["message_id"])
@@ -170,7 +221,7 @@ async def start(m, g, old):
     try:
         await bot.send_message(cid, text, parse_mode="HTML", reply_markup=KM.model_validate(kb))
     except Exception:
-        PEND.pop(u.id, None)
+        _pend_pop(u.id)
         return await old(m, g)
 
 
@@ -225,6 +276,8 @@ async def _has_photo(bot, uid, name=""):
     """True when /wk/up/<uid>.jpg will answer: the real profile photo or a letter picture"""
     if not uid:
         return False
+    if APP.get("updir"):
+        return await _zz_photo(bot, uid, name)
     c = PHOTO.get(uid)
     if c and time.time() - c[0] < 21600:
         return c[1]
@@ -247,6 +300,36 @@ async def _has_photo(bot, uid, name=""):
     return has
 
 
+async def _zz_photo(bot, uid, name):
+    """ZemZema: write the picture to data/zz_up/<uid>.jpg (the guard's web page serves it)"""
+    f = os.path.join(APP["updir"], "%d.jpg" % uid)
+    try:
+        if time.time() - os.path.getmtime(f) < 21600:
+            return True
+    except OSError:
+        pass
+    data = b""
+    try:
+        import io
+        ph = await bot.get_user_profile_photos(uid, limit=1)
+        if ph.photos:
+            sz = ph.photos[0]
+            buf = io.BytesIO()
+            await bot.download(sz[min(1, len(sz) - 1)].file_id, destination=buf)
+            data = buf.getvalue()
+    except Exception:
+        data = b""
+    try:
+        if not data:
+            data = _letter_avatar(uid, name)
+        with open(f + ".tmp", "wb") as fh:
+            fh.write(data)
+        os.replace(f + ".tmp", f)
+        return True
+    except Exception:
+        return False
+
+
 async def on_inline(q):
     from aiogram.types import (InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardMarkup as KM,
                                InlineQueryResultsButton)
@@ -259,8 +342,8 @@ async def on_inline(q):
         v = mt.group(1)
         cands.append({"to": int(v), "to_name": v, "to_user": "", "why": ""} if v.isdigit()
                      else {"to": 0, "to_name": "@" + v, "to_user": v, "why": ""})
-    p = PEND.get(u.id)
-    if p and time.time() - p["ts"] < 900:
+    p = _pend_get(u.id)
+    if p:
         cands.append(dict(p, why="reply"))
     cands += _people(u.id)
     uniq, seen = [], set()
@@ -325,15 +408,34 @@ async def on_sent(m):
     w = _get(wid)
     if not w or w["from_id"] != u.id:
         return
-    p = PEND.get(u.id)
+    p = _pend_pop(u.id)
     post_mid = m.message_id   # stays the sender's own message ("name via @bot"); it tags the receiver
     with _db() as c:
         c.execute("update najwa set sent=1, cid=?, post_mid=?, ts=? where id=?", (cid, post_mid, int(time.time()), wid))
     _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
-    if p:
-        PEND.pop(u.id, None)
-        if p.get("eid"):
-            await api(bot, "deleteEphemeralMessage", chat_id=p["cid"], receiver_user_id=u.id, ephemeral_message_id=p["eid"])
+    await _drop_helper(bot, u.id, p)
+
+
+async def _drop_helper(bot, uid, p):
+    if not p or not p.get("eid"):
+        return
+    kw = dict(chat_id=p["cid"], receiver_user_id=uid, ephemeral_message_id=p["eid"])
+    if p.get("by") == "zz" and APP.get("zz") and not APP.get("is_zz"):
+        await zz_api("deleteEphemeralMessage", **kw)
+    elif p.get("by") == ("zz" if APP.get("is_zz") else "me"):
+        await api(bot, "deleteEphemeralMessage", **kw)
+
+
+async def on_chosen(r):
+    """ZemZema: the person picked a card (inline feedback) — works in every group, even without the bot inside"""
+    u, wid = r.from_user, r.result_id
+    w = _get(wid)
+    if not w or w["from_id"] != u.id:
+        return
+    with _db() as c:
+        c.execute("update najwa set sent=1 where id=? and sent=0", (wid,))
+    _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
+    await _drop_helper(r.bot, u.id, _pend_pop(u.id))
 
 
 # ---------------- 4. reading ----------------
@@ -453,9 +555,14 @@ async def on_callback(q):
 def install(dp, app):
     from aiogram import Router
     APP.update(app)
-    import os
     APP["_dir"] = os.path.dirname(os.path.abspath(app.get("__file__", "bot.py")))
     _tables()
+    try:
+        tok = open(os.path.join(APP["_dir"], "zemzema.token")).read().strip()
+        if re.fullmatch(r"\d{5,15}:[\w-]{30,}", tok):
+            APP["zz"] = {"token": tok, "id": int(tok.split(":")[0])}
+    except Exception:
+        pass
     old = app["whisper_start"]
 
     async def whisper_start(m, g):  # WK_NAJWA_V3
@@ -478,7 +585,7 @@ def install(dp, app):
     @dp.update.outer_middleware()
     async def _najwa_mw(handler, event, data):
         m = getattr(event, "message", None)
-        if m is not None and m.via_bot and m.via_bot.id == app["ME"].get("id") and m.chat.type in ("group", "supergroup"):
+        if m is not None and m.via_bot and m.via_bot.id in (app["ME"].get("id"), (APP.get("zz") or {}).get("id", -1)) and m.chat.type in ("group", "supergroup"):
             try:
                 await on_sent(m)
             except Exception as e:
