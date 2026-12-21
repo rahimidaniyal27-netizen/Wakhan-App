@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 25   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 26   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -526,9 +526,12 @@ async def add_zz(m):
     bot, cid, u = m.bot, m.chat.id, m.from_user
     async def say(t):
         try:
-            await m.reply("🤫 " + t)
+            await m.reply(zz_emoji("zemzema", "🤫") + " " + _h(t), parse_mode="HTML")
         except Exception:
-            pass
+            try:
+                await m.reply("🤫 " + t)
+            except Exception:
+                pass
     try:
         import whelper_invite as HI
         allowed = HI.allowed(u.id) if u and not u.is_bot else False
@@ -650,13 +653,17 @@ async def offer_zz(bot, cid, admin_id, delay=0):
     uname = (me or {}).get("username") if ok else ""
     if not uname:
         return
-    text = ("%s🤫 <b>زمزمه</b> را هم به این گروپ اضافه کن\n\n"
+    text = ("%s%s <b>زمزمه</b> را هم به این گروپ اضافه کن\n\n"
             "%sبا زمزمه اعضا همین‌جا نجوای مخفی می‌فرستند؛ فقط گیرنده متن را می‌بیند.\n"
-            "%sیک لمس کافی است؛ هیچ دسترسی خاصی لازم ندارد." % (RL, RL, RL))
+            "%sیک لمس کافی است؛ هیچ دسترسی خاصی لازم ندارد." % (RL, zz_emoji("zemzema", "🤫"), RL, RL))
     kb = {"inline_keyboard": [[{"text": "➕ افزودن زمزمه", "url": "https://t.me/%s?startgroup=zz&admin=delete_messages" % uname,
                                 "style": "success"}]]}
     ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
                         ephemeral_message_parameters={"receiver_user_id": admin_id})
+    if not ok and "tg-emoji" in text:
+        text = re.sub(r'<tg-emoji emoji-id="\d+">(.*?)</tg-emoji>', r"\1", text)
+        ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
+                            ephemeral_message_parameters={"receiver_user_id": admin_id})
     _log("zz offer %s to %s: %s" % (cid, admin_id, "ok" if ok else res))
     if ok:
         with _db() as c:
