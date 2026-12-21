@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 9   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 10   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
 PHOTO = {}      # user -> (time, has_photo)
@@ -440,7 +440,7 @@ async def on_callback(q):
             await _redraw(q, w)
         return
     if is_from:   # the sender can read their own whisper again
-        state = "\n\n✅ خوانده شد" if w["seen_ts"] else "\n\n⏳ هنوز نخوانده"
+        state = "\n\n✅ خوانده شد" if w["seen_ts"] else ""
         state += _nosy_tail(wid, max(40, 200 - 3 - len(w["text"]) - len(state)))
         return await q.answer(_alert("🤫 ", w["text"], state), show_alert=True)
     # nosy: tell them off and add them to the list everyone sees
