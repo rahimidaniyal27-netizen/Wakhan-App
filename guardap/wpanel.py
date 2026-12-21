@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 4
+PANEL_REV = 5
 import asyncio
 import copy
 import html
@@ -700,6 +700,8 @@ def help_lines(sec, zz=""):
     elif sec == "t":
         L = ["%s %s · %s (ریپلای) · %s · %s %s\n<i>پنل انتخاب: فعال امروز، این هفته، همه، ادمین‌ها، تازه‌واردها، ویژه‌ها</i>" % (
                  E("megaphone", "📣"), _c("تگ"), _c("تگ"), _c("تگ متن اعلان"), _c("توقف تگ"), _r("tag")),
+             "%s %s (ریپلای) · %s · %s · %s — <i>همه</i>\n<i>سر وقت روی همان پیام صدایت می‌زند</i>" % (
+                 E("bell", "🔔"), _c("یادآوری"), _c("یادآوری 2 ساعت متن"), _c("یادآوری ساعت 21:30 متن"), _c("یادآوری‌های من")),
              "%s %s · %s" % (E("id", "🪪"), _c("ایدی"), _c("اطلاعات")) + " · " + _c("لینک گروپ"),
              "%s %s · %s · %s" % (E("stats", "📊"), _c("آمار"), _c("آمار ماهانه"), _c("دعوت‌ها")),
              "%s %s (ریپلای) · %s %s" % (E("pin", "📌"), _c("سنجاق"), _c("حذف سنجاق"), _r("pin")),
@@ -1203,6 +1205,9 @@ async def on_callback(q):
         label = _undo(cid, uid)
         await q.answer("برگشت: %s" % label if label else "چیزی برای برگرداندن نیست")
         return await show(bot, cid, uid, *await page_settings(bot, cid, uid, note="↩ <b>برگردانده شد:</b> %s" % _h(label) if label else ""), page="s")
+    if op == "r":
+        import wremind
+        return await wremind.on_callback(q, parts, rights, role)
     if op == "g":
         import wtag
         return await wtag.on_callback(q, parts, rights, role)
@@ -1521,6 +1526,11 @@ async def handle_text(m):
         rights, role = await rights_of(bot, cid, u.id)
         if await wtag.handle_text(m, tx, rights, role):
             return True
+    import wremind
+    if wremind.REM_RX.match(tx) or wremind.LIST_RX.match(tx):
+        rights, role = await rights_of(bot, cid, u.id)
+        if await wremind.handle_text(m, tx, rights, role):
+            return True
     mt = NIGHT_RX.match(tx)
     if mt:
         rights, role = await rights_of(bot, cid, u.id)
@@ -1624,6 +1634,11 @@ def install(dp, app):
         wtag.install(app, sys.modules[__name__])
     except Exception as e:
         _log("tag install: %s" % e)
+    try:
+        import wremind, sys
+        wremind.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("remind install: %s" % e)
     if _S["task"] is None:
         try:
             _S["task"] = asyncio.get_running_loop().create_task(_sweeper())
@@ -1645,6 +1660,13 @@ def install(dp, app):
                 if await handle_text(m):
                     return None
             q = getattr(event, "callback_query", None)
+            if q is not None and (q.data or "").startswith("wp:R:"):
+                try:
+                    import wremind
+                    await wremind.on_public_cb(q)
+                except Exception as e:
+                    _log("remind cb: %s" % e)
+                return None
             if q is not None and (q.data or "").startswith("wp:"):
                 try:
                     await on_callback(q)
