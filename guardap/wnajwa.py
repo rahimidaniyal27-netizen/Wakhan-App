@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 8   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 9   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
 PHOTO = {}      # user -> (time, has_photo)
@@ -363,12 +363,6 @@ def render(w):
     if w.get("seen_ts"):
         lines.append('%s✅ ساعت <tg-time unix="%d" format="t">%s</tg-time> خوانده شد' % (
             RL, w["seen_ts"], datetime.fromtimestamp(w["seen_ts"], timezone(timedelta(hours=4, minutes=30))).strftime("%H:%M")))
-    nosy = _nosy(w["id"])
-    if nosy:
-        names = "، ".join(_h(n) for n in nosy[:3])
-        more = " و %d نفر دیگر" % (len(nosy) - 3) if len(nosy) > 3 else ""
-        lines.append("%s🕵️ %s%s فضولی کردند" % (RL, names, more) if len(nosy) > 1 or more else
-                     "%s🕵️ %s فضولی کرد" % (RL, names))
     return "\n".join(lines)
 
 
@@ -383,6 +377,18 @@ async def _redraw(q, w):
                                           parse_mode="HTML", reply_markup=kb)
     except Exception:
         pass
+
+
+def _nosy_tail(wid, room):
+    """the nosy list, only for the sender and the receiver, as much as fits in the window"""
+    nosy = _nosy(wid)
+    if not nosy:
+        return ""
+    names = "، ".join(nosy[:3]) + (" و %d نفر دیگر" % (len(nosy) - 3) if len(nosy) > 3 else "")
+    for t in ("\n🕵️ فضول‌ها: " + names, "\n🕵️ %d نفر فضولی کردند" % len(nosy)):
+        if len(t) <= room:
+            return t
+    return ""
 
 
 def _alert(head, text, tail=""):
@@ -424,7 +430,8 @@ async def on_callback(q):
         return
     # act == "w": read
     if is_to:
-        await q.answer(_alert("🤫 ", w["text"]), show_alert=True)
+        tail = _nosy_tail(wid, 200 - 3 - len(w["text"]) - 1)
+        await q.answer(_alert("🤫 ", w["text"], ("\n" + tail) if tail else ""), show_alert=True)
         if not w["seen_ts"]:
             w["seen_ts"], w["to_id"], w["to_user"] = int(time.time()), u.id, u.username or w.get("to_user") or ""
             with _db() as c:
@@ -434,17 +441,12 @@ async def on_callback(q):
         return
     if is_from:   # the sender can read their own whisper again
         state = "\n\n✅ خوانده شد" if w["seen_ts"] else "\n\n⏳ هنوز نخوانده"
-        nosy = _nosy(wid)
-        if nosy:
-            state += " • 🕵️ %d فضول" % len(nosy)
+        state += _nosy_tail(wid, max(40, 200 - 3 - len(w["text"]) - len(state)))
         return await q.answer(_alert("🤫 ", w["text"], state), show_alert=True)
     # nosy: tell them off and add them to the list everyone sees
-    await q.answer("🙈 فضولی نکو! این نجوا مال %s است\n\n🕵️ اسمت در فهرست فضول‌ها رفت" % w["to_name"], show_alert=True)
+    await q.answer("🙈 فضولی نکو! این نجوا مال %s است\n\n🕵️ فرستنده و گیرنده می‌فهمند که فضولی کردی" % w["to_name"], show_alert=True)
     with _db() as c:
-        new = c.execute("insert or ignore into najwa_nosy(wid,uid,name,ts) values(?,?,?,?)",
-                        (wid, u.id, _plain(u), int(time.time()))).rowcount
-    if new:
-        await _redraw(q, w)
+        c.execute("insert or ignore into najwa_nosy(wid,uid,name,ts) values(?,?,?,?)", (wid, u.id, _plain(u), int(time.time())))
 
 
 # ---------------- wiring ----------------
