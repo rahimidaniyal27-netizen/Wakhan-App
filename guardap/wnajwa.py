@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 6   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 7   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
 PHOTO = {}      # user -> (time, has_photo)
@@ -67,6 +67,8 @@ def _tables():
             c.execute("alter table najwa add column sent INTEGER DEFAULT 0")
         if "from_user" not in cols:
             c.execute("alter table najwa add column from_user TEXT DEFAULT ''")
+        c.execute("CREATE TABLE IF NOT EXISTS najwa_nosy(wid TEXT, uid INTEGER, name TEXT, ts INTEGER, PRIMARY KEY(wid, uid))")
+        c.execute("DELETE FROM najwa_nosy WHERE ts < ?", (int(time.time()) - 90 * 86400,))
         c.execute("CREATE TABLE IF NOT EXISTS najwa_people(uid INTEGER, pid INTEGER, name TEXT, username TEXT, ts INTEGER,"
                   " PRIMARY KEY(uid, pid))")
         c.execute("DELETE FROM najwa WHERE ts < ? OR (sent=0 AND ts < ?)", (int(time.time()) - 90 * 86400, int(time.time()) - 2 * 86400))
@@ -296,7 +298,7 @@ async def on_inline(q):
             description="%s%d از %d حرف" % ((why + " • ") if why else "", len(text), MAX_LEN),
             thumbnail_url=(base + "up/%d.jpg" % c["to"]) if has else None,
             input_message_content=InputTextMessageContent(message_text=body, parse_mode="HTML"),
-            reply_markup=KM.model_validate({"inline_keyboard": [[_btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]})))
+            reply_markup=KM.model_validate(kb_whisper(wid, read=False))))
     await q.answer(res, cache_time=0, is_personal=True)
 
 
@@ -315,10 +317,9 @@ async def on_sent(m):
     """a whisper sent via the bot: put it under the right message and remember the person"""
     bot, cid, u = m.bot, m.chat.id, m.from_user
     try:
-        data = m.reply_markup.inline_keyboard[0][0].callback_data or ""
+        data = next(b.callback_data for row in m.reply_markup.inline_keyboard for b in row
+                    if (b.callback_data or "").startswith("nj:~w"))
     except Exception:
-        return
-    if not data.startswith("nj:~w"):
         return
     wid = data[5:]
     w = _get(wid)
@@ -349,40 +350,108 @@ def _is_receiver(w, u):
     return bool(u.username) and (w["to_user"] or w["to_name"].lstrip("@")).lower() == u.username.lower()
 
 
+def kb_whisper(wid, read):
+    """one compact row: delete (sender) · answer (after it is read) · read"""
+    row = [_btn("🗑 حذف", "nj:~x" + wid, "danger")]
+    if read:
+        row.append({"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"})
+    row.append(_btn("🔒 خواندن" if read else "🔒 خواندن نجوا", "nj:~w" + wid, "success"))
+    return {"inline_keyboard": [row]}
+
+
+def _nosy(wid):
+    with _db() as c:
+        return [r["name"] for r in c.execute("select name from najwa_nosy where wid=? order by ts", (wid,))]
+
+
+def render(w):
+    """the whisper message as everyone sees it (every line ends with Dari words: iOS aligns it right)"""
+    lines = ["%s🔒 نجوا برای %s جان" % (RL, _who(w["to_id"], w["to_name"], w.get("to_user")))]
+    if w.get("seen_ts"):
+        lines.append('%s✅ ساعت <tg-time unix="%d" format="t">%s</tg-time> خوانده شد' % (
+            RL, w["seen_ts"], datetime.fromtimestamp(w["seen_ts"], timezone(timedelta(hours=4, minutes=30))).strftime("%H:%M")))
+    nosy = _nosy(w["id"])
+    if nosy:
+        names = "، ".join(_h(n) for n in nosy[:3])
+        more = " و %d نفر دیگر" % (len(nosy) - 3) if len(nosy) > 3 else ""
+        lines.append("%s🕵️ %s%s فضولی کردند" % (RL, names, more) if len(nosy) > 1 or more else
+                     "%s🕵️ %s فضولی کرد" % (RL, names))
+    return "\n".join(lines)
+
+
+async def _redraw(q, w):
+    from aiogram.types import InlineKeyboardMarkup as KM
+    kb = KM.model_validate(kb_whisper(w["id"], bool(w.get("seen_ts"))))
+    try:
+        if q.inline_message_id:
+            await q.bot.edit_message_text(render(w), inline_message_id=q.inline_message_id, parse_mode="HTML", reply_markup=kb)
+        elif q.message:
+            await q.bot.edit_message_text(render(w), chat_id=q.message.chat.id, message_id=q.message.message_id,
+                                          parse_mode="HTML", reply_markup=kb)
+    except Exception:
+        pass
+
+
+def _alert(head, text, tail=""):
+    """Telegram's window holds 200 characters"""
+    room = 200 - len(head) - len(tail)
+    body = text if len(text) <= room else text[:max(0, room - 1)] + "…"
+    return head + body + tail
+
+
 async def on_callback(q):
     bot, u = q.bot, q.from_user
-    wid = q.data[5:]
+    act, wid = q.data[4], q.data[5:]
     w = _get(wid)
-    if not w:
+    if not w or w.get("text") is None or w.get("sent") == -1:
         return await q.answer("⌛ این نجوا دیگر نیست", show_alert=True)
-    if _is_receiver(w, u):
-        await q.answer("🤫 " + w["text"][:MAX_LEN], show_alert=True)
-        if not w["seen_ts"]:
-            cid = w["cid"] or (q.message.chat.id if q.message else 0)
-            g = (APP["group"](cid) if cid else None) or {}
-            with _db() as c:
-                c.execute("update najwa set seen_ts=?, to_id=? where id=?", (int(time.time()), u.id, wid))
-            if not w["to_id"]:
-                _remember(w["from_id"], u.id, _plain(u), u.username)
-            from aiogram.types import InlineKeyboardMarkup as KM
-            now = int(time.time())   # <tg-time> shows each reader their own local time
-            text = "%s🔒 نجوا برای %s جان\n%s✅ ساعت <tg-time unix=\"%d\" format=\"t\">%s</tg-time> خوانده شد" % (
-                RL, _who(u.id, w["to_name"] if w["to_id"] else _plain(u), u.username), RL, now, _local_time(g))
-            kb = KM.model_validate({"inline_keyboard": [[
-                {"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"},
-                _btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]})
+    is_from, is_to = u.id == w["from_id"], _is_receiver(w, u)
+    if act == "x":   # delete: only the sender
+        if not is_from:
+            return await q.answer("🗑 فقط فرستنده می‌تواند این نجوا را پاک کند", show_alert=True)
+        with _db() as c:
+            c.execute("update najwa set text='', sent=-1 where id=?", (wid,))
+            c.execute("delete from najwa_nosy where wid=?", (wid,))
+        await q.answer("🗑 نجوا پاک شد")
+        ok = False
+        if w["cid"] and w["post_mid"]:
             try:
+                ok = await bot.delete_message(w["cid"], w["post_mid"])
+            except Exception:
+                ok = False
+        if not ok:
+            try:
+                txt = "%s🗑 این نجوا را فرستنده پاک کرد" % RL
                 if q.inline_message_id:
-                    await bot.edit_message_text(text, inline_message_id=q.inline_message_id, parse_mode="HTML", reply_markup=kb)
+                    await bot.edit_message_text(txt, inline_message_id=q.inline_message_id, reply_markup=None)
                 elif q.message:
-                    await bot.edit_message_text(text, chat_id=q.message.chat.id, message_id=q.message.message_id,
-                                                parse_mode="HTML", reply_markup=kb)
+                    await bot.edit_message_text(txt, chat_id=q.message.chat.id, message_id=q.message.message_id, reply_markup=None)
             except Exception:
                 pass
         return
-    if u.id == w["from_id"]:
-        return await q.answer("🔒 فقط گیرنده می‌تواند این نجوا را بخواند", show_alert=True)
-    await q.answer("🙈 فضولی نکو! این نجوا مال %s است" % w["to_name"], show_alert=True)
+    # act == "w": read
+    if is_to:
+        await q.answer(_alert("🤫 ", w["text"]), show_alert=True)
+        if not w["seen_ts"]:
+            w["seen_ts"], w["to_id"], w["to_user"] = int(time.time()), u.id, u.username or w.get("to_user") or ""
+            with _db() as c:
+                c.execute("update najwa set seen_ts=?, to_id=?, to_user=? where id=?", (w["seen_ts"], u.id, w["to_user"], wid))
+            _remember(w["from_id"], u.id, w["to_name"] if w["to_name"] and not w["to_name"].startswith("@") else _plain(u), u.username)
+            await _redraw(q, w)
+        return
+    if is_from:   # the sender can read their own whisper again
+        state = "\n\n✅ خوانده شد" if w["seen_ts"] else "\n\n⏳ هنوز نخوانده"
+        nosy = _nosy(wid)
+        if nosy:
+            state += " • 🕵️ %d فضول" % len(nosy)
+        return await q.answer(_alert("🤫 ", w["text"], state), show_alert=True)
+    # nosy: tell them off and add them to the list everyone sees
+    await q.answer("🙈 فضولی نکو! این نجوا مال %s است\n\n🕵️ اسمت در فهرست فضول‌ها رفت" % w["to_name"], show_alert=True)
+    with _db() as c:
+        new = c.execute("insert or ignore into najwa_nosy(wid,uid,name,ts) values(?,?,?,?)",
+                        (wid, u.id, _plain(u), int(time.time()))).rowcount
+    if new:
+        await _redraw(q, w)
 
 
 # ---------------- wiring ----------------
@@ -421,7 +490,7 @@ def install(dp, app):
                 app["log"].warning("najwa sent: %s", e)
             return None
         q = getattr(event, "callback_query", None)
-        if q is not None and (q.data or "").startswith("nj:~w"):
+        if q is not None and (q.data or "")[:5] in ("nj:~w", "nj:~x"):
             try:
                 await on_callback(q)
             except Exception:
