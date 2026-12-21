@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 15   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 16   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -612,6 +612,13 @@ def install(dp, app):
     @dp.update.outer_middleware()
     async def _najwa_mw(handler, event, data):
         m = getattr(event, "message", None)
+        zid = (APP.get("zz") or {}).get("id")
+        if zid:   # our own whisper bot is never treated as a stranger bot (no kick, no captcha, no welcome)
+            if m is not None and m.new_chat_members and all(x.id == zid for x in m.new_chat_members):
+                return None
+            cmu = getattr(event, "chat_member", None)
+            if cmu is not None and cmu.new_chat_member and cmu.new_chat_member.user.id == zid:
+                return None
         if m is not None and m.via_bot and m.via_bot.id in (app["ME"].get("id"), (APP.get("zz") or {}).get("id", -1)) and m.chat.type in ("group", "supergroup"):
             try:
                 await on_sent(m)
