@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 6
+PANEL_REV = 7
 import asyncio
 import copy
 import html
@@ -644,7 +644,7 @@ def _r(right):
 
 
 HELP_SECTIONS = [("m", "مدیریت اعضا", "user_remove"), ("l", "قفل‌ها", "lock"), ("p", "محافظت", "shield"), ("r", "مقام‌ها و ادمین‌ها", "crown"),
-                 ("w", "خوش‌آمد و متن‌ها", "welcome"), ("t", "ابزارها", "time"), ("f", "نجوا و سرگرمی", "chat"), ("s", "اشتراک", "premium")]
+                 ("w", "خوش‌آمد و متن‌ها", "welcome"), ("t", "ابزارها", "time"), ("f", "بازی، نجوا و سرگرمی", "game"), ("s", "اشتراک", "premium")]
 MEMBER_SECTIONS = {"t", "f", "s"}
 
 
@@ -713,7 +713,12 @@ def help_lines(sec, zz=""):
         foot = "بیشتر این‌ها با ریپلای روی پیام شخص کار می‌کنند."
     elif sec == "f":
         zzl = " یا در کادر پیام بنویس %s" % _c("@%s متن @یوزرنیم" % zz) if zz else ""
-        L = ["%s %s (ریپلای) — <i>نجوا فقط برای همان شخص باز می‌شود</i>%s" % (E("chat", "🤫"), _c("نجوا"), zzl),
+        L = ["%s %s · %s · %s · %s · %s · %s — <i>فقط انیمیشن</i>" % (E("game", "🎲"), _c("تاس"), _c("دارت"), _c("بسکتبال"), _c("فوتبال"), _c("بولینگ"), _c("اسلات")),
+             "%s %s · %s (آسان/سخت) — <i>هر کس زودتر بنویسد</i>" % (E("text", "⚡"), _c("حدس کلمه"), _c("حدس کلمه سخت")),
+             "%s %s — <i>10 سوال با دسته و سطح</i> · %s · %s" % (E("help", "🧠"), _c("مسابقه"), _c("این یا آن"), _c("حقیقت یا جرأت")),
+             "%s %s · %s (ریپلای) · %s" % (E("bulb" if False else "ai", "🧩"), _c("معما"), _c("عشق‌سنج"), _c("کی از همه خوش‌خنده‌تره؟")),
+             "%s %s · %s · %s" % (E("note", "📜"), _c("فال حافظ"), _c("برترین‌های بازی"), _c("توقف بازی")),
+             "%s %s (ریپلای) — <i>نجوا فقط برای همان شخص باز می‌شود</i>%s" % (E("chat", "🤫"), _c("نجوا"), zzl),
              "%s %s (ریپلای) — <i>درخواست گپ خصوصی</i>" % (E("headset", "💬"), _c("پیوی")),
              "%s %s · %s — <i>هر کس خودش: در تگ‌ها صدایم نزن / بزن</i>" % (E("megaphone", "📣"), _c("تگ نکن"), _c("تگ کن")),
              "%s %s · %s · %s — <i>امتیاز فعالیت</i>" % (E("star", "⭐"), _c("رتبه"), _c("برترین‌ها"), _c("فعال‌ها")),
@@ -882,7 +887,7 @@ async def page_settings(bot, cid, uid, note=""):
     rows += [[B("قفل‌ها", "wp:s:l1", None, "lock"), B("محافظت", "wp:s:p", None, "shield")],
              [B("اخطار و مجازات", "wp:s:w", None, "warn"), B("دسترسی مدیران", "wp:s:ad", None, "crown")],
              [B("خوش‌آمد", "wp:s:wl", None, "welcome"), B("حالت شبانه", "wp:s:n", None, "night")],
-             [B("زبان و شهر", "wp:s:lang", None, "lang"), B("رای و امتیاز", "wp:s:xp", None, "group")],
+             [B("زبان و شهر", "wp:s:lang", None, "lang"), B("بازی و امتیاز", "wp:s:xp", None, "game")],
              [B("لیست سکوت", "wp:s:lm", None, "mute"), B("لیست بن", "wp:s:lb", None, "ban")],
              [B("اشتراک", "wp:s:sub", None, "premium"), B("راهنما", "wp:h", None, "help")]]
     sess = SESS.get((cid, uid)) or {}
@@ -1002,10 +1007,14 @@ async def page_lang(bot, cid, uid):
 async def page_xp(bot, cid, uid):
     s = APP["group"](cid)["s"]
     vn = int(s.get("vban_n", 5))
-    rows = [[_tg("امتیاز فعالیت", s, "xp", "star"), _tg("رای‌گیری بن", s, "vban", "report")],
+    dh = s.get("game_daily")
+    dh = -1 if dh is None else int(dh)
+    rows = [[_tg("سرگرمی و بازی‌ها", s, "games", "game")],
+            [B(("● " if dh == h else "") + fa, "wp:s:v:game_daily:%d" % h, "success" if dh == h else None, "time") for h, fa in ((-1, "بازی روز: خاموش"), (20, "20:00"), (21, "21:00"), (22, "22:00"))],
+            [_tg("امتیاز فعالیت", s, "xp", "star"), _tg("رای‌گیری بن", s, "vban", "report")],
             [B("+", "wp:s:v:vban_n:%d" % min(50, vn + 1)), B("رای لازم برای بن: %d" % vn, "wp:0"), B("−", "wp:s:v:vban_n:%d" % max(2, vn - 1))]]
     rows += _nav(home="s", back="wp:s", undo=bool((SESS.get((cid, uid)) or {}).get("undo")))
-    txt = "%s\n%s <b>رای و امتیاز</b>\n\nامتیاز: %s و %s · رای‌گیری: اعضا با %s روی پیام کسی رای می‌دهند." % (_crumb("تنظیمات", "رای و امتیاز"), E("star", "⭐"), _c("رتبه"), _c("برترین‌ها"), _c("رای بن"))
+    txt = "%s\n%s <b>رای، امتیاز و بازی</b>\n\n<b>بازی روز:</b> هر شب سر همان ساعت (وقت گروپ) یک «حدس کلمه» خودش شروع می‌شود.\n\nامتیاز: %s و %s · رای‌گیری: اعضا با %s روی پیام کسی رای می‌دهند." % (_crumb("تنظیمات", "رای و امتیاز"), E("star", "⭐"), _c("رتبه"), _c("برترین‌ها"), _c("رای بن"))
     return txt, KB(rows)
 
 
@@ -1349,7 +1358,7 @@ async def on_callback(q):
             k, v = parts[3], ":".join(parts[4:])
             if not can_set:
                 return await q.answer("حق تنظیمات نداری؛ مالک یا ارشد می‌تواند بدهد.", show_alert=True)
-            if k in ("porn_level", "flood_n", "flood_t", "warn_max", "warn_mute_hours", "night_from", "night_to", "vban_n"):
+            if k in ("porn_level", "flood_n", "flood_t", "warn_max", "warn_mute_hours", "night_from", "night_to", "vban_n", "game_daily"):
                 val = int(v)
             elif k in ("porn_action", "warn_action", "city_tz", "welcome_text"):
                 val = v
@@ -1523,6 +1532,12 @@ async def handle_text(m):
         return True
     if not APP["active"](g):
         return False
+    try:
+        import wgames
+        if await wgames.handle_text(m, tx):
+            return True
+    except Exception as e:
+        _log("games text: %s" % e)
     import wtag
     if wtag.TAG_RX.match(tx) or wtag.STOP_RX.match(tx) or wtag.OPT_RX.match(tx):
         rights, role = await rights_of(bot, cid, u.id)
@@ -1641,6 +1656,11 @@ def install(dp, app):
     except Exception as e:
         _log("tag install: %s" % e)
     try:
+        import wgames, sys
+        wgames.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("games install: %s" % e)
+    try:
         import wtrans, sys
         wtrans.install(app, sys.modules[__name__])
     except Exception as e:
@@ -1671,6 +1691,24 @@ def install(dp, app):
                 if await handle_text(m):
                     return None
             q = getattr(event, "callback_query", None)
+            pa = getattr(event, "poll_answer", None)
+            if pa is not None:
+                try:
+                    import wgames
+                    await wgames.on_poll_answer(pa)
+                except Exception as e:
+                    _log("poll answer: %s" % e)
+            if q is not None and (q.data or "").startswith("wp:G:"):
+                try:
+                    import wgames
+                    await wgames.on_callback(q)
+                except Exception as e:
+                    _log("games cb: %s" % e)
+                    try:
+                        await q.answer()
+                    except Exception:
+                        pass
+                return None
             if q is not None and (q.data or "").startswith("wp:T:"):
                 try:
                     import wtrans
