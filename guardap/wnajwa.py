@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 18   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 19   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -43,7 +43,41 @@ def _who(uid, name, username):
     return _tag(uid, name)
 
 
+ZZ_ICON = {"🔒": "sealed", "🔓": "opened", "🗑": "trash", "↩️": "reply", "✍️": "sent", "📥": "inbox", "🔔": "request",
+           "📊": "stats", "❓": "help", "🤫": "zemzema", "✅": "check", "⏳": "timer", "🔥": "once", "👀": "nosy", "❤️": "heart", "⭐": "star"}
+_ZI = {"t": 0, "d": {}}
+
+
+def zz_icons():
+    """custom emoji ids of the «زمزی» pack (data/zz_icons.json, written by the upload script); {} when absent"""
+    if time.time() - _ZI["t"] > 60:
+        _ZI["t"] = time.time()
+        try:
+            _ZI["d"] = json.load(open(os.path.join(APP.get("_dir", "."), "data", "zz_icons.json")))
+        except Exception:
+            _ZI["d"] = {}
+    return _ZI["d"]
+
+
+def zz_icon(btn):
+    """ZemZema buttons: the leading emoji becomes a «زمزی» icon when the pack is installed"""
+    ids = zz_icons(); t = btn.get("text", "")
+    if ids and " " in t:
+        head, rest = t.split(" ", 1)
+        k = ZZ_ICON.get(head)
+        if k and ids.get(k):
+            btn = dict(btn, text=rest, icon_custom_emoji_id=str(ids[k]))
+    return btn
+
+
+def zz_emoji(key, fallback):
+    i = zz_icons().get(key)
+    return '<tg-emoji emoji-id="%s">%s</tg-emoji>' % (i, fallback) if i else fallback
+
+
 def _btn(text, data, style):
+    if APP.get("is_zz"):
+        return zz_icon({"text": text, "callback_data": data, "style": style})
     try:
         return APP["btn"](text, data, style).model_dump(exclude_none=True)
     except Exception:
@@ -206,8 +240,9 @@ async def start(m, g, old):
     _pend_set(u.id, pend)
     text = "%s🔒 نجوا برای <b>%s</b> جان\n%sدکمه را بزن و متن نجوا را بنویس" % (RL, _h(to_name), RL)
     kb = {"inline_keyboard": [[{"text": "✍️ نوشتن نجوا", "switch_inline_query_current_chat": "", "style": "success"}]]}
+    kbz = {"inline_keyboard": [[zz_icon(kb["inline_keyboard"][0][0])]]}
     if APP.get("zz"):   # @ZemZemaBot is in this group: its button puts the short name into the typing field
-        ok, res = await zz_api("sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
+        ok, res = await zz_api("sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kbz,
                                ephemeral_message_parameters={"receiver_user_id": u.id})
         if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
             pend.update(eid=res["ephemeral_message_id"], by="zz")
@@ -477,12 +512,17 @@ def _is_receiver(w, u):
     return bool(u.username) and (w["to_user"] or w["to_name"].lstrip("@")).lower() == u.username.lower()
 
 
+def _sw(text, style):
+    b = {"text": text, "switch_inline_query_current_chat": "", "style": style}
+    return zz_icon(b) if APP.get("is_zz") else b
+
+
 def kb_whisper(wid, read):
     """before it is read: only «خواندن نجوا»; after it is read: delete · answer · read"""
     if not read:
         return {"inline_keyboard": [[_btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]}
     return {"inline_keyboard": [[_btn("🗑 حذف", "nj:~x" + wid, "danger"),
-                                 {"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"},
+                                 _sw("↩️ جواب", "primary"),
                                  _btn("🔒 خواندن", "nj:~w" + wid, "success")]]}
 
 

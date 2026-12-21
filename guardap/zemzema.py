@@ -36,14 +36,14 @@ def _webapp_url():
     return None
 
 
-HELP = ("{rl}🤫 <b>زمزمه</b> — نجوای مخفی در هر گروپ\n\n"
+HELP = ("{rl}{e_z} <b>زمزمه</b> — نجوای مخفی در هر گروپ\n\n"
         "{rl}<b>روش 1:</b> در هر گروپ بنویس <code>@{me}</code> بعد متن نجوا، و آخرش <code>@یوزرنیم</code> یا آیدی عددی طرف.\n"
         "{rl}<b>روش 2:</b> در گروپ‌هایی که @{guard} دارند: روی پیام کسی ریپلای بزن و بنویس «نجوا».\n"
         "{rl}💡 آدم‌هایی که قبلاً برایشان نجوا دادی، دفعهٔ بعد خودشان در فهرست می‌آیند.\n\n"
-        "{rl}🔒 فقط گیرنده متن را می‌بیند.\n"
-        "{rl}✅ وقتی خواند، ساعتش زیر نجوا می‌آید.\n"
-        "{rl}🕵️ اگر کسی فضولی کند، فقط تو و گیرنده می‌فهمید.\n"
-        "{rl}🗑 فرستنده هر وقت خواست می‌تواند پاکش کند.\n\n"
+        "{rl}{e_s} فقط گیرنده متن را می‌بیند.\n"
+        "{rl}{e_o} وقتی خواند، زیر نجوا «خوانده شد» می‌آید.\n"
+        "{rl}{e_n} اگر کسی فضولی کند، فقط تو و گیرنده می‌فهمید.\n"
+        "{rl}{e_t} فرستنده هر وقت خواست می‌تواند پاکش کند.\n\n"
         "{rl}🛡 برای محافظت کامل گروپ: @{guard}")
 
 
@@ -88,11 +88,13 @@ async def main():
     @r.message(CommandStart(), F.chat.type == "private")
     async def _start(m):
         kb = KM.model_validate({"inline_keyboard": [
-            [{"text": "🤫 امتحان کن", "switch_inline_query_chosen_chat": {
-                "query": "", "allow_group_chats": True, "allow_user_chats": True}, "style": "success"}],
-            [{"text": "➕ افزودن به گروپ", "url": "https://t.me/%s?startgroup=zz" % me.username, "style": "primary"},
+            [N.zz_icon({"text": "✍️ امتحان کن", "switch_inline_query_chosen_chat": {
+                "query": "", "allow_group_chats": True, "allow_user_chats": True}, "style": "success"})],
+            [N.zz_icon({"text": "📥 افزودن به گروپ", "url": "https://t.me/%s?startgroup=zz" % me.username, "style": "primary"}),
              {"text": "🛡 ربات محافظ", "url": "https://t.me/%s" % GUARD}]]})
-        await m.answer(HELP.format(rl=N.RL, me=me.username, guard=GUARD), parse_mode="HTML", reply_markup=kb)
+        txt = HELP.format(rl=N.RL, me=me.username, guard=GUARD, e_z=N.zz_emoji("zemzema", "🤫"), e_s=N.zz_emoji("sealed", "🔒"),
+                          e_o=N.zz_emoji("opened", "✅"), e_n=N.zz_emoji("nosy", "🕵️"), e_t=N.zz_emoji("trash", "🗑"))
+        await m.answer(txt, parse_mode="HTML", reply_markup=kb)
 
     dp.include_router(r)
     await bot.delete_webhook(drop_pending_updates=False)
