@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 2
+PANEL_REV = 3
 import asyncio
 import copy
 import html
@@ -634,7 +634,7 @@ async def toast(bot, cid, uid, text):
 
 # ---------------- texts: help ----------------
 def _c(x):
-    return "<code>%s</code>" % _h(x)
+    return "<b>«%s»</b>" % _h(x)
 
 
 def _r(right):
@@ -729,7 +729,7 @@ def _help_index():
     idx = {}
     for sec, _, _ in HELP_SECTIONS:
         for line in help_lines(sec)[0]:
-            for w in re.findall(r"<code>(.+?)</code>", line):
+            for w in re.findall(r"<b>«(.+?)»</b>", line):
                 key = _norm(html.unescape(w)).split(" ")[0]
                 idx.setdefault(key, (sec, line))
                 idx.setdefault(_norm(html.unescape(w)), (sec, line))
@@ -763,7 +763,7 @@ async def page_help(bot, cid, uid, sec=None, q=None):
             return "%s دستوری به نام «%s» پیدا نشد.\nیک بخش را انتخاب کن:" % (E("search", "🔎"), _h(q)), KB(_help_main_kb(role))
         sec = hit[0]
     if not sec:
-        head = "%s <b>راهنمای واخان</b>\n\nبخش را انتخاب کن؛ کنار هر دستور نوشته چه حقی می‌خواهد. روی هر دستور بزن تا کاپی شود.\n\n%s\n\n<i>این پیام فقط برای شماست و 5 دقیقه بعد پاک می‌شود. راهنمای یک دستور: %s</i>" % (
+        head = "%s <b>راهنمای واخان</b>\n\nبخش را انتخاب کن؛ کنار هر دستور نوشته چه حقی می‌خواهد. \n\n%s\n\n<i>این پیام فقط برای شماست و 5 دقیقه بعد پاک می‌شود. راهنمای یک دستور: %s</i>" % (
             E("help", "❓"), _rights_line(rights, role), _c("راهنما سکوت"))
         return head, KB(_help_main_kb(role))
     title = dict((k, v) for k, v, _ in HELP_SECTIONS).get(sec, "")
@@ -815,7 +815,7 @@ def _status_chips(s):
             chips.append("%s: %s" % (fa, ST_FA[st]))
     chips.append("ضد پورن: %s" % ({1: "ملایم", 2: "معمولی", 3: "سخت‌گیر"}.get(int(s.get("porn_level") or 3), "روشن") if s.get("porn") else "خاموش"))
     chips.append("کپچا: %s" % ("روشن" if s.get("captcha") else "خاموش"))
-    return " · ".join("<code>%s</code>" % c for c in chips)
+    return " · ".join("<b>%s</b>" % c for c in chips)
 
 
 async def _bot_warnings(bot, cid):
@@ -1594,6 +1594,13 @@ def install(dp, app):
     _patch_enforcement(app)
     if app.get("BOT") is not None:
         _install_session_mw(app["BOT"])
+    try:   # rev 3: default welcome without the member-number / rules / respect lines
+        app["GT"]["w_def"] = {
+            "fa": "🌸 <b>{name}</b> جان، خوش آمدی!\nبه خانوادهٔ <b>{group}</b> خوش آمدی؛ قدمت مبارک 🌷",
+            "ps": "🌸 <b>{name}</b>، ښه راغلې!\n<b>{group}</b> کورنۍ ته ښه راغلې؛ قدم دې مبارک 🌷",
+            "en": "🌸 Welcome, <b>{name}</b>!\nGlad to have you in <b>{group}</b> 🌷"}
+    except Exception as e:
+        _log("welcome text: %s" % e)
     try:
         import wmanual_warn as _wmw
         APP["_wmw"] = _wmw
