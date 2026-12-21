@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 13   # whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 14   # whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 PHOTO = {}      # user -> (time, has_photo)
 APP = {}
@@ -330,6 +330,20 @@ async def _zz_photo(bot, uid, name):
         return False
 
 
+def _up_url(base, uid):
+    """signed picture link: Telegram can fetch it without login (web.py WK_UP_SIGNED)"""
+    import hmac
+    if "upkey" not in _S:
+        try:
+            _S["upkey"] = open(os.path.join(APP.get("_dir", "."), "data", "up.key"), "rb").read().strip()
+        except Exception:
+            _S["upkey"] = b""
+    url = base + "up/%d.jpg" % uid
+    if _S["upkey"]:
+        url += "?s=" + hmac.new(_S["upkey"], str(uid).encode(), hashlib.sha256).hexdigest()[:20]
+    return url
+
+
 async def on_inline(q):
     from aiogram.types import (InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardMarkup as KM,
                                InlineQueryResultsButton)
@@ -379,7 +393,7 @@ async def on_inline(q):
         res.append(InlineQueryResultArticle(
             id=wid, title="🔒 نجوا برای %s" % c["to_name"],
             description="%s%d از %d حرف" % ((why + " • ") if why else "", len(text), MAX_LEN),
-            thumbnail_url=(base + "up/%d.jpg" % c["to"]) if has else None,
+            thumbnail_url=_up_url(base, c["to"]) if has else None,
             input_message_content=InputTextMessageContent(message_text=body, parse_mode="HTML"),
             reply_markup=KM.model_validate(kb_whisper(wid, read=False))))
     await q.answer(res, cache_time=0, is_personal=True)
