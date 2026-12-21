@@ -82,7 +82,8 @@ except Exception as e:
     print(str(e)[:60])
 PYP
 )
-  say "picture_test=$PT"  say "table=$(q "select count(*) from sqlite_master where name='najwa'")"
+  say "picture_test=$PT"
+  say "table=$(q "select count(*) from sqlite_master where name='najwa'")"
   INL=$(cd "$APP" && sudo -u "$U" "$PY" - <<'PYI' 2>/dev/null
 import json, urllib.request
 tok = next((l.split("=", 1)[1].strip() for l in open(".env", encoding="utf-8") if l.startswith("BOT_TOKEN=")), "")
