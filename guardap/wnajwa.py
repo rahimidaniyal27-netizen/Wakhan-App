@@ -1,25 +1,25 @@
-"""WAKHAN Guard — نجوا v2 (WK_NAJWA_V2): whispers written and read inside the group.
+"""WAKHAN Guard — نجوا v3 (WK_NAJWA_V3): the classic inline whisper, made easy.
 
-Uses Telegram ephemeral messages (Bot API 10.2+), seen only by one user and the bot:
-  1. A member replies to someone and types «نجوا» -> the bot shows ONLY the sender a prompt.
-  2. The sender replies to that prompt; the reply is invisible to everyone but the bot.
-  3. The bot posts a sealed whisper as a reply to the receiver's message, tagging the receiver,
-     with one button «🔒 خواندن نجوا».
-  4. Only the receiver can open it: the post turns into the whisper, for the receiver only
-     (no 200-character limit). There the receiver can answer («جواب دادن») or close it.
-Anyone else gets a private «فضولی نکو!». The old private-chat way stays as a fallback.
+  1. Reply to someone and type «نجوا»: only you see a small «نوشتن نجوا» button (private message).
+  2. The button puts @WakhanGuardBot into your typing field. Type the text: cards appear with the
+     people you can whisper to, each with name and profile photo — the person you replied to first,
+     then the people who whispered to you and the people you whispered to before.
+  3. Tap a card: the whisper is posted as a reply to that person's message and tags them.
+  4. Only the receiver can read it (Telegram's small window, up to 190 characters).
+     After it is read, a «جواب» button lets them answer the same way.
+Next time you only type @ and pick the bot: your people are already in the list.
 """
-import asyncio, html, json, re, secrets, time
+import asyncio, hashlib, html, re, time
 from datetime import datetime, timedelta, timezone
 
 import aiohttp
 
 RL = "\u200f"
-MAX_LEN = 3500
-PEND = {}          # (chat, user) -> pending whisper being written
-SEEN_PROMPT = {}   # (chat, user) -> time the last prompt was sent (old-app fallback)
+MAX_LEN = 190
+PEND = {}       # user -> {to, to_name, to_user, cid, reply, ts, eid}
+PHOTO = {}      # user -> (time, has_photo)
 APP = {}
-_S = {"http": None}
+_S = {"http": None, "inline": None}
 
 
 def _h(s):
@@ -28,19 +28,11 @@ def _h(s):
 
 def _plain(u):
     n = ((u.first_name or "") + (" " + u.last_name if getattr(u, "last_name", None) else "")).strip()
-    return re.sub(r"[<>&]", "", n)[:30] or "User"
-
-
-def _ce(key, fb):
-    try:
-        return APP["_wv"].custom(key, fb, APP)
-    except Exception:
-        return fb
+    return re.sub(r"[<>&\u200e\u200f]", "", n)[:30] or "User"
 
 
 def _tag(uid, name):
-    name = _h(name)
-    return '<a href="tg://user?id=%d">%s</a>' % (uid, name) if uid else name
+    return '<a href="tg://user?id=%d">%s</a>' % (uid, _h(name)) if uid else _h(name)
 
 
 def _btn(text, data, style):
@@ -54,12 +46,19 @@ def _db():
     return APP["db"]()
 
 
-def _table():
+def _tables():
     with _db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS najwa(id TEXT PRIMARY KEY, cid INTEGER, from_id INTEGER, from_name TEXT,"
                   " to_id INTEGER, to_name TEXT, text TEXT, ts INTEGER, post_mid INTEGER DEFAULT 0, parent TEXT DEFAULT '',"
                   " seen_ts INTEGER DEFAULT 0)")
-        c.execute("DELETE FROM najwa WHERE ts < ?", (int(time.time()) - 90 * 86400,))
+        cols = [r[1] for r in c.execute("pragma table_info(najwa)")]
+        if "to_user" not in cols:
+            c.execute("alter table najwa add column to_user TEXT DEFAULT ''")
+        if "sent" not in cols:
+            c.execute("alter table najwa add column sent INTEGER DEFAULT 0")
+        c.execute("CREATE TABLE IF NOT EXISTS najwa_people(uid INTEGER, pid INTEGER, name TEXT, username TEXT, ts INTEGER,"
+                  " PRIMARY KEY(uid, pid))")
+        c.execute("DELETE FROM najwa WHERE ts < ? OR (sent=0 AND ts < ?)", (int(time.time()) - 90 * 86400, int(time.time()) - 2 * 86400))
 
 
 def _get(wid):
@@ -69,17 +68,25 @@ def _get(wid):
 
 
 async def api(bot, method, **params):
-    """raw Bot API call (aiogram 3.13 does not know ephemeral messages yet); returns (ok, result_or_error)"""
     if _S["http"] is None or _S["http"].closed:
         _S["http"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20))
     url = bot.session.api.api_url(token=bot.token, method=method)
-    body = {k: v for k, v in params.items() if v is not None}
     try:
-        async with _S["http"].post(url, json=body) as r:
+        async with _S["http"].post(url, json={k: v for k, v in params.items() if v is not None}) as r:
             d = await r.json(content_type=None)
     except Exception as e:
         return False, str(e)
     return bool(d.get("ok")), d.get("result") if d.get("ok") else d.get("description", "")
+
+
+async def _inline_on(bot):
+    if _S["inline"] is None or time.time() - _S["inline"][0] > 600:
+        try:
+            me = await bot.get_me()
+            _S["inline"] = (time.time(), bool(me.supports_inline_queries))
+        except Exception:
+            return True
+    return _S["inline"][1]
 
 
 def _local_time(g):
@@ -91,261 +98,287 @@ def _local_time(g):
             tz = ZoneInfo(name)
     except Exception:
         tz = None
-    tz = tz or timezone(timedelta(hours=4, minutes=30))
-    return datetime.now(tz).strftime("%H:%M")
+    return datetime.now(tz or timezone(timedelta(hours=4, minutes=30))).strftime("%H:%M")
 
 
-# ---------------- texts (every line starts with a right-to-left mark and ends with Dari words) ----------------
-def t_prompt(to_name, answer=False):
-    if answer:
-        return "%s%s جواب نجوا برای <b>%s</b> جان\n%sروی همین پیام ریپلای بزن و جوابت را بنویس" % (RL, _ce("undo", "↩️"), _h(to_name), RL)
-    return "%s%s نجوا برای <b>%s</b> جان\n%sروی همین پیام ریپلای بزن و نجوایت را بنویس" % (RL, _ce("lock", "🔒"), _h(to_name), RL)
-
-
-def t_post(w):
-    to = _tag(w["to_id"], w["to_name"])
-    if w.get("parent"):
-        s = "%s%s %s جان، جواب نجوایت از <b>%s</b> رسید" % (RL, _ce("bell", "🔔"), to, _h(w["from_name"]))
-    else:
-        s = "%s%s %s جان، یک نجوا از <b>%s</b> داری" % (RL, _ce("bell", "🔔"), to, _h(w["from_name"]))
-    if w.get("seen_ts"):
-        s += "\n%s%s ساعت %s خوانده شد" % (RL, _ce("approved", "✅"), w.get("seen_hm", ""))
-    return s
-
-
-def kb_post(wid):
-    return {"inline_keyboard": [[_btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]}
-
-
-def kb_open(wid):
-    return {"inline_keyboard": [[_btn("🔒 بستن", "nj:~c" + wid, "danger"), _btn("↩️ جواب دادن", "nj:~r" + wid, "primary")]]}
-
-
-# ---------------- 1. «نجوا» in the group ----------------
+# ---------------- 1. «نجوا» on someone's message ----------------
 def _target(m):
-    r = m.reply_to_message
-    u = m.from_user
+    r, u = m.reply_to_message, m.from_user
     for e in (m.entities or []):
         if e.type == "text_mention" and e.user and not e.user.is_bot:
-            return e.user.id, _plain(e.user), r.message_id if r else 0
+            return e.user.id, _plain(e.user), e.user.username or "", r.message_id if r else 0
         if e.type == "mention":
-            return 0, (m.text or "")[e.offset:e.offset + e.length], r.message_id if r else 0
+            t = (m.text or "")[e.offset:e.offset + e.length]
+            return 0, t, t[1:], r.message_id if r else 0
     arg = ((m.text or "").split(maxsplit=1)[1:] or [""])[0].strip()
     if re.fullmatch(r"\d{4,15}", arg):
-        return int(arg), arg, r.message_id if r else 0
+        return int(arg), arg, "", r.message_id if r else 0
     if r and r.from_user and not r.from_user.is_bot and r.from_user.id != u.id:
-        return r.from_user.id, _plain(r.from_user), r.message_id
-    if r and r.from_user and r.from_user.is_bot:   # «نجوا» on a whisper post: answer its sender
+        return r.from_user.id, _plain(r.from_user), r.from_user.username or "", r.message_id
+    if r and r.from_user and r.from_user.is_bot:   # «نجوا» on a whisper: answer its sender
         with _db() as c:
             w = c.execute("select from_id, from_name, to_id from najwa where cid=? and post_mid=?", (m.chat.id, r.message_id)).fetchone()
         if w and w["to_id"] == u.id:
-            return w["from_id"], w["from_name"], r.message_id
+            return w["from_id"], w["from_name"], "", r.message_id
     return None
 
 
 async def start(m, g, old):
     bot, cid, u = m.bot, m.chat.id, m.from_user
     hit = _target(m)
-    if not hit:
+    if not hit or not await _inline_on(bot):
         return await old(m, g)
-    to_id, to_name, reply_mid = hit
-    me = APP.get("ME", {}).get("id")
-    if to_id == u.id or to_id == me or (to_name.lower() == "@" + (u.username or "").lower()):
-        return await old(m, g)
-    k = (cid, u.id)
-    # the same person asks twice within a minute -> their app probably cannot show private messages: old way
-    if time.time() - SEEN_PROMPT.get(k, 0) < 60 and k in PEND:
-        SEEN_PROMPT.pop(k, None)
-        PEND.pop(k, None)
+    to_id, to_name, to_user, reply_mid = hit
+    if to_id == u.id or to_id == APP.get("ME", {}).get("id") or (to_user and to_user.lower() == (u.username or "").lower()):
         return await old(m, g)
     if to_id and to_name == str(to_id):
         try:
-            to_name = _plain((await bot.get_chat_member(cid, to_id)).user)
+            mem = (await bot.get_chat_member(cid, to_id)).user
+            to_name, to_user = _plain(mem), mem.username or ""
         except Exception:
             pass
     try:
         await APP["_del"](bot, cid, m.message_id)
     except Exception:
         pass
-    ok = await _prompt(bot, cid, u.id, to_name, answer=False)
-    if not ok:
-        return await old(m, g)
-    PEND[k] = {"to": to_id, "to_name": re.sub(r"[<>&]", "", to_name)[:32], "reply": reply_mid, "parent": "",
-               "from_name": _plain(u), "ts": time.time(), "lg": g.get("lang", "fa")}
-    SEEN_PROMPT[k] = time.time()
-
-
-async def _prompt(bot, cid, uid, to_name, answer):
-    base = dict(chat_id=cid, text=t_prompt(to_name, answer), parse_mode="HTML",
-                ephemeral_message_parameters={"receiver_user_id": uid})
-    ok, res = await api(bot, "sendMessage", reply_markup={"force_reply": True, "input_field_placeholder": "متن نجوا…"}, **base)
-    if not ok:
-        ok, res = await api(bot, "sendMessage", **base)
-    if ok and isinstance(res, dict) and not res.get("ephemeral_message_id"):
-        # the server did not make it private: remove it at once and use the old way
-        await api(bot, "deleteMessage", chat_id=cid, message_id=res.get("message_id"))
-        return False
-    if ok and isinstance(res, dict):
-        PEND.setdefault("_eid", {})[(cid, uid)] = res.get("ephemeral_message_id", 0)
-    return ok
-
-
-# ---------------- 2. the hidden reply with the whisper text ----------------
-async def on_ephemeral(m):
-    bot, cid, u = m.bot, m.chat.id, m.from_user
-    if not u:
+    PEND[u.id] = {"to": to_id, "to_name": re.sub(r"[<>&]", "", to_name)[:32], "to_user": to_user, "cid": cid,
+                  "reply": reply_mid, "ts": time.time(), "eid": 0}
+    text = "%s🔒 نجوا برای <b>%s</b> جان\n%sدکمه را بزن و متن نجوا را بنویس" % (RL, _h(to_name), RL)
+    kb = {"inline_keyboard": [[{"text": "✍️ نوشتن نجوا", "switch_inline_query_current_chat": "", "style": "success"}]]}
+    ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
+                        ephemeral_message_parameters={"receiver_user_id": u.id})
+    if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
+        PEND[u.id]["eid"] = res["ephemeral_message_id"]
         return
-    k = (cid, u.id)
-    p = PEND.get(k)
-    eid = (m.model_extra or {}).get("ephemeral_message_id", 0)
-    say = lambda text: api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML",
-                           ephemeral_message_parameters={"receiver_user_id": u.id},
-                           reply_parameters={"ephemeral_message_id": eid} if eid else None)
-    if not p or time.time() - p["ts"] > 900:
-        PEND.pop(k, None)
-        return
-    txt = (m.text or "").strip()
-    if not txt:
-        return await say("%s%s نجوا فقط می‌تواند متن باشد" % (RL, _ce("warn", "⚠️")))
-    if len(txt) > MAX_LEN:
-        return await say("%s%s نجوا باید کمتر از %d حرف باشد" % (RL, _ce("warn", "⚠️"), MAX_LEN))
-    PEND.pop(k, None)
-    SEEN_PROMPT.pop(k, None)
-    wid = secrets.token_urlsafe(6).replace("-", "x").replace("_", "y")
-    w = {"id": wid, "cid": cid, "from_id": u.id, "from_name": p["from_name"], "to_id": p["to"], "to_name": p["to_name"],
-         "text": txt, "ts": int(time.time()), "post_mid": 0, "parent": p["parent"], "seen_ts": 0}
-    with _db() as c:
-        c.execute("insert into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,parent) values(?,?,?,?,?,?,?,?,?)",
-                  (wid, cid, u.id, w["from_name"], w["to_id"], w["to_name"], txt, w["ts"], w["parent"]))
+    if ok and isinstance(res, dict) and res.get("message_id"):   # not private: remove at once
+        await api(bot, "deleteMessage", chat_id=cid, message_id=res["message_id"])
+    # app or server without private messages: a short public helper that the cleaner removes after a minute
     from aiogram.types import InlineKeyboardMarkup as KM
-    kb = KM.model_validate(kb_post(wid))
-    sent = None
     try:
-        sent = await bot.send_message(cid, t_post(w), reply_markup=kb, parse_mode="HTML",
-                                      reply_to_message_id=p["reply"] or None, allow_sending_without_reply=True)
+        await bot.send_message(cid, text, parse_mode="HTML", reply_markup=KM.model_validate(kb))
     except Exception:
+        PEND.pop(u.id, None)
+        return await old(m, g)
+
+
+# ---------------- 2. typing: cards with name and photo ----------------
+def _people(uid):
+    with _db() as c:
+        mine = [dict(r, why="mine") for r in c.execute(
+            "select pid, name, username, ts from najwa_people where uid=? order by ts desc limit 8", (uid,))]
+        back = [dict(r, why="back") for r in c.execute(
+            "select from_id as pid, from_name as name, '' as username, max(ts) as ts from najwa"
+            " where to_id=? and sent=1 and ts>? group by from_id order by ts desc limit 4", (uid, int(time.time()) - 7 * 86400))]
+    out, seen = [], set()
+    for p in back[:2] + mine + back[2:]:
+        if p["pid"] and p["pid"] not in seen and p["pid"] != uid:
+            seen.add(p["pid"])
+            out.append({"to": p["pid"], "to_name": p["name"], "to_user": p.get("username") or "", "reply": 0, "cid": 0, "why": p["why"]})
+    return out
+
+
+async def _has_photo(bot, uid):
+    if not uid:
+        return False
+    c = PHOTO.get(uid)
+    if c and time.time() - c[0] < 21600:
+        return c[1]
+    try:
+        has = (await bot.get_user_profile_photos(uid, limit=1)).total_count > 0
+    except Exception:
+        has = False
+    if len(PHOTO) > 5000:
+        PHOTO.clear()
+    PHOTO[uid] = (time.time(), has)
+    return has
+
+
+async def on_inline(q):
+    from aiogram.types import (InlineQueryResultArticle, InputTextMessageContent, InlineKeyboardMarkup as KM,
+                               InlineQueryResultsButton)
+    bot, u = q.bot, q.from_user
+    text = (q.query or "").strip()
+    cands = []
+    mt = re.search(r"(?:^|\s)@([A-Za-z]\w{3,31})\s*$", text) or re.search(r"(?:^|\s)(\d{5,15})\s*$", text)
+    if mt:
+        text = text[:mt.start()].strip()
+        v = mt.group(1)
+        cands.append({"to": int(v), "to_name": v, "to_user": "", "why": ""} if v.isdigit()
+                     else {"to": 0, "to_name": "@" + v, "to_user": v, "why": ""})
+    p = PEND.get(u.id)
+    if p and time.time() - p["ts"] < 900:
+        cands.append(dict(p, why="reply"))
+    cands += _people(u.id)
+    uniq, seen = [], set()
+    for c in cands:
+        key = c["to"] or (c["to_user"] or "").lower()
+        if key and key not in seen and c["to"] != u.id:
+            seen.add(key)
+            uniq.append(c)
+    uniq = uniq[:8]
+    if not text or len(text) > MAX_LEN or not uniq:
+        if not text:
+            msg = "✍️ متن نجوا را بنویس"
+        elif len(text) > MAX_LEN:
+            msg = "⚠️ %d از %d حرف — کوتاه‌ترش کن" % (len(text), MAX_LEN)
+        else:
+            msg = "✍️ روی پیامش «نجوا» بزن یا آخر متن @یوزرنیم بنویس"
+        return await q.answer([], cache_time=0, is_personal=True,
+                              button=InlineQueryResultsButton(text=msg, start_parameter="najwa_help"))
+    base = (APP.get("WEBAPP_URL") or "https://sub.kabulcafe.uk/wk/").rstrip("/") + "/"
+    photos = await asyncio.gather(*[_has_photo(bot, c["to"]) for c in uniq])
+    me_name = _plain(u)
+    why_text = {"reply": "همان کسی که رویش «نجوا» زدی", "back": "برایت نجوا داده بود", "mine": "نجوای قبلی تو"}
+    res = []
+    for c, has in zip(uniq, photos):
+        wid = hashlib.sha1(("%d|%s|%s|%s" % (u.id, c["to"], c["to_user"], text)).encode()).hexdigest()[:12]
+        with _db() as db:
+            db.execute("insert or ignore into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,to_user,sent)"
+                       " values(?,?,?,?,?,?,?,?,?,0)",
+                       (wid, c.get("cid") or 0, u.id, me_name, c["to"], c["to_name"], text, int(time.time()), c["to_user"] or ""))
+        body = "%s🔒 نجوا از <b>%s</b> برای %s جان" % (RL, _h(me_name), _tag(c["to"], c["to_name"]))
+        why = why_text.get(c.get("why"), "")
+        res.append(InlineQueryResultArticle(
+            id=wid, title="🔒 نجوا برای %s" % c["to_name"],
+            description="%s%d از %d حرف" % ((why + " • ") if why else "", len(text), MAX_LEN),
+            thumbnail_url=(base + "up/%d.jpg" % c["to"]) if has else None,
+            input_message_content=InputTextMessageContent(message_text=body, parse_mode="HTML"),
+            reply_markup=KM.model_validate({"inline_keyboard": [[_btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]})))
+    await q.answer(res, cache_time=0, is_personal=True)
+
+
+# ---------------- 3. the whisper lands in the group ----------------
+def _remember(uid, pid, name, username):
+    if not pid:
+        return
+    with _db() as c:
+        c.execute("insert or replace into najwa_people(uid,pid,name,username,ts) values(?,?,?,?,?)",
+                  (uid, pid, name, username or "", int(time.time())))
+        c.execute("delete from najwa_people where uid=? and pid not in"
+                  " (select pid from najwa_people where uid=? order by ts desc limit 20)", (uid, uid))
+
+
+async def on_sent(m):
+    """a whisper sent via the bot: put it under the right message and remember the person"""
+    bot, cid, u = m.bot, m.chat.id, m.from_user
+    try:
+        data = m.reply_markup.inline_keyboard[0][0].callback_data or ""
+    except Exception:
+        return
+    if not data.startswith("nj:~w"):
+        return
+    wid = data[5:]
+    w = _get(wid)
+    if not w or w["from_id"] != u.id:
+        return
+    p = PEND.get(u.id)
+    reply = 0
+    if not m.reply_to_message:
+        if p and p["cid"] == cid and ((p["to"] and p["to"] == w["to_id"]) or
+                                      (p["to_user"] and p["to_user"].lower() == (w["to_user"] or "").lower())):
+            reply = p["reply"]
+        elif w["to_id"]:   # an answer: under the last whisper that person sent you here
+            with _db() as c:
+                r = c.execute("select post_mid from najwa where cid=? and from_id=? and to_id=? and sent=1"
+                              " order by ts desc limit 1", (cid, w["to_id"], u.id)).fetchone()
+            reply = r["post_mid"] if r else 0
+    post_mid = m.message_id
+    if reply:
+        from aiogram.types import InlineKeyboardMarkup as KM
         try:
-            sent = await bot.send_message(cid, t_post(w), reply_markup=kb, parse_mode="HTML")
+            sent = await bot.send_message(cid, m.html_text, parse_mode="HTML", reply_to_message_id=reply,
+                                          allow_sending_without_reply=True, reply_markup=KM.model_validate(
+                                              {"inline_keyboard": [[_btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]}))
+            post_mid = sent.message_id
+            await APP["_del"](bot, cid, m.message_id)
         except Exception:
-            sent = None
-    if sent:
-        with _db() as c:
-            c.execute("update najwa set post_mid=? where id=?", (sent.message_id, wid))
-        await say("%s%s نجوایت برای <b>%s</b> فرستاده شد" % (RL, _ce("approved", "✅"), _h(w["to_name"])))
-    else:
-        await say("%s%s نجوا فرستاده نشد، دوباره امتحان کن" % (RL, _ce("warn", "⚠️")))
-    pe = PEND.get("_eid", {}).pop(k, 0)
-    if pe:
-        await asyncio.sleep(1)
-        await api(bot, "deleteEphemeralMessage", chat_id=cid, receiver_user_id=u.id, ephemeral_message_id=pe)
+            post_mid = m.message_id
+    with _db() as c:
+        c.execute("update najwa set sent=1, cid=?, post_mid=?, ts=? where id=?", (cid, post_mid, int(time.time()), wid))
+    _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
+    if p:
+        PEND.pop(u.id, None)
+        if p.get("eid"):
+            await api(bot, "deleteEphemeralMessage", chat_id=p["cid"], receiver_user_id=u.id, ephemeral_message_id=p["eid"])
 
 
-# ---------------- 3. buttons ----------------
+# ---------------- 4. reading ----------------
 def _is_receiver(w, u):
     if w["to_id"]:
         return u.id == w["to_id"]
-    return bool(u.username) and w["to_name"].lower() == "@" + u.username.lower()
+    return bool(u.username) and (w["to_user"] or w["to_name"].lstrip("@")).lower() == u.username.lower()
 
 
 async def on_callback(q):
-    bot, u, data = q.bot, q.from_user, q.data
-    act, wid = data[4], data[5:]
+    bot, u = q.bot, q.from_user
+    wid = q.data[5:]
     w = _get(wid)
-    msg = q.message
-    cid = msg.chat.id if msg else (w["cid"] if w else 0)
-    eid = (getattr(msg, "model_extra", None) or {}).get("ephemeral_message_id", 0) if msg else 0
     if not w:
         return await q.answer("⌛ این نجوا دیگر نیست", show_alert=True)
-    if act == "c":   # close the private view
-        if eid:
-            await api(bot, "deleteEphemeralMessage", chat_id=cid, receiver_user_id=u.id, ephemeral_message_id=eid)
-        return await q.answer()
-    if act == "r":   # answer
-        if not _is_receiver(w, u):
-            return await q.answer("🙈", show_alert=False)
-        if eid:
-            await api(bot, "deleteEphemeralMessage", chat_id=cid, receiver_user_id=u.id, ephemeral_message_id=eid)
-        ok = await _prompt(bot, cid, u.id, w["from_name"], answer=True)
-        if ok:
-            PEND[(cid, u.id)] = {"to": w["from_id"], "to_name": w["from_name"], "reply": w["post_mid"], "parent": wid,
-                                 "from_name": _plain(u), "ts": time.time(), "lg": "fa"}
-            SEEN_PROMPT[(cid, u.id)] = time.time()
-        return await q.answer()
-    # act == "w": read
     if _is_receiver(w, u):
-        body = "\n".join(RL + _h(line) for line in w["text"].split("\n"))
-        text = "%s%s <b>نجوای %s برای تو</b>\n<blockquote expandable>%s</blockquote>" % (RL, _ce("unlock", "🔓"), _h(w["from_name"]), body)
-        ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", protect_content=True,
-                            reply_markup=kb_open(wid),
-                            ephemeral_message_parameters={"callback_query_id": q.id, "replace_callback_query_message": True})
-        if ok and isinstance(res, dict) and res.get("message_id") and not res.get("ephemeral_message_id"):
-            await api(bot, "deleteMessage", chat_id=cid, message_id=res.get("message_id"))
-            ok = False
-        if not ok:   # very long text or an old app: the short way
-            try:
-                await q.answer(("🔓 " + w["text"])[:195], show_alert=True)
-            except Exception:
-                pass
-        else:
-            try:
-                await q.answer()
-            except Exception:
-                pass
+        await q.answer("🤫 " + w["text"][:MAX_LEN], show_alert=True)
         if not w["seen_ts"]:
-            g = APP["group"](cid) if cid else {}
-            w["seen_ts"], w["seen_hm"] = int(time.time()), _local_time(g or {})
+            cid = w["cid"] or (q.message.chat.id if q.message else 0)
+            g = (APP["group"](cid) if cid else None) or {}
             with _db() as c:
-                c.execute("update najwa set seen_ts=?, to_id=? where id=?", (w["seen_ts"], u.id, wid))
-            w["to_id"] = u.id
-            if w["post_mid"]:
-                from aiogram.types import InlineKeyboardMarkup as KM
-                try:
-                    await bot.edit_message_text(t_post(w), chat_id=cid, message_id=w["post_mid"], parse_mode="HTML",
-                                                reply_markup=KM.model_validate(kb_post(wid)))
-                except Exception:
-                    pass
+                c.execute("update najwa set seen_ts=?, to_id=? where id=?", (int(time.time()), u.id, wid))
+            if not w["to_id"]:
+                _remember(w["from_id"], u.id, _plain(u), u.username)
+            from aiogram.types import InlineKeyboardMarkup as KM
+            text = "%s🔒 نجوا از <b>%s</b> برای %s جان\n%s✅ ساعت %s خوانده شد" % (
+                RL, _h(w["from_name"]), _tag(u.id, w["to_name"] if w["to_id"] else _plain(u)), RL, _local_time(g))
+            kb = KM.model_validate({"inline_keyboard": [[
+                {"text": "↩️ جواب", "switch_inline_query_current_chat": "", "style": "primary"},
+                _btn("🔒 خواندن نجوا", "nj:~w" + wid, "success")]]})
+            try:
+                if q.inline_message_id:
+                    await bot.edit_message_text(text, inline_message_id=q.inline_message_id, parse_mode="HTML", reply_markup=kb)
+                elif q.message:
+                    await bot.edit_message_text(text, chat_id=q.message.chat.id, message_id=q.message.message_id,
+                                                parse_mode="HTML", reply_markup=kb)
+            except Exception:
+                pass
         return
     if u.id == w["from_id"]:
-        return await q.answer("🔒 فقط گیرنده می‌تواند این نجوا را باز کند", show_alert=True)
-    text = "%s%s <b>فضولی نکو!</b>\n%sاین نجوا مال %s است" % (RL, _ce("eye", "🙈"), RL, _h(w["to_name"]))
-    ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML",
-                      reply_markup={"inline_keyboard": [[_btn("↩️ برگشت", "nj:~c" + wid, "primary")]]},
-                      ephemeral_message_parameters={"callback_query_id": q.id, "replace_callback_query_message": True})
-    if ok and isinstance(res, dict) and res.get("message_id") and not res.get("ephemeral_message_id"):
-        await api(bot, "deleteMessage", chat_id=cid, message_id=res.get("message_id"))
-        ok = False
-    try:
-        await (q.answer() if ok else q.answer("🙈 فضولی نکو! این نجوا مال تو نیست", show_alert=True))
-    except Exception:
-        pass
+        return await q.answer("🔒 فقط گیرنده می‌تواند این نجوا را بخواند", show_alert=True)
+    await q.answer("🙈 فضولی نکو! این نجوا مال %s است" % w["to_name"], show_alert=True)
 
 
 # ---------------- wiring ----------------
 def install(dp, app):
+    from aiogram import Router
     APP.update(app)
-    APP["APP_REF"] = app
-    _table()
+    _tables()
     old = app["whisper_start"]
 
-    async def whisper_start(m, g):  # WK_NAJWA_V2
+    async def whisper_start(m, g):  # WK_NAJWA_V3
         try:
             return await start(m, g, old)
         except Exception:
             return await old(m, g)
     app["whisper_start"] = whisper_start
 
+    r = Router()
+
+    @r.inline_query()
+    async def _inline(q):
+        try:
+            await on_inline(q)
+        except Exception as e:
+            app["log"].warning("najwa inline: %s", e)
+    dp.include_router(r)
+
     @dp.update.outer_middleware()
     async def _najwa_mw(handler, event, data):
         m = getattr(event, "message", None)
-        if m is not None and (m.model_extra or {}).get("ephemeral_message_id"):
-            if m.chat and m.chat.type in ("group", "supergroup"):
-                try:
-                    await on_ephemeral(m)
-                except Exception:
-                    pass
-            return None          # private text: never reaches filters, counters or the cleaner
+        if m is not None and m.via_bot and m.via_bot.id == app["ME"].get("id") and m.chat.type in ("group", "supergroup"):
+            try:
+                await on_sent(m)
+            except Exception as e:
+                app["log"].warning("najwa sent: %s", e)
+            return None
         q = getattr(event, "callback_query", None)
-        if q is not None and (q.data or "")[:5] in ("nj:~w", "nj:~r", "nj:~c"):
+        if q is not None and (q.data or "").startswith("nj:~w"):
             try:
                 await on_callback(q)
             except Exception:
