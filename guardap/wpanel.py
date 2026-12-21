@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 8
+PANEL_REV = 9
 import asyncio
 import copy
 import html
@@ -714,7 +714,7 @@ def help_lines(sec, zz=""):
     elif sec == "f":
         zzl = " یا در کادر پیام بنویس %s" % _c("@%s متن @یوزرنیم" % zz) if zz else ""
         L = ["%s %s — <i>همهٔ بازی‌ها در یک منو؛ یکی را بزن تا شروع شود</i>" % (E("game", "🎮"), _c("بازی")),
-             "%s %s · %s · %s · %s · %s · %s — <i>فقط انیمیشن</i>" % (E("game", "🎲"), _c("تاس"), _c("دارت"), _c("بسکتبال"), _c("فوتبال"), _c("بولینگ"), _c("اسلات")),
+             "%s %s · %s · %s · %s · %s · %s — <i>فقط انیمیشن</i>" % (E("game", "🎲"), _c("تاس"), _c("دارت"), _c("بسکتبال"), _c("فوتبال"), _c("بولینگ"), _c("اسلات")) + "\n<i>تاس ریپلای روی پیام خودت می‌آید تا معلوم باشد کی انداخت؛ یا ایموجی 🎲 را خودت بفرست</i>",
              "%s %s · %s (آسان/سخت) — <i>هر کس زودتر بنویسد</i>" % (E("text", "⚡"), _c("حدس کلمه"), _c("حدس کلمه سخت")),
              "%s %s — <i>10 سوال با دسته و سطح</i> · %s · %s" % (E("help", "🧠"), _c("مسابقه"), _c("این یا آن"), _c("حقیقت یا جرأت")),
              "%s %s · %s (ریپلای) · %s" % (E("bulb" if False else "ai", "🧩"), _c("معما"), _c("عشق‌سنج"), _c("کی از همه خوش‌خنده‌تره؟")),

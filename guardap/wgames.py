@@ -194,14 +194,11 @@ def _active_people(cid, exclude=()):
 
 # ---------------- 1. dice ----------------
 async def dice(m, emoji):
+    """bots can't throw from a person's account: the dice replies to the person's own «تاس», so everyone sees who threw"""
     bot, cid = m.bot, m.chat.id
-    await APP["_del"](bot, cid, m.message_id)
     if not _rate(cid, m.from_user.id, "dice", 5):
-        return
-    params = dict(chat_id=cid, emoji=emoji)
-    if m.reply_to_message is not None:
-        params["reply_parameters"] = {"message_id": m.reply_to_message.message_id, "allow_sending_without_reply": True}
-    await P.api(bot, "sendDice", **params)
+        return await APP["_del"](bot, cid, m.message_id)
+    await P.api(bot, "sendDice", chat_id=cid, emoji=emoji, reply_parameters={"message_id": m.message_id, "allow_sending_without_reply": True})
 
 
 # ---------------- 2. حدس کلمه ----------------
@@ -606,7 +603,8 @@ def menu_page(cid, uid):
     st = streak_of(cid, uid)
     if st > 1:
         head += "\n\n🔥 رگهٔ تو: <b>%d روز</b>%s" % (st, " · امتیاز دوبرابر!" if st >= 7 else "")
-    rows = [[P.B(e, "wp:G:m:d%d" % i) for i, e in enumerate(["🎲", "🎯", "🏀", "⚽", "🎳", "🎰"])]]
+    head += "\n\n🎲 <i>تاس از حساب خودت: فقط ایموجی</i> 🎲 🎯 🏀 ⚽ 🎳 🎰 <i>را بفرست، یا بنویس «تاس».</i>"
+    rows = []
     for i in range(0, len(MENU), 2):
         rows.append([P.B(fa, "wp:G:m:" + k, "success" if k in ("word", "quiz") else None, ic) for k, fa, ic in MENU[i:i + 2]])
     rows.append([P.B("برترین‌های بازی", "wp:G:m:lb", None, "stats")])
