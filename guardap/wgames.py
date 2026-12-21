@@ -35,6 +35,7 @@ LOVE_RX = re.compile(r"^[/!]?(عشق‌سنج|عشق سنج|عشقسنج)$")
 WHO_RX = re.compile(r"^(?:کی|چه کسی|کیه که)\s+(از\s+همه\s+[\s\S]{2,80}?)[؟?]*$")
 HAFEZ_RX = re.compile(r"^[/!]?(فال حافظ|فال)$")
 LB_RX = re.compile(r"^[/!]?(برترین‌های بازی|برترین های بازی|جدول بازی|امتیاز بازی)$")
+MENU_RX = re.compile(r"^[/!]?(بازی|بازی‌ها|بازیها|بازی ها|سرگرمی|games?)(?:@\w+)?$", re.I)
 STOP_RX = re.compile(r"^[/!]?(توقف بازی|پایان بازی|stop game)$")
 AR = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ة": "ه", "ۀ": "ه", "أ": "ا", "إ": "ا", "آ": "ا", "\u200c": "", " ": ""})
 
@@ -592,6 +593,66 @@ async def hafez(bot, cid, user, mid=0, reply=0):
         FAAL.pop(next(iter(FAAL)))
 
 
+# ---------------- one menu for everything ----------------
+MENU = [("word", "حدس کلمه", "text"), ("quiz", "مسابقه", "help"), ("tot", "این یا آن", "game"), ("td", "حقیقت یا جرأت", "fire"),
+        ("riddle", "معما", "ai"), ("hafez", "فال حافظ", "note"), ("love", "عشق‌سنج", "heart"), ("who", "کی؟", "eye")]
+
+
+def menu_page(cid, uid):
+    run = GAME.get(cid)
+    head = "%s <b>بازی‌ها</b>\n\nیکی را بزن تا همین حالا در گروپ شروع شود." % P.E("game", "🎮")
+    if run and not run.get("done"):
+        head += "\n\n<i>%s در جریان است؛ بازی تازه بعد از آن شروع می‌شود.</i>" % TAG.get(run["kind"], "")
+    st = streak_of(cid, uid)
+    if st > 1:
+        head += "\n\n🔥 رگهٔ تو: <b>%d روز</b>%s" % (st, " · امتیاز دوبرابر!" if st >= 7 else "")
+    rows = [[P.B(e, "wp:G:m:d%d" % i) for i, e in enumerate(["🎲", "🎯", "🏀", "⚽", "🎳", "🎰"])]]
+    for i in range(0, len(MENU), 2):
+        rows.append([P.B(fa, "wp:G:m:" + k, "success" if k in ("word", "quiz") else None, ic) for k, fa, ic in MENU[i:i + 2]])
+    rows.append([P.B("برترین‌های بازی", "wp:G:m:lb", None, "stats")])
+    rows.append([P.B("بستن", "wp:x", "danger", "no")])
+    return head, P.KB(rows)
+
+
+async def menu_action(q, k):
+    bot, cid, u = q.bot, q.message.chat.id, q.from_user
+    run = GAME.get(cid)
+    busy = run and not run.get("done")
+    if k.startswith("d") and k[1:].isdigit():
+        await q.answer()
+        if _rate(cid, u.id, "dice", 3):
+            await P.api(bot, "sendDice", chat_id=cid, emoji=["🎲", "🎯", "🏀", "⚽", "🎳", "🎰"][int(k[1:]) % 6])
+        return
+    if k == "love":
+        return await q.answer("روی پیام کسی ریپلای کن و «عشق‌سنج» بنویس 💘", show_alert=True)
+    if k == "who":
+        return await q.answer("بنویس: «کی از همه خوش‌خنده‌تره؟» — ربات یک نفر را انتخاب می‌کند 👀", show_alert=True)
+    if k == "lb":
+        await q.answer()
+        await P.close(bot, cid, u.id)
+        return await send(bot, cid, leaderboard(cid))
+    if k == "hafez":
+        await q.answer()
+        await P.close(bot, cid, u.id)
+        return await hafez(bot, cid, u)
+    if busy:
+        return await q.answer("%s در جریان است؛ «توقف بازی» یا صبر کن." % TAG.get(run["kind"], "یک بازی"), show_alert=True)
+    if not _rate(cid, u.id, "start", 10):
+        return await q.answer("کمی صبر کن…")
+    await q.answer("شروع شد 🎮")
+    await P.close(bot, cid, u.id)
+    if k == "word":
+        await start_word(bot, cid, u.id, "medium")
+    elif k == "quiz":
+        await quiz_picker(bot, cid, u.id)
+    elif k == "tot":
+        await start_tot(bot, cid, u.id)
+    elif k == "td":
+        asyncio.get_running_loop().create_task(td_spin(bot, cid, u.id))
+    elif k == "riddle":
+        asyncio.get_running_loop().create_task(start_riddle(bot, cid, u.id))
+
+
 # ---------------- callbacks ----------------
 async def on_callback(q):
     bot = q.bot
@@ -605,6 +666,8 @@ async def on_callback(q):
     if not APP["active"](g) or not enabled(g):
         return await q.answer("بازی در این گروپ خاموش است.", show_alert=True)
     gm = GAME.get(cid)
+    if act == "m":
+        return await menu_action(q, parts[3] if len(parts) > 3 else "")
     if act == "lb":
         await q.answer()
         return await send(bot, cid, leaderboard(cid))
@@ -719,6 +782,12 @@ async def handle_text(m, tx):
             await word_answer(m, gm)
         elif gm["kind"] == "riddle":
             await riddle_answer(m, gm)
+    if MENU_RX.match(tx):
+        if not enabled(g):
+            return False
+        await APP["_del"](bot, cid, m.message_id)
+        await P.show(bot, cid, u.id, *menu_page(cid, u.id), page="gm", home="gm")
+        return True
     mt = DICE_RX.match(tx)
     hit = mt or WORD_RX.match(tx) or QUIZ_RX.match(tx) or TOT_RX.match(tx) or TD_RX.match(tx) or RID_RX.match(tx) or LOVE_RX.match(tx) \
         or HAFEZ_RX.match(tx) or LB_RX.match(tx) or STOP_RX.match(tx)

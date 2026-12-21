@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 7
+PANEL_REV = 8
 import asyncio
 import copy
 import html
@@ -713,7 +713,8 @@ def help_lines(sec, zz=""):
         foot = "بیشتر این‌ها با ریپلای روی پیام شخص کار می‌کنند."
     elif sec == "f":
         zzl = " یا در کادر پیام بنویس %s" % _c("@%s متن @یوزرنیم" % zz) if zz else ""
-        L = ["%s %s · %s · %s · %s · %s · %s — <i>فقط انیمیشن</i>" % (E("game", "🎲"), _c("تاس"), _c("دارت"), _c("بسکتبال"), _c("فوتبال"), _c("بولینگ"), _c("اسلات")),
+        L = ["%s %s — <i>همهٔ بازی‌ها در یک منو؛ یکی را بزن تا شروع شود</i>" % (E("game", "🎮"), _c("بازی")),
+             "%s %s · %s · %s · %s · %s · %s — <i>فقط انیمیشن</i>" % (E("game", "🎲"), _c("تاس"), _c("دارت"), _c("بسکتبال"), _c("فوتبال"), _c("بولینگ"), _c("اسلات")),
              "%s %s · %s (آسان/سخت) — <i>هر کس زودتر بنویسد</i>" % (E("text", "⚡"), _c("حدس کلمه"), _c("حدس کلمه سخت")),
              "%s %s — <i>10 سوال با دسته و سطح</i> · %s · %s" % (E("help", "🧠"), _c("مسابقه"), _c("این یا آن"), _c("حقیقت یا جرأت")),
              "%s %s · %s (ریپلای) · %s" % (E("bulb" if False else "ai", "🧩"), _c("معما"), _c("عشق‌سنج"), _c("کی از همه خوش‌خنده‌تره؟")),
@@ -1209,6 +1210,9 @@ async def on_callback(q):
     if op == "x":
         await q.answer("بسته شد")
         return await close(bot, cid, uid)
+    if op == "gm":
+        import wgames
+        return await go("gm", wgames.menu_page(cid, uid))
     if op == "h":
         sec = parts[2] if len(parts) > 2 else None
         return await go("h", await page_help(bot, cid, uid, sec))
