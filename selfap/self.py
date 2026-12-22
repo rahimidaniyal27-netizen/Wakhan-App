@@ -307,42 +307,94 @@ def make_client():
                           flood_sleep_threshold=120, catch_up=True, sequential_updates=True)
 
 
+DIG = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def fix_phone(t):
+    """0160… / 0049160… / 49160… / +49 160 … -> +49160…"""
+    t = re.sub(r"[^\d+]", "", t.translate(DIG))
+    if t.startswith("+"):
+        d = re.sub(r"\D", "", t)
+    elif t.startswith("00"):
+        d = t[2:]
+    elif t.startswith("0"):
+        d = "49" + t[1:]
+    else:
+        d = t
+    return "+" + (d[:2] + d[3:] if d.startswith("490") else d)
+
+
 async def login():
+    """interactive; the reason (never a secret) goes to state/login.txt so the installer can show it"""
     from telethon import errors
+    why = "unknown"
+
+    def done(rc, text):
+        (STATE / "login.txt").write_text(text)
+        print(text)
+        return rc
+
     f = STATE / "api.json"
     if not f.exists():
-        i = input("API_ID (my.telegram.org): ").strip()
+        i = input("API_ID (my.telegram.org): ").strip().translate(DIG)
         h = getpass.getpass("API_HASH (hidden): ").strip()
         if not i.isdigit() or not re.fullmatch(r"[0-9a-fA-F]{32}", h):
-            print("API_ID / API_HASH format is wrong")
-            return 1
+            return done(1, "api_format_wrong")
         f.write_text(json.dumps({"api_id": int(i), "api_hash": h}))
     cl = make_client()
-    await cl.connect()
     try:
-        if not await cl.is_user_authorized():
-            phone = getpass.getpass("Phone, like +49... (hidden): ").strip().replace(" ", "")
-            await cl.send_code_request(phone)
-            for n in range(3):
+        await asyncio.wait_for(cl.connect(), 60)
+        if await cl.is_user_authorized():
+            return done(0, "ok")
+        phone = sent = None
+        for _ in range(3):
+            phone = fix_phone(input("1) Phone number, then Enter: "))
+            try:
+                sent = await cl.send_code_request(phone)
+                break
+            except errors.PhoneNumberInvalidError:
+                why = "phone_invalid"
+                print("   This number is not valid, try again")
+        if sent is None:
+            return done(1, why)
+        where = type(sent.type).__name__.replace("SentCodeType", "")
+        print("   Code sent via: %s" % ("Telegram app" if where == "App" else where))
+        need_pw = False
+        for _ in range(4):
+            code = re.sub(r"\D", "", input("2) Login code, then Enter: ").translate(DIG))
+            if not code:
+                why = "code_empty"
+                continue
+            try:
+                await cl.sign_in(phone, code, phone_code_hash=sent.phone_code_hash)
+                break
+            except errors.PhoneCodeInvalidError:
+                why = "code_wrong"
+                print("   Wrong code, try again")
+            except errors.PhoneCodeExpiredError:
+                why = "code_expired"
+                print("   Code expired, a new one is on the way")
+                sent = await cl.send_code_request(phone)
+            except errors.SessionPasswordNeededError:
+                need_pw = True
+                break
+        if need_pw:
+            why = "password_wrong"
+            for _ in range(4):
                 try:
-                    await cl.sign_in(phone, getpass.getpass("Login code from Telegram (hidden): ").strip())
+                    await cl.sign_in(password=getpass.getpass("3) Two-step password (hidden), then Enter: "))
                     break
-                except errors.PhoneCodeInvalidError:
-                    print("wrong code")
-                except errors.SessionPasswordNeededError:
-                    for _ in range(3):
-                        try:
-                            await cl.sign_in(password=getpass.getpass("Two-step password (hidden): "))
-                            break
-                        except errors.PasswordHashInvalidError:
-                            print("wrong password")
-                    break
-        ok = await cl.is_user_authorized()
-        print("LOGIN_OK" if ok else "LOGIN_FAIL")
-        return 0 if ok else 1
+                except (errors.PasswordHashInvalidError, errors.PasswordEmptyError):
+                    print("   Wrong password, try again")
+        if await cl.is_user_authorized():
+            return done(0, "ok")
+        return done(1, why)
+    except errors.FloodWaitError as e:
+        return done(1, "wait_%d_seconds" % e.seconds)
+    except EOFError:
+        return done(1, "no_keyboard_input")
     except Exception as e:
-        print("LOGIN_FAIL " + type(e).__name__)
-        return 1
+        return done(1, type(e).__name__)
     finally:
         await cl.disconnect()
 
