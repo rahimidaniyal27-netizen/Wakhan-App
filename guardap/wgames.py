@@ -218,7 +218,7 @@ def _word_text(gm):
     plain = w.replace(" ", "")
     mask = "".join(plain[i] if i < reveal else "_" for i in range(len(plain)))
     left = max(0, int(gm["end"] - time.time()))
-    return ("<b>%s</b> · سطح %s · دور %d از %d\n\n%s\n\n💡 <i>راهنما:</i> %s%s\n%s  %d ثانیه\n<i>جواب را در گپ بنویس؛ هر کس زودتر بنویسد می‌برد</i>" % (
+    return ("<b>%s</b> · سطح %s · دور %d از %d\n\n%s\n\n💡 <i>راهنما:</i> %s%s\n%s  %d ثانیه\n<i>جواب را در چت بنویس؛ هر کس زودتر بنویسد می‌برد</i>" % (
         TAG["word"], LEVEL_FA[lvl], gm["round"], gm["rounds"], shown, _h(hint),
         ("\n🔓 <i>حرف لو رفته:</i> <code>%s</code>" % " ".join(mask)) if reveal else "", bar(left / 30), left))
 
@@ -503,7 +503,7 @@ async def start_riddle(bot, cid, uid):
 
     def text():
         left = max(0, int(gm["end"] - time.time()))
-        return "<b>%s</b>\n\n%s\n\n%s  %d ثانیه\n<i>جواب را در گپ بنویس</i>" % (TAG["riddle"], _h(q), bar(left / 60), left)
+        return "<b>%s</b>\n\n%s\n\n%s  %d ثانیه\n<i>جواب را در چت بنویس</i>" % (TAG["riddle"], _h(q), bar(left / 60), left)
     kb = P.KB([[P.B("نشان دادن جواب", "wp:G:ra", None, "eye")]])
     gm["mid"] = await send(bot, cid, text(), kb)
     gm["text"] = text

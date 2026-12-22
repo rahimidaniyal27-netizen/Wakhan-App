@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 15
+PANEL_REV = 16
 import asyncio
 import copy
 import html
@@ -669,7 +669,7 @@ def help_lines(sec, zz=""):
         L = ["%s %s · %s %s" % (E("lock", "🔒"), _c("قفل لینک"), _c("بازکردن لینک"), _r("locks")),
              "%s %s · %s · %s\n<i>قفل با مجازات</i>" % (E("warn", "⚠️"), _c("قفل لینک اخطار"), _c("قفل لینک سکوت"), _c("قفل لینک بن")),
              "%s %s · %s · %s — <i>وضعیت قفل‌ها</i>" % (E("unlock", "🔓"), _c("قفل همه"), _c("بازکردن همه"), _c("قفل‌ها")),
-             "%s %s · %s — <i>بستن گپ برای همه</i> %s" % (E("night", "🌙"), _c("قفل گروپ"), _c("بازکردن گروپ"), _r("settings")),
+             "%s %s · %s — <i>بستن چت برای همه</i> %s" % (E("night", "🌙"), _c("قفل گروپ"), _c("بازکردن گروپ"), _r("settings")),
              "%s %s — <i>حالت شبانه</i>" % (E("time", "⏰"), _c("قفل گروپ 23 تا 7")),
              "%s %s · %s · %s · %s %s" % (E("filter", "🚯"), _c("فیلتر کلمه"), _c("حذف فیلتر کلمه"), _c("لیست فیلتر"), _c("فیلتر استیکر"), _r("settings")),
              "<b>نام قفل‌ها</b> (پرکاربردترین اول):\n%s\n<b>رسانه:</b> %s" % (names1, names2)]
@@ -724,7 +724,7 @@ def help_lines(sec, zz=""):
              "%s %s · %s (ریپلای) · %s" % (E("bulb" if False else "ai", "🧩"), _c("معما"), _c("عشق‌سنج"), _c("کی از همه خوش‌خنده‌تره؟")),
              "%s %s · %s · %s" % (E("note", "📜"), _c("فال حافظ"), _c("برترین‌های بازی"), _c("توقف بازی")),
              "%s %s (ریپلای) — <i>نجوا فقط برای همان شخص باز می‌شود</i>%s" % (E("chat", "🤫"), _c("نجوا"), zzl),
-             "%s %s (ریپلای) — <i>درخواست گپ خصوصی</i>" % (E("headset", "💬"), _c("پیوی")),
+             "%s %s (ریپلای) — <i>درخواست چت خصوصی</i>" % (E("headset", "💬"), _c("پیوی")),
              "%s %s · %s — <i>هر کس خودش: در تگ‌ها صدایم نزن / بزن</i>" % (E("megaphone", "📣"), _c("تگ نکن"), _c("تگ کن")),
              "%s %s · %s · %s — <i>امتیاز فعالیت</i>" % (E("star", "⭐"), _c("رتبه"), _c("برترین‌ها"), _c("فعال‌ها")),
              "%s %s یا %s (ریپلای) — <i>پیام بد را به مدیران خبر بده</i>" % (E("report", "🚩"), _c("گزارش"), _c("@ادمین")),
@@ -1709,6 +1709,11 @@ def install(dp, app):
     except Exception as e:
         _log("tag install: %s" % e)
     try:
+        import wfch, sys
+        wfch.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("fch install: %s" % e)
+    try:
         import wreply, sys
         wreply.install(app, sys.modules[__name__])
     except Exception as e:
@@ -1768,6 +1773,12 @@ def install(dp, app):
                     pass
             if m is not None and m.chat.type in ("group", "supergroup"):
                 try:
+                    if m.from_user and not m.from_user.is_bot and getattr(m, "sender_chat", None) is None:
+                        import wfch
+                        wfch.remember(m)
+                except Exception as e:
+                    _log("fch remember: %s" % e)
+                try:
                     import wnewbie
                     for nu in (m.new_chat_members or []):
                         wnewbie.joined(m.chat.id, nu)
@@ -1776,6 +1787,12 @@ def install(dp, app):
                 except Exception as e:
                     _log("newbie: %s" % e)
             cmu = getattr(event, "chat_member", None)
+            if cmu is not None and cmu.chat.type == "channel":
+                try:
+                    import wfch
+                    await wfch.on_channel_join(data.get("bot") or APP.get("BOT"), cmu)
+                except Exception as e:
+                    _log("fch channel: %s" % e)
             if cmu is not None:
                 try:
                     old, new = cmu.old_chat_member, cmu.new_chat_member
@@ -1807,6 +1824,13 @@ def install(dp, app):
                         return None
                 except Exception as e:
                     _log("owner pm: %s" % e)
+            if q is not None and (q.data or "").startswith("wp:F:"):
+                try:
+                    import wfch
+                    await wfch.on_callback(q)
+                except Exception as e:
+                    _log("fch cb: %s" % e)
+                return None
             if q is not None and (q.data or "").startswith("wp:P:"):
                 try:
                     import wreport
