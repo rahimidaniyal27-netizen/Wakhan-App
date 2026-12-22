@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 16
+PANEL_REV = 17
 import asyncio
 import copy
 import html
@@ -695,6 +695,7 @@ def help_lines(sec, zz=""):
         L = ["%s %s · %s · %s %s" % (E("welcome", "👋"), _c("تنظیم خوش‌آمد متن"), _c("خوش‌آمد روشن"), _c("خوش‌آمد خاموش"), _r("settings")),
              "%s %s · %s · %s (ریپلای روی عکس)" % (E("photo", "🖼"), _c("تست خوش‌آمد"), _c("خوش‌آمد پیش‌فرض"), _c("تنظیم عکس خوش‌آمد")),
              "%s %s · %s — <i>قوانین را همه می‌بینند</i>" % (E("rules", "📜"), _c("تنظیم قوانین متن"), _c("قوانین")),
+             "%s %s — <i>کارهای ربات و مدیران در کانال خصوصی تو</i> %s" % (E("log", "📒"), _c("کانال لاگ"), _r("settings")),
              "%s %s · %s · %s · %s %s\n<i>ریپلای روی استیکر یا عکس: «پاسخ کلمه» · چند جواب با | · هر جای پیام: «پاسخ هرجا …»</i>" % (
                  E("chat", "💬"), _c("پاسخ کلمه = جواب"), _c("حذف پاسخ کلمه"), _c("پاسخ‌ها"), _c("پاسخ خودکار"), _r("settings")),
              "%s %s · %s · %s" % (E("calendar", "🗓"), _c("پیام روزانه 09:00 متن"), _c("لیست پیام‌ها"), _c("حذف پیام روزانه 1")),
@@ -895,7 +896,8 @@ async def page_settings(bot, cid, uid, note=""):
              [B("خوش‌آمد", "wp:s:wl", None, "welcome"), B("حالت شبانه", "wp:s:n", None, "night")],
              [B("زبان و شهر", "wp:s:lang", None, "lang"), B("بازی و امتیاز", "wp:s:xp", None, "game")],
              [B("لیست سکوت", "wp:s:lm", None, "mute"), B("لیست بن", "wp:s:lb", None, "ban")],
-             [B("پاسخ خودکار", "wp:A:p:0", None, "chat"), B("اشتراک", "wp:s:sub", None, "premium"), B("راهنما", "wp:h", None, "help")]]
+             [B("پاسخ خودکار", "wp:A:p:0", None, "chat"), B("کانال لاگ", "wp:L:p", None, "log")],
+             [B("اشتراک", "wp:s:sub", None, "premium"), B("راهنما", "wp:h", None, "help")]]
     sess = SESS.get((cid, uid)) or {}
     if sess.get("undo"):
         rows.append([B("↩ برگرداندن آخرین تغییر", "wp:u", "primary", "undo")])
@@ -1214,6 +1216,11 @@ async def on_callback(q):
     op = parts[1] if len(parts) > 1 else ""
     g = APP["group"](cid)
     rights, role = await rights_of(bot, cid, uid)
+    if op == "L":
+        import wlog
+        if role is None:
+            return await q.answer("فقط مدیران.", show_alert=True)
+        return await wlog.on_callback(q, cid, uid, parts, rights)
     if op == "A":
         import wreply
         if role is None:
@@ -1581,6 +1588,10 @@ async def handle_text(m):
         rights, role = await rights_of(bot, cid, u.id)
         if await wtag.handle_text(m, tx, rights, role):
             return True
+    import wlog
+    if wlog.CMD_RX.match(tx):
+        if await wlog.handle_text(m, tx):
+            return True
     import wnewbie
     if wnewbie.OK_RX.match(tx):
         if await wnewbie.handle_text(m, tx):
@@ -1709,6 +1720,11 @@ def install(dp, app):
     except Exception as e:
         _log("tag install: %s" % e)
     try:
+        import wlog, sys
+        wlog.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("log install: %s" % e)
+    try:
         import wfch, sys
         wfch.install(app, sys.modules[__name__])
     except Exception as e:
@@ -1801,6 +1817,9 @@ def install(dp, app):
                     if not was_in and now_in and cmu.chat.type in ("group", "supergroup"):
                         import wnewbie
                         wnewbie.joined(cmu.chat.id, new.user)
+                    if was_in != now_in and cmu.chat.type in ("group", "supergroup"):
+                        import wlog
+                        wlog.member(cmu.chat.id, new.user, now_in)
                 except Exception as e:
                     _log("newbie cmu: %s" % e)
             if m is not None and m.chat.type in ("group", "supergroup") and m.from_user and not m.from_user.is_bot and m.text \
@@ -1817,6 +1836,13 @@ def install(dp, app):
                         asyncio.get_running_loop().create_task(wowner.on_promoted(data.get("bot") or APP.get("BOT"), mcm))
                 except Exception as e:
                     _log("owner mcm: %s" % e)
+            if m is not None and m.chat.type == "private" and m.from_user and (getattr(m, "chat_shared", None) is not None or (m.text or "").startswith("/start log_")):
+                try:
+                    import wlog
+                    if await wlog.handle_private(m):
+                        return None
+                except Exception as e:
+                    _log("log pm: %s" % e)
             if m is not None and m.chat.type == "private" and m.text and m.from_user:
                 try:
                     import wowner
