@@ -103,6 +103,16 @@ def line(cid, uid, kind, detail):
         return "mod", "%s <b>گزارش تازه</b>%s · از %s" % (E("report", "🚩"), (" — " + _who(cid, int(tgt))) if tgt.isdigit() else "", who)
     if k == "newbie:ok":
         return "mod", "%s <b>از دورهٔ تازه‌وارد آزاد شد</b>%s · توسط %s" % (E("ok", "✅"), (" — " + _who(cid, int(det))) if det.isdigit() else "", who)
+    if k.startswith("porn") and k != "porn:pfp":
+        try:
+            import wreview
+            if time.time() - wreview.RECENT.get((cid, uid), 0) < 120:
+                return None      # the review card already shows it
+        except Exception:
+            pass
+    if k.startswith("review:"):
+        return "prot", "%s <b>بازبینی پورن: %s</b> — %s · توسط %s" % (E("antiporn", "🔞"), "درست بود" if k.endswith("ok") else "اشتباه بود",
+                                                                      _who(cid, int(det)) if det.isdigit() else "", who)
     if k.startswith("porn"):
         sub = {"pfp": "عکس پروفایل", "text": "متن", "photo": "عکس", "video": "ویدیو", "sticker": "استیکر", "gif": "گیف"}.get(k.split(":")[1] if ":" in k else "", "")
         return "prot", "%s <b>پورن پاک شد</b> — %s%s" % (E("antiporn", "🔞"), who, (" · " + sub) if sub else "")
