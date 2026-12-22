@@ -2,8 +2,8 @@
 # AFGHAN SELF rev 1 — own folder, own venv, own service. Touches nothing else on the server.
 set -uo pipefail
 trap '' HUP
-CODE_COMMIT=8e91b10b80707c9794a93e5eb3e2b9c352d45d93
-SHA_SELF=d6575bf2d3cf9568d752ddc99121216bd73c22c1d5e3480aaae6787a610c9b58
+CODE_COMMIT=dcfcd3a4b41b096e008cd5f1775644c506b7e74b
+SHA_SELF=0112e15ed31e91215d574c132d8f901f1413a1fd2a87469f0da6f1cd8d6a4efb
 APP=/home/ubuntu/afghan-self; U=ubuntu; SVC=afghan-self; UNIT=/etc/systemd/system/$SVC.service
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
@@ -32,8 +32,9 @@ sudo -u $U venv/bin/python -m py_compile self.py || { say "FAIL compile"; back; 
 CFG=/home/ubuntu/wakhan/.profile_guard/config.json
 if [ ! -f state/api.json ] && [ -f $CFG ]; then install -o $U -g $U -m 600 $CFG state/api.json; say "api=reused"; fi
 if sudo -u $U venv/bin/python self.py check >/dev/null 2>&1; then say "login=already"; else
-  echo; echo "${Y}== ورود به حساب خودت: چیزی که می‌نویسی روی صفحه دیده نمی‌شود ==${N}"
-  sudo -u $U venv/bin/python self.py login </dev/tty || { say "FAIL login"; back; exit 1; }
+  echo; echo "${Y}== ورود به حساب خودت ==${N}"
+  rm -f state/login.txt
+  sudo -u $U venv/bin/python self.py login </dev/tty || { say "FAIL login reason=$(cat state/login.txt 2>/dev/null || echo none)"; back; exit 1; }
   say "login=OK"
 fi
 cat > $UNIT <<EOF
