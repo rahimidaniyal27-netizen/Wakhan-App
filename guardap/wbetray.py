@@ -111,9 +111,11 @@ async def alert(bot, cid, text, kb=None, mention_group=True, title="ضد خیا�
     head = "%s <b>%s</b> · %s\n\n" % (P.E(*icon), title, _h(_gtitle(cid)))
     owner = await _creator(bot, cid)
     dev = APP.get("OWNER")
+    import wi18n
+    lg = wi18n.lang_of(cid)
     if dev and (owner is None or dev != owner.id):      # the bot's maker gets a copy, as the old «ضد خیانت» did
-        await _dm(bot, dev, head + text, kb)
-    if owner is not None and await _dm(bot, owner.id, head + text, kb):
+        await _dm(bot, dev, head + text, kb, "fa")
+    if owner is not None and await _dm(bot, owner.id, head + text, kb, lg):
         return "dm"
     if not mention_group:
         return None
@@ -126,10 +128,10 @@ async def alert(bot, cid, text, kb=None, mention_group=True, title="ضد خیا�
     return "group" if ok else None
 
 
-async def _dm(bot, uid, text, kb):
-    ok, res = await P.api(bot, "sendMessage", chat_id=uid, text=text, parse_mode="HTML", reply_markup=kb, link_preview_options={"is_disabled": True})
+async def _dm(bot, uid, text, kb, lang=None):
+    ok, res = await P.api(bot, "sendMessage", _lang=lang, chat_id=uid, text=text, parse_mode="HTML", reply_markup=kb, link_preview_options={"is_disabled": True})
     if not ok and P._emoji_err(res):
-        ok, res = await P.api(bot, "sendMessage", chat_id=uid, text=P._plain_text(text), parse_mode="HTML",
+        ok, res = await P.api(bot, "sendMessage", _lang=lang, chat_id=uid, text=P._plain_text(text), parse_mode="HTML",
                               reply_markup=P._plain_kb(kb) if kb else None, link_preview_options={"is_disabled": True})
     return bool(ok)
 
@@ -712,11 +714,11 @@ async def _restore_all(bot, cid, bk):
 
 
 # ---------------- callbacks ----------------
-async def _edit(q, text, kb=None):
-    ok, res = await P.api(q.bot, "editMessageText", chat_id=q.message.chat.id, message_id=q.message.message_id, text=text, parse_mode="HTML",
+async def _edit(q, text, kb=None, lang=None):
+    ok, res = await P.api(q.bot, "editMessageText", _lang=lang, chat_id=q.message.chat.id, message_id=q.message.message_id, text=text, parse_mode="HTML",
                           reply_markup=kb, link_preview_options={"is_disabled": True})
     if not ok and P._emoji_err(res):
-        await P.api(q.bot, "editMessageText", chat_id=q.message.chat.id, message_id=q.message.message_id, text=P._plain_text(text), parse_mode="HTML",
+        await P.api(q.bot, "editMessageText", _lang=lang, chat_id=q.message.chat.id, message_id=q.message.message_id, text=P._plain_text(text), parse_mode="HTML",
                     reply_markup=P._plain_kb(kb) if kb else None, link_preview_options={"is_disabled": True})
 
 
@@ -762,6 +764,8 @@ async def on_callback(q):
     if case is None:
         return await q.answer("این مورد کهنه است.", show_alert=True)
     cid, actor = case["chat_id"], case["actor"]
+    import wi18n
+    lg = wi18n.lang_of(cid)
     role = await P.role_of(bot, cid, uid)
     if role not in ("owner", "developer"):
         return await q.answer("فقط مالک گروپ.", show_alert=True)
@@ -773,13 +777,13 @@ async def on_callback(q):
     if act == "ok":
         _ALLOW[(cid, actor)] = time.time() + ALLOW_MIN * 60
         _case_state(case["id"], "ok")
-        await _edit(q, base + "\n\n%s قبول شد؛ تا %d دقیقه کارهای این ادمین شمرده نمی‌شود." % (P.E("ok", "✅"), ALLOW_MIN))
+        await _edit(q, base + "\n\n%s قبول شد؛ تا %d دقیقه کارهای این ادمین شمرده نمی‌شود." % (P.E("ok", "✅"), ALLOW_MIN), lang=lg)
         return await q.answer("باشد")
     if act == "dm":
         okd, txt = await wrank._demote(bot, cid, actor, uid)
         if okd:
             _case_state(case["id"], "dm")
-        await _edit(q, base + "\n\n" + txt)
+        await _edit(q, base + "\n\n" + txt, lang=lg)
         return await q.answer("انجام شد" if okd else None)
     if act == "rp":
         cm = await P._member(bot, cid, actor, fresh=True)
@@ -789,7 +793,7 @@ async def on_callback(q):
         if okp:
             _case_state(case["id"], "rp")
             _ALLOW[(cid, actor)] = time.time() + ALLOW_MIN * 60
-        await _edit(q, base + "\n\n" + txt)
+        await _edit(q, base + "\n\n" + txt, lang=lg)
         return await q.answer("انجام شد" if okp else None)
     if act == "un":
         kinds = ("mute",) if case["kind"] == "mute" else ("ban", "kick")
@@ -813,14 +817,14 @@ async def on_callback(q):
         note = "%s %s %d نفر انجام شد." % (P.E("ok", "✅"), what, done)
         if case["kind"] != "mute":
             note += "\n<i>کسی که بیرون شده خودش باید دوباره با لینک وارد شود؛ ربات نمی‌تواند کسی را اضافه کند.</i>"
-        await _edit(q, base + "\n\n" + note)
+        await _edit(q, base + "\n\n" + note, lang=lg)
         _logit(cid, uid, "abm:undo", "%s:%d" % (case["kind"], done))
         return await q.answer("انجام شد")
     if act == "dv":                                      # demote the admin that a traitor appointed
         okd, txt = await wrank._demote(bot, cid, case["victim"], uid)
         if okd:
             _case_state(case["id"], "dv")
-        await _edit(q, base + "\n\n" + txt)
+        await _edit(q, base + "\n\n" + txt, lang=lg)
         return await q.answer("انجام شد" if okd else None)
     if act == "rv":                                      # re-promote the admin a traitor demoted
         cm = await P._member(bot, cid, case["victim"], fresh=True)
@@ -830,7 +834,7 @@ async def on_callback(q):
         okp, txt = await wrank._promote(bot, cid, cm.user, uid, (row["level"] if row else "normal"), (row["title"] if row else "") or "")
         if okp:
             _case_state(case["id"], "rv")
-        await _edit(q, base + "\n\n" + txt)
+        await _edit(q, base + "\n\n" + txt, lang=lg)
         return await q.answer("انجام شد" if okp else None)
     if act == "ri":                                      # revert title / photo from the backup
         bk = _last_backup(cid)
@@ -840,7 +844,7 @@ async def on_callback(q):
         ok, note = await _restore_item(bot, cid, bk, what)
         if ok:
             _case_state(case["id"], "ri")
-        await _edit(q, base + "\n\n" + ("%s برگردانده شد." % P.E("ok", "✅") if ok else "%s نشد: %s" % (P.E("no", "❌"), note)))
+        await _edit(q, base + "\n\n" + ("%s برگردانده شد." % P.E("ok", "✅") if ok else "%s نشد: %s" % (P.E("no", "❌"), note)), lang=lg)
         return await q.answer("انجام شد" if ok else None)
     return await q.answer()
 

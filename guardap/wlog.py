@@ -232,7 +232,8 @@ async def flush(bot):
         more = len(lines) - 30
         body = lines[:30] + (["<i>+ %d مورد دیگر</i>" % more] if more > 0 else [])
         text = "%s <b>%s</b> · %s\n\n%s" % (P.E("guard", "🛡"), _h(title), _clock(cid), "\n".join(body))
-        ok, res = await P.api(bot, "sendMessage", chat_id=ch, text=text[:4090], parse_mode="HTML", disable_notification=True,
+        import wi18n
+        ok, res = await P.api(bot, "sendMessage", _lang=wi18n.lang_of(cid), chat_id=ch, text=text[:4090], parse_mode="HTML", disable_notification=True,
                               link_preview_options={"is_disabled": True})
         if not ok and P._emoji_err(res):
             ok, res = await P.api(bot, "sendMessage", chat_id=ch, text=P._plain_text(text)[:4090], parse_mode="HTML", disable_notification=True,

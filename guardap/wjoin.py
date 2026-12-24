@@ -160,9 +160,11 @@ async def on_request(r):
     ans = random.choice(opts)
     kb = P.KB([[P.B(e, "wp:J:c:%d:%d:%s" % (cid, u.id, e), "primary") for e in opts]])
     txt = "%s سلام %s!\nبرای ورود به <b>%s</b> روی <b>%s</b> بزن." % (P.E("captcha", "🧩"), _who(u), _h(g.get("title") or s.get("title") or "گروپ"), ans)
-    ok, res = await P.api(bot, "sendMessage", chat_id=uc, text=txt, parse_mode="HTML", reply_markup=kb)
+    import wi18n
+    lg = wi18n.lang_of(cid)
+    ok, res = await P.api(bot, "sendMessage", _lang=lg, chat_id=uc, text=txt, parse_mode="HTML", reply_markup=kb)
     if not ok and P._emoji_err(res):
-        ok, res = await P.api(bot, "sendMessage", chat_id=uc, text=P._plain_text(txt), parse_mode="HTML", reply_markup=P._plain_kb(kb))
+        ok, res = await P.api(bot, "sendMessage", _lang=lg, chat_id=uc, text=P._plain_text(txt), parse_mode="HTML", reply_markup=P._plain_kb(kb))
     if not ok:
         _log("dm %s: %s" % (u.id, res))
         return await _manual(bot, cid, u, r, note="(پیوی‌اش بسته بود؛ کپچا نرفت)")
@@ -229,6 +231,8 @@ async def on_callback(q):
         return await q.answer()
     cid = int(parts[3]) if len(parts) > 3 else 0
     target = int(parts[4]) if len(parts) > 4 else 0
+    import wi18n
+    lg = wi18n.lang_of(cid)
     if act == "c":                                       # the captcha, in the requester's private chat
         if uid != target:
             return await q.answer("این کپچا برای تو نیست.", show_alert=True)
@@ -244,17 +248,17 @@ async def on_callback(q):
             if tries >= 2:
                 _set(cid, target, state="failed")
                 await _decline(bot, cid, target)
-                await _edit(q, "%s دو بار اشتباه زدی؛ درخواستت رد شد. می‌توانی دوباره با لینک درخواست بدهی." % P.E("no", "⛔"))
+                await _edit(q, "%s دو بار اشتباه زدی؛ درخواستت رد شد. می‌توانی دوباره با لینک درخواست بدهی." % P.E("no", "⛔"), lang=lg)
                 return await q.answer()
             _set(cid, target, tries=tries)
             return await q.answer("اشتباه بود؛ یک بار دیگر.", show_alert=True)
         ok, res = await _approve(bot, cid, target)
         if ok:
             _set(cid, target, state="approved")
-            await _edit(q, "%s درست بود؛ وارد <b>%s</b> شدی. خوش آمدی!" % (P.E("ok", "✅"), _h(APP["group"](cid).get("title") or "گروپ")))
+            await _edit(q, "%s درست بود؛ وارد <b>%s</b> شدی. خوش آمدی!" % (P.E("ok", "✅"), _h(APP["group"](cid).get("title") or "گروپ")), lang=lg)
             APP["logit"](cid, target, "join:ok", "captcha")
             return await q.answer("خوش آمدی")
-        await _edit(q, "%s تأیید نشد: <code>%s</code>" % (P.E("no", "❌"), _h(str(res)[:80])))
+        await _edit(q, "%s تأیید نشد: <code>%s</code>" % (P.E("no", "❌"), _h(str(res)[:80])), lang=lg)
         return await q.answer()
     # owner's buttons
     role = await P.role_of(bot, cid, uid)
@@ -269,7 +273,7 @@ async def on_callback(q):
         if ok:
             _set(cid, target, state="approved")
             APP["logit"](cid, target, "join:ok", str(uid))
-        await _edit(q, base + "\n\n" + ("%s تأیید شد." % P.E("ok", "✅") if ok else "%s نشد: <code>%s</code>" % (P.E("no", "❌"), _h(str(res)[:80]))))
+        await _edit(q, base + "\n\n" + ("%s تأیید شد." % P.E("ok", "✅") if ok else "%s نشد: <code>%s</code>" % (P.E("no", "❌"), _h(str(res)[:80]))), lang=lg)
         return await q.answer("تأیید شد" if ok else None)
     if act in ("d", "b"):
         ok, res = await _decline(bot, cid, target)
@@ -280,15 +284,15 @@ async def on_callback(q):
                 _log("ban: %s" % e)
         _set(cid, target, state="banned" if act == "b" else "declined")
         APP["logit"](cid, target, "join:" + ("ban" if act == "b" else "no"), str(uid))
-        await _edit(q, base + "\n\n" + ("%s رد شد%s." % (P.E("no", "⛔"), " و بن شد" if act == "b" else "")))
+        await _edit(q, base + "\n\n" + ("%s رد شد%s." % (P.E("no", "⛔"), " و بن شد" if act == "b" else "")), lang=lg)
         return await q.answer("رد شد")
     return await q.answer()
 
 
-async def _edit(q, text):
-    ok, res = await P.api(q.bot, "editMessageText", chat_id=q.message.chat.id, message_id=q.message.message_id, text=text, parse_mode="HTML")
+async def _edit(q, text, lang=None):
+    ok, res = await P.api(q.bot, "editMessageText", _lang=lang, chat_id=q.message.chat.id, message_id=q.message.message_id, text=text, parse_mode="HTML")
     if not ok and P._emoji_err(res):
-        await P.api(q.bot, "editMessageText", chat_id=q.message.chat.id, message_id=q.message.message_id, text=P._plain_text(text), parse_mode="HTML")
+        await P.api(q.bot, "editMessageText", _lang=lang, chat_id=q.message.chat.id, message_id=q.message.message_id, text=P._plain_text(text), parse_mode="HTML")
 
 
 async def sweep(bot):

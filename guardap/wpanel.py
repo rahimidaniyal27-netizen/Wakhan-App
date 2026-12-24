@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 22
+PANEL_REV = 23
 import asyncio
 import copy
 import html
@@ -71,6 +71,7 @@ URLISH = re.compile(r"(https?://\S+|www\.\S+|t\.me/\S+|@\w+|#\S+)")
 
 HELP_RX = re.compile(r"^[/!]?(راهنما|راهنمایی|دستورات|دستورها|help)(?:@\w+)?(?:\s+(.{1,40}))?$", re.I)
 HELP_ONE = {"کمک", "راهنمایی", "دستورات", "دستورها"}   # these only alone; «راهنما سکوت» / «help mute» search a command
+PREVIEW_RX = re.compile(r"^[/!]?(نمونه|پیش‌نمایش|پیش نمایش)\s+(انگلیسی|پشتو|english|pashto)$", re.I)
 SET_RX = re.compile(r"^[/!]?(تنظیمات|پنل|مدیریت|settings|panel)(?:@\w+)?$", re.I)
 LOCK_RX = re.compile(r"^[/!]?(قفل|بازکردن|باز کردن|باز|رفع قفل|حذف قفل)\s+(.+)$")
 LOCKS_RX = re.compile(r"^[/!]?(قفل‌ها|قفلها|قفل ها|لیست قفل|لیست قفل‌ها|لیست قفلها|locks)(?:@\w+)?$", re.I)
@@ -169,8 +170,16 @@ def _nav(home="s", back=None, undo=False):
     return rows
 
 
-async def api(bot, method, **params):
+async def api(bot, method, _lang=None, **params):
     import aiohttp
+    try:
+        import wi18n                                    # rev 23: Pashto / English groups get translated texts and buttons
+        lg = _lang or wi18n.lang_of(params.get("chat_id"))
+        if lg in wi18n.LANGS and method in ("sendMessage", "editMessageText", "editEphemeralMessageText", "sendPhoto", "editMessageCaption",
+                                            "sendAnimation", "sendVideo", "answerCallbackQuery"):
+            params = await wi18n.localize(method, params, lg)
+    except Exception as e:
+        _log("i18n api: %s" % e)
     if _S["http"] is None or _S["http"].closed:
         _S["http"] = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20))
     url = bot.session.api.api_url(token=bot.token, method=method)
@@ -534,18 +543,18 @@ def _install_session_mw(bot):
 
 
 # ---------------- sending private panels ----------------
-async def show(bot, cid, uid, text, kb, page=None, home=None):
-    """edit this person's panel in place, or open a new private one"""
+async def show(bot, cid, uid, text, kb, page=None, home=None, lang=None):
+    """edit this person's panel in place, or open a new private one (lang: force a language, for «نمونه انگلیسی»)"""
     key = (cid, uid)
     sess = SESS.get(key)
     if page:
         if sess:
             sess["page"] = page
     if sess and sess.get("eid"):
-        ok, res = await api(bot, "editEphemeralMessageText", chat_id=cid, receiver_user_id=uid, ephemeral_message_id=sess["eid"],
+        ok, res = await api(bot, "editEphemeralMessageText", _lang=lang, chat_id=cid, receiver_user_id=uid, ephemeral_message_id=sess["eid"],
                             text=text, parse_mode="HTML", reply_markup=kb, link_preview_options={"is_disabled": True})
         if not ok and _emoji_err(res):
-            ok, res = await api(bot, "editEphemeralMessageText", chat_id=cid, receiver_user_id=uid, ephemeral_message_id=sess["eid"],
+            ok, res = await api(bot, "editEphemeralMessageText", _lang=lang, chat_id=cid, receiver_user_id=uid, ephemeral_message_id=sess["eid"],
                                 text=_plain_text(text), parse_mode="HTML", reply_markup=_plain_kb(kb), link_preview_options={"is_disabled": True})
         if ok or "not modified" in str(res).lower():
             sess["ts"] = time.time()
@@ -553,10 +562,10 @@ async def show(bot, cid, uid, text, kb, page=None, home=None):
         _log("edit ephemeral %s: %s" % (cid, res))
         sess["eid"] = 0
     elif sess and sess.get("mid"):
-        ok, res = await api(bot, "editMessageText", chat_id=cid, message_id=sess["mid"], text=text, parse_mode="HTML", reply_markup=kb,
+        ok, res = await api(bot, "editMessageText", _lang=lang, chat_id=cid, message_id=sess["mid"], text=text, parse_mode="HTML", reply_markup=kb,
                             link_preview_options={"is_disabled": True})
         if not ok and _emoji_err(res):
-            ok, res = await api(bot, "editMessageText", chat_id=cid, message_id=sess["mid"], text=_plain_text(text), parse_mode="HTML",
+            ok, res = await api(bot, "editMessageText", _lang=lang, chat_id=cid, message_id=sess["mid"], text=_plain_text(text), parse_mode="HTML",
                                 reply_markup=_plain_kb(kb), link_preview_options={"is_disabled": True})
         if ok or "not modified" in str(res).lower():
             sess["ts"] = time.time()
@@ -565,10 +574,10 @@ async def show(bot, cid, uid, text, kb, page=None, home=None):
     new = {"eid": 0, "mid": 0, "page": page or "s", "ts": time.time(), "undo": (sess or {}).get("undo"), "home": home or (sess or {}).get("home") or "s"}
     for k, v in (sess or {}).items():   # keep extra state (e.g. the tag picker) when a new panel is opened
         new.setdefault(k, v)
-    ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb, disable_notification=True,
+    ok, res = await api(bot, "sendMessage", _lang=lang, chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb, disable_notification=True,
                         link_preview_options={"is_disabled": True}, ephemeral_message_parameters={"receiver_user_id": uid})
     if not ok and _emoji_err(res):
-        ok, res = await api(bot, "sendMessage", chat_id=cid, text=_plain_text(text), parse_mode="HTML", reply_markup=_plain_kb(kb),
+        ok, res = await api(bot, "sendMessage", _lang=lang, chat_id=cid, text=_plain_text(text), parse_mode="HTML", reply_markup=_plain_kb(kb),
                             disable_notification=True, link_preview_options={"is_disabled": True}, ephemeral_message_parameters={"receiver_user_id": uid})
     if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
         new["eid"] = res["ephemeral_message_id"]
@@ -580,7 +589,7 @@ async def show(bot, cid, uid, text, kb, page=None, home=None):
         return True
     _log("send panel %s: %s" % (cid, res))
     # last resort: plain public message (older Bot API server)
-    ok, res = await api(bot, "sendMessage", chat_id=cid, text=_plain_text(text) + "\n\n<i>این پنل فقط برای %s کار می‌کند.</i>" % uid,
+    ok, res = await api(bot, "sendMessage", _lang=lang, chat_id=cid, text=_plain_text(text) + "\n\n<i>این پنل فقط برای %s کار می‌کند.</i>" % uid,
                         parse_mode="HTML", reply_markup=_plain_kb(kb), disable_notification=True)
     if ok and isinstance(res, dict) and res.get("message_id"):
         new["mid"] = res["message_id"]
@@ -1562,6 +1571,16 @@ async def handle_text(m):
         txt, kb = await page_help(bot, cid, u.id, q=mt.group(2) if mt else None)
         await show(bot, cid, u.id, txt, kb, page="h", home="h")
         return True
+    mt = PREVIEW_RX.match(tx)
+    if mt:                                             # rev 23: how the settings panel reads in English / Pashto, without switching the group
+        role = await role_of(bot, cid, u.id)
+        if role is None:
+            return False
+        await APP["_del"](bot, cid, m.message_id)
+        lg = "en" if mt.group(2).lower() in ("انگلیسی", "english") else "ps"
+        txt, kb = await page_settings(bot, cid, u.id)
+        await show(bot, cid, u.id, txt, kb, page="s", home="s", lang=lg)
+        return True
     if SET_RX.match(tx):
         role = await role_of(bot, cid, u.id)
         if role is None:
@@ -1734,8 +1753,47 @@ async def handle_text(m):
 
 
 # ---------------- install ----------------
+def _install_i18n(app):
+    """rev 23: notices and callback answers of every module are translated for Pashto / English groups"""
+    import wi18n
+    orig = app["notice"]
+
+    async def notice(bot, cid, text, after=20, **kw):   # WK_I18N
+        try:
+            text = await wi18n.tr(text, wi18n.lang_of(cid))
+        except Exception as e:
+            _log("i18n notice: %s" % e)
+        return await orig(bot, cid, text, after, **kw)
+    if not getattr(orig, "_wk_i18n", False):
+        notice._wk_i18n = True
+        app["notice"] = notice
+    try:
+        from aiogram.types import CallbackQuery
+        oa = CallbackQuery.answer
+        if not getattr(oa, "_wk_i18n", False):
+            async def answer(self, text=None, show_alert=None, **kw):
+                if text:
+                    try:
+                        cid = self.message.chat.id if getattr(self, "message", None) is not None else None
+                        text = await wi18n.tr(text, wi18n.lang_of(cid))
+                    except Exception as e:
+                        _log("i18n answer: %s" % e)
+                return await oa(self, text=text, show_alert=show_alert, **kw)
+            answer._wk_i18n = True
+            CallbackQuery.answer = answer
+    except Exception as e:
+        _log("i18n answer patch: %s" % e)
+
+
 def install(dp, app):
     APP.update(app)
+    try:
+        import wi18n, sys
+        wi18n.install(app, sys.modules[__name__])
+        _install_i18n(app)
+        APP["notice"] = app["notice"]
+    except Exception as e:
+        _log("i18n install: %s" % e)
     _tables()
     _patch_enforcement(app)
     if app.get("BOT") is not None:
