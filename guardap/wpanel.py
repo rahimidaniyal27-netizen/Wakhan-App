@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 24
+PANEL_REV = 25
 import asyncio
 import copy
 import html
@@ -1821,6 +1821,11 @@ def install(dp, app):
     except Exception as e:
         _log("review install: %s" % e)
     try:
+        import wkhyper, sys
+        wkhyper.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("hyper install: %s" % e)
+    try:
         import wlog, sys
         wlog.install(app, sys.modules[__name__])
     except Exception as e:
@@ -2103,6 +2108,17 @@ def install(dp, app):
                     await wshield.on_callback(q)
                 except Exception as e:
                     _log("shield cb: %s" % e)
+                    try:
+                        await q.answer("خطا؛ دوباره امتحان کن.")
+                    except Exception:
+                        pass
+                return None
+            if q is not None and (q.data or "").startswith("wp:Y:"):
+                try:
+                    import wkhyper
+                    await wkhyper.on_callback(q)
+                except Exception as e:
+                    _log("hyper cb: %s" % e)
                     try:
                         await q.answer("خطا؛ دوباره امتحان کن.")
                     except Exception:

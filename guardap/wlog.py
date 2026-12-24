@@ -111,6 +111,23 @@ def line(cid, uid, kind, detail):
                 return None      # the review card already shows it
         except Exception:
             pass
+    if k.startswith("hv:") or k.startswith("hvreview:"):
+        try:
+            import wkhyper
+            if k.startswith("hv:") and time.time() - wkhyper.RECENT.get((cid, uid), 0) < 120 and not (det or "").startswith("manual"):
+                return None      # the hyper card already shows it
+            cat = k.split(":")[1] if ":" in k else ""
+            fa = wkhyper.FA.get(cat, cat)
+            ic = wkhyper.ICON.get(cat, ("shield", "🛡"))
+            if k.startswith("hvreview:"):
+                what = {"ok": "درست بود", "no": "اشتباه بود", "clean": "سالم بود"}.get(k.split(":")[1], k)
+                tgt = det.split(":")[-1] if det else ""
+                return "prot", "%s <b>بازبینی هایپر ویژن (%s): %s</b> — %s · توسط %s" % (P.E("stats", "👁"), _h(wkhyper.FA.get(det.split(":")[0], "")), what, _who(cid, int(tgt)) if tgt.isdigit() else "", who)
+            act = (det or "").split(":")[0]
+            act_fa = {"delete": "پاک شد", "warn": "پاک شد + اخطار", "mute": "پاک شد + سکوت", "ban": "پاک شد + بن", "manual": "با دست پاک شد"}.get(act, "پاک شد")
+            return "prot", "%s <b>هایپر ویژن — %s: %s</b> — %s" % (P.E(*ic), fa, act_fa, who)
+        except Exception:
+            return "prot", "%s <b>هایپر ویژن</b> — %s" % (P.E("shield", "🛡"), who)
     if k.startswith("review:"):
         return "prot", "%s <b>بازبینی پورن: %s</b> — %s · توسط %s" % (E("antiporn", "🔞"), "درست بود" if k.endswith("ok") else "اشتباه بود",
                                                                       _who(cid, int(det)) if det.isdigit() else "", who)

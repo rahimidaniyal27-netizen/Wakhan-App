@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 10
+MINI_REV = 11
 import asyncio
 import html
 import json
@@ -18,6 +18,7 @@ P = None             # wpanel
 HTML = None
 
 # ---- the settings model: section -> items. type: t (switch) · c (choice) · r (range) · x (text) · L (locks) · A (admins) · S (stats)
+HV_OPTS = [("delete", "پاک"), ("review", "بررسی"), ("punish", "پاک+مجازات"), ("off", "خاموش")]
 MODEL = [
     ("quick", "حالت سریع", "zap", [
         ("preset", "c", "پیش‌تنظیم", "همهٔ قفل‌ها و محافظت‌ها را یک‌جا تنظیم می‌کند", None, [("calm", "آرام"), ("normal", "معمولی"), ("open", "باز")]),
@@ -29,6 +30,17 @@ MODEL = [
         ("porn_text", "t", "فیلتر متن پورن", "", 1),
         ("graphic_violence", "t", "ضد خشونت و خون", "", 1),
         ("link_check", "t", "بررسی کانال لینک‌ها", "لینک کانال پورن پاک می‌شود، حتی وقتی لینک آزاد است", 1),
+    ]),
+    ("hyper", "هایپر ویژن", "eye", [
+        ("hyper", "t", "هایپر ویژن", "خون، خشونت، مواد، اسلحه و… در عکس، ویدیو، گیف و استیکر — روی خود سرور. «پاک+مجازات» = همان مجازات ضد پورن", 1),
+        ("hv_gore", "c", "خون و جسد", "", "delete", HV_OPTS),
+        ("hv_violence", "c", "خشونت و نزاع", "", "delete", HV_OPTS),
+        ("hv_drugs", "c", "مواد مخدر", "چرس، تریاک، هیروئین، شیشه، سرنگ — نه سیگار و چلم", "delete", HV_OPTS),
+        ("hv_child", "c", "خشونت علیه کودک", "محتوای جنسی کودک همیشه پاک و بن می‌شود، با هشدار به مالک", "punish", HV_OPTS),
+        ("hv_animal", "c", "آزار حیوان", "اول «بررسی» بماند تا دقتش روی گروپ تو معلوم شود", "review", HV_OPTS),
+        ("hv_weapon", "c", "اسلحه", "گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»", "review", HV_OPTS),
+        ("hv_hate", "c", "نماد نفرت و تروریستی", "صلیب شکسته، پرچم داعش، KKK", "delete", HV_OPTS),
+        ("hv_selfharm", "c", "خودآزاری", "بی‌سروصدا پاک می‌شود", "delete", HV_OPTS),
     ]),
     ("admins", "ادمین‌ها و خیانت", "shield", [
         ("abm", "t", "ضد خیانت", "اخراج یا سکوت دسته‌جمعی: اول هشدار به مالک، بعد عزل", 1),
@@ -311,6 +323,8 @@ async def api_group(req):
                     d["v"] = 24 if s.get("newbie_h") is None else int(s.get("newbie_h"))
                 elif k == "stats_auto":
                     d["v"] = int(s.get("stats_auto") or 0)
+                elif k in ("hv_gore", "hv_violence") and not int(s.get("graphic_violence", 1) or 0):
+                    d["v"] = "off"
                 else:
                     d["v"] = s.get(k, default)
                 d["opts"] = [[a, await _t(b, lang)] for a, b in opts]
@@ -407,7 +421,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "help_reply": "ریپلای", "help_all": "همه", "help_more": "همهٔ {t}", "help_results": "{n} نتیجه", "help_sub_tab": "تب اشتراک", "help_cmds": "{n} دستور",
       "timeline": "خط زمان", "timeline_hint": "هر کاری که ربات و مدیران کردند", "queue": "صف بررسی", "queue_hint": "منتظر تصمیم تو", "member": "عضو", "member_hint": "جستجو و کارت عضو",
       "tl_all": "همه", "tl_more": "قدیمی‌تر", "tl_empty": "در این بازه چیزی ثبت نشده", "undo": "برگرداندن", "undone": "برگردانده شد",
-      "q_joins": "درخواست ورود", "q_reports": "گزارش اعضا", "q_cases": "ضد خیانت", "q_empty": "صف خالی است — چیزی منتظر تو نیست", "approve": "تأیید", "decline": "رد", "decline_ban": "رد و بن",
+      "q_joins": "درخواست ورود", "q_reports": "گزارش اعضا", "q_cases": "ضد خیانت", "q_vision": "هایپر ویژن — مشکوک", "v_del": "پاک کن", "v_ok": "درست است", "v_conf": "اطمینان", "q_empty": "صف خالی است — چیزی منتظر تو نیست", "approve": "تأیید", "decline": "رد", "decline_ban": "رد و بن",
       "r_del": "پاک", "r_warn": "اخطار", "r_mute": "سکوت 1 ساعت", "r_ban": "بن", "r_ignore": "نادیده", "r_false": "گزارش بیجا", "reporters": "{n} نفر گزارش دادند", "open_msg": "دیدن پیام",
       "c_soft": "هشدار", "c_hard": "عزل خودکار", "c_kind_mute": "سکوت دسته‌جمعی", "c_kind_ban": "بن دسته‌جمعی", "c_kind_kick": "اخراج دسته‌جمعی", "c_ok": "کارش درست است", "c_dm": "عزلش کن", "c_un": "برگرداندن بن‌ها", "c_un_mute": "برگرداندن سکوت‌ها",
       "no_user": "بی‌یوزرنیم", "mem_search": "آیدی عددی، @یوزرنیم یا نام", "mem_none": "کسی پیدا نشد", "mem_pick": "کدام؟", "mem_msgs": "پیام 7 / 30 روز", "mem_warns": "اخطار", "mem_xp": "امتیاز",
@@ -530,6 +544,7 @@ HELP_TOPICS = [
     ]),
     ("p", "محافظت", "shield", "سطح و مجازات ضد پورن و فلود را از «محافظت» همین اپ با کلید عوض کن", [
         {"c": "ضد پورن روشن", "d": "عکس، ویدیو، گیف، استیکر، متن و لینک پورن پاک می‌شود", "x": ["ضد پورن خاموش"], "r": "حق تنظیمات"},
+        {"c": "هایپر ویژن", "d": "روی همین سرور خون و جسد، خشونت، مواد مخدر، اسلحه، آزار حیوان، خشونت علیه کودک، نماد نفرت و خودآزاری را در عکس، ویدیو، گیف و استیکر می‌شناسد. سیگار، چلم، ویپ و نسوار پاک نمی‌شود. برای هر دسته جدا تعیین می‌کنی: بررسی (کارت به کانال لاگ یا پیوی مالک)، پاک، اخطار، سکوت، بن یا خاموش. موارد مشکوک به «صف بررسی» می‌روند", "x": ["بررسی = ربات پاک نمی‌کند، مدیر تصمیم می‌گیرد"], "r": "حق تنظیمات"},
         {"c": "ضد فلود روشن", "d": "هر محافظت را با «روشن / خاموش» می‌زنی", "x": ["ضد تبچی روشن", "ضد حمله روشن", "ضد خیانت روشن", "کپچا روشن", "ضد فحش روشن", "ضد مواد روشن", "لیست سیاه روشن"], "r": "حق تنظیمات"},
         {"c": "امنیت", "d": "وضعیت امنیت گروپ در یک نگاه"},
         {"c": "پشتیبان گروپ", "d": "نام، توضیح، عکس، اجازه‌ها، ادمین‌ها و سنجاق؛ هر روز خودکار", "x": ["بازگردانی"], "r": "مالک"},
@@ -587,7 +602,7 @@ HELP_TOPICS = [
     ]),
 ]
 HELP_TOP = ["سکوت", "بن", "اخطار", "قفل لینک", "ترفیع", "خوش‌آمد", "نجوا", "تگ"]
-HELP_MAP = {"quick": "l", "porn": "p", "admins": "r", "join": "p", "spam": "l", "warn": "m", "modes": "l", "xp": "f", "replies": "w", "lists": "m",
+HELP_MAP = {"quick": "l", "porn": "p", "hyper": "p", "admins": "r", "join": "p", "spam": "l", "warn": "m", "modes": "l", "xp": "f", "replies": "w", "lists": "m",
             "report": "w", "lang": "t"}
 _HELP = {}
 
@@ -801,6 +816,7 @@ def _queue_n(cid):
     with B.db() as c:
         for q, args in (("select count(*) from wk_join where chat_id=? and state in ('manual','open') and ts>=?", (cid, now - 2 * 86400)),
                         ("select count(*) from wk_report where chat_id=? and status='open'", (cid,)),
+                        ("select count(*) from wk_review where chat_id=? and status='gray' and action like 'hv:%' and ts>=?", (cid, now - 7 * 86400)),
                         ("select state from wk_abm_case where chat_id=? and ts>=?", (cid, now - 86400))):
             try:
                 if q.startswith("select state"):
@@ -870,7 +886,16 @@ async def api_queue(req):
                           "can": role in ("developer", "owner")})
     except Exception as e:
         _log("queue cases: %s" % e)
-    return J({"joins": joins, "reports": reports, "cases": cases, "n": len(joins) + len(reports) + len(cases)})
+    vision = []
+    try:
+        import wkhyper
+        for it in wkhyper.pending(cid):
+            hm, day, _iso = _when(cid, int(it["ts"]), now)
+            it.update(t=hm, day=day, can=bool(role) and ("purge" in rights or boss))
+            vision.append(it)
+    except Exception as e:
+        _log("queue vision: %s" % e)
+    return J({"joins": joins, "reports": reports, "cases": cases, "vision": vision, "n": len(joins) + len(reports) + len(cases) + len(vision)})
 
 
 NEED_R = {"del": "purge", "warn": "warn", "mute": "mute", "ban": "ban", "ignore": "", "false": ""}
@@ -968,6 +993,24 @@ async def api_queue_act(req):
         except Exception as e:
             _log("queue report refresh: %s" % e)
         return J({"ok": True})
+    if kind == "vision":
+        import wkhyper
+        try:
+            rid = int(d.get("id"))
+        except Exception:
+            raise web.HTTPBadRequest()
+        row = wkhyper._row(rid)
+        if not row or row["chat_id"] != cid or not (row.get("action") or "").startswith("hv:"):
+            return J({"ok": False, "error": "gone"}, 400)
+        if act not in ("del", "ok"):
+            return J({"ok": False, "error": "bad_action"}, 400)
+        if not role or not ("purge" in rights or boss):
+            raise web.HTTPForbidden()
+        if row["status"] != "gray":
+            return J({"ok": False, "error": "done"}, 400)
+        actor = type("U", (), {"id": uid, "first_name": u.get("first_name", "")})()
+        okd, note = await wkhyper.decide(bot, rid, act, actor)
+        return J({"ok": bool(okd), "note": note})
     if kind == "case":
         import wbetray, wrank
         try:
@@ -1260,7 +1303,7 @@ async def api_member_act(req):
 
 
 # ---------------- api: 30-day analytics ----------------
-PROT_KINDS = ("porn", "lockp", "lock:", "edit:", "word", "drug", "flood", "tabchi", "gban", "raid", "newbie:")
+PROT_KINDS = ("porn", "lockp", "lock:", "edit:", "word", "drug", "flood", "tabchi", "gban", "raid", "newbie:", "hv:", "hvreview:")
 
 
 def _is_removed(k):
@@ -2434,7 +2477,11 @@ async def api_set(req):
     if k == "game_daily" and val == -1:
         P._apply(cid, uid, "بازی روز: خاموش", lambda s_: s_.__setitem__("game_daily", None))
         return J({"ok": True, "v": -1})
-    P._apply(cid, uid, "%s = %s" % (label, val if not isinstance(val, list) else len(val)), lambda s_: s_.__setitem__(k, val))
+    def _put(s_):
+        s_[k] = val
+        if k in ("hv_gore", "hv_violence") and val != "off" and not int(s_.get("graphic_violence", 1) or 0):
+            s_["graphic_violence"] = 1
+    P._apply(cid, uid, "%s = %s" % (label, val if not isinstance(val, list) else len(val)), _put)
     return J({"ok": True, "v": ", ".join(val) if isinstance(val, list) else val})
 
 
