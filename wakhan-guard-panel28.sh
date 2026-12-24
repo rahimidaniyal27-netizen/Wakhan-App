@@ -67,6 +67,12 @@ _wp = sorted(set(_re.findall(r"[\"'](w[a-z_]*photo[a-z_]*|welcome_[a-z_]*)[\"']"
 print("PF welcome_keys=" + (",".join(_wp) or "none"))
 _dt = [t for t in _t if "daily" in t or "sched" in t or "msg" in t]
 print("PF daily_tables=" + (",".join(sorted(_dt)) or "none") + " cols=" + ";".join("%s(%s)" % (t, ",".join(r[1] for r in _c.execute("pragma table_info(%s)" % t))) for t in sorted(_dt)[:3]))
+_pl = [l.strip()[:150] for l in _src.split("\n") if "pcmsg" in l][:14]
+for _i, _l in enumerate(_pl):
+    print("PF pcmsg%d=%s" % (_i, _l))
+hp = wmini._help_items()
+print("PF help=" + ("OK" if len(hp) == 8 and sum(1 for x in hp for it in x["items"] if it.get("c")) >= 60 else "FAIL"))
+print("PF url=" + wmini.app_url())
 PYF
 )
 while IFS= read -r l; do say "$l"; done <<< "$PF"
