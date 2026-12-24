@@ -10,7 +10,7 @@ How it plugs in:
     gets the SigLIP2 scores (keys __HV_<cat>__ in the same score dict nsfw.py caches), at most HV_PER_MEDIA frames per media.
   * branch(bot, m, g, med) — the 4th branch of bot.media_pipeline (patch_hyper.py): waits for nsfw.check (shared, cached),
     reads the cached scores, decides per the group's hv_* settings and acts (review card / delete / warn / mute / ban).
-  * on_callback(q) — «wp:Y:» buttons on the review cards (log channel): پاک کن / درست است / اشتباه بود.
+  * on_callback(q) — «wp:Y:» buttons on the review cards (log channel): پاک کن / سالم است (grey) · درست بود / اشتباه بود (removed).
 Settings per group (g["s"]): hv_gore, hv_violence, hv_child, hv_animal, hv_drugs, hv_weapon, hv_hate, hv_selfharm
   each one of off / review / delete / punish (punish = delete + the group's porn_action) (defaults below). The legacy «graphic_violence» switch turns
   gore + violence off when it is 0, so old groups behave as before.
@@ -18,13 +18,21 @@ Settings per group (g["s"]): hv_gore, hv_violence, hv_child, hv_animal, hv_drugs
 import asyncio, html, json, logging, os, re, threading, time
 import numpy as np
 
-HYPER_REV = 1
+HYPER_REV = 2
 log = logging.getLogger("wakhan.hyper")
 APP = {}
 P = None
 DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(DIR, "models", "siglip2v.onnx")
 TEXT = os.path.join(DIR, "models", "hv_text.npz")
+MODEL_SO = os.path.join(DIR, "models", "siglip2so.onnx")          # stage 2: SigLIP2 so400m (second opinion before any automatic removal)
+TEXT_SO = os.path.join(DIR, "models", "hv_text_so400m.npz")
+T_SO = {"gore": .80, "violence": .85, "child_abuse": .85, "animal_abuse": .90, "drugs": .80, "weapon": .85, "hate": .85, "selfharm": .85}
+SO_FRAMES = 2                         # the second opinion looks at the 2 most suspicious frames
+MEM_SIM = .92                         # cosine to a remembered decision that counts as «the same picture»
+TILE_MIN = .12                        # full-frame hint that is worth a closer look in 5 crops (4 quarters + centre)
+TILES_PER_MEDIA = 2                   # at most this many frames of one media get the crop pass
+EMB_KEEP = 4000                       # frame embeddings kept in RAM for cards / memory
 SIZE = 256
 SCALE = 100.0
 HV_PER_MEDIA = 6                      # SigLIP2 looks at most at this many frames of one media (nsfw scan order spreads them)
@@ -54,11 +62,15 @@ NOTICE = {
     "selfharm": None,                                                   # quietly
     "child_sexual": {"fa": "🚫 پیام پاک شد و فرستنده بن شد.", "ps": "🚫 پیغام ړنګ او لېږونکی بن شو.", "en": "🚫 Message removed; sender banned."},
 }
-_S = {"sess": None, "txt": None, "ready": None}
+_S = {"sess": None, "txt": None, "ready": None, "so": None, "txt_so": None, "so_ready": None}
+EMBS = {}                             # eid -> base embedding (float32[768]) of a scored frame
+_EID = [0]
+_MEM = {"loaded": False, "scope": np.zeros(0, np.int64), "bad": np.zeros(0, bool), "cat": [], "emb": np.zeros((0, 768), np.float32)}
+_MEM_LOCK = threading.Lock()
 _LOCK = threading.Lock()
 _RUN = threading.Lock()
 _TL = threading.local()
-STATS = {"frames": 0, "skipped_budget": 0, "errors": 0, "media": 0, "acted": 0, "review": 0}
+STATS = {"frames": 0, "skipped_budget": 0, "errors": 0, "media": 0, "acted": 0, "review": 0, "so_runs": 0, "so_vetoed": 0, "mem_clean": 0, "mem_bad": 0, "text_boost": 0, "tiled": 0}
 RECENT = {}          # (cid, uid) -> ts of the last hyper card (wlog skips the duplicate line)
 
 
@@ -100,19 +112,179 @@ def _prep(path):
     return a.transpose(2, 0, 1)[None]
 
 
-def analyse(path):
-    """-> {"gore": mass, ..., "tobacco": mass, "top": best prompt} for one image file (never raises to the caller)"""
-    names, vecs, pos, tob = _S["txt"]
-    x = _prep(path)
+def _embed_arr(x):
     with _RUN:
         e = _S["sess"].run(["pooler_output"], {"pixel_values": x})[0][0].astype(np.float32)
-    e /= (np.linalg.norm(e) + 1e-8)
+    return e / (np.linalg.norm(e) + 1e-8)
+
+
+def _score(e, txt):
+    names, vecs, pos, tob = txt
     sim = vecs @ e
     z = SCALE * sim; z -= z.max(); p = np.exp(z); p /= p.sum()
     out = {c: float(p[pos[c]].sum()) for c in CATS}
     out["tobacco"] = float(p[tob].sum())
     out["topi"] = float(int(np.argmax(sim)))        # index into the prompt list (numbers only: nsfw.aggregate() takes max over every key)
     return out
+
+
+def tile_boxes(w, h):
+    ox, oy = int(w * 0.1), int(h * 0.1)
+    return [(0, 0, w // 2 + ox, h // 2 + oy), (w // 2 - ox, 0, w, h // 2 + oy), (0, h // 2 - oy, w // 2 + ox, h), (w // 2 - ox, h // 2 - oy, w, h),
+            (int(w * 0.2), int(h * 0.2), int(w * 0.8), int(h * 0.8))]
+
+
+def _rgb(im):
+    from PIL import Image
+    if im.mode in ("RGBA", "LA", "P"):
+        rgba = im.convert("RGBA"); bg = Image.new("RGBA", rgba.size, "white"); bg.alpha_composite(rgba); im = bg
+    return im.convert("RGB")
+
+
+def _arr(im):
+    from PIL import Image
+    a = (np.asarray(im.resize((SIZE, SIZE), Image.BILINEAR), np.float32) / 255.0 - 0.5) / 0.5
+    return a.transpose(2, 0, 1)[None]
+
+
+def analyse(path, tiles=False):
+    """-> {"gore": mass, ..., "tobacco": mass, "topi": prompt index, "eid": embedding id} for one image file.
+    With tiles=True (only when the full frame already hints at something) also "t_<cat>" = best crop mass and "tbox" = crop index."""
+    from PIL import Image
+    im = _rgb(Image.open(path))
+    e = _embed_arr(_arr(im))
+    out = _score(e, _S["txt"])
+    _EID[0] += 1
+    EMBS[_EID[0]] = e
+    while len(EMBS) > EMB_KEEP:
+        EMBS.pop(next(iter(EMBS)))
+    out["eid"] = float(_EID[0])
+    if tiles and max(out[c] for c in ORDER) >= TILE_MIN:
+        best = {c: 0.0 for c in ORDER}; best_box = 0; best_val = 0.0
+        for j, box in enumerate(tile_boxes(*im.size)):
+            d = _score(_embed_arr(_arr(im.crop(box))), _S["txt"])
+            for c in ORDER:
+                if d[c] > best[c]:
+                    best[c] = d[c]
+            v = max(d[c] for c in ORDER)
+            if v > best_val:
+                best_val, best_box = v, j
+        for c in ORDER:
+            out["t_" + c] = best[c]
+        out["tbox"] = float(best_box)
+        STATS["tiled"] += 1
+    return out
+
+
+def ready_so():
+    """stage-2 model, loaded once (lazy, in the warm thread); False when the files are not installed"""
+    if _S["so_ready"] is not None:
+        return _S["so_ready"]
+    with _LOCK:
+        if _S["so_ready"] is not None:
+            return _S["so_ready"]
+        try:
+            import onnxruntime as ort
+            if not (os.path.isfile(MODEL_SO) and os.path.isfile(TEXT_SO)):
+                raise FileNotFoundError("siglip2so.onnx / hv_text_so400m.npz")
+            z = np.load(TEXT_SO)
+            names, vecs, kind = [str(x) for x in z["names"]], z["vecs"].astype(np.float32), [str(x) for x in z["kind"]]
+            pos = {c: np.array([i for i, k in enumerate(kind) if k == "pos:" + c], np.int64) for c in CATS}
+            tob = np.array([i for i, k in enumerate(kind) if k == "neg:tobacco"], np.int64)
+            _S["txt_so"] = (names, vecs, pos, tob)
+            o = ort.SessionOptions(); o.intra_op_num_threads = max(1, min(4, os.cpu_count() or 1)); o.inter_op_num_threads = 1
+            o.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            _S["so"] = ort.InferenceSession(MODEL_SO, o, providers=["CPUExecutionProvider"])
+            _S["so"].run(["pooler_output"], {"pixel_values": np.zeros((1, 3, SIZE, SIZE), np.float32)})
+            _S["so_ready"] = True
+            log.info("hyper vision second opinion ready (siglip2 so400m)")
+        except Exception as exc:  # noqa: BLE001
+            _S["so_ready"] = False
+            log.warning("hyper second opinion unavailable: %s %s", type(exc).__name__, str(exc)[:80])
+    return _S["so_ready"]
+
+
+def analyse_so(data, box=None):
+    """stage 2 on raw image bytes (optionally one of the 5 crops) -> category masses from the big model (same prompt bank)"""
+    import io
+    from PIL import Image
+    names, vecs, pos, tob = _S["txt_so"]
+    im = _rgb(Image.open(io.BytesIO(data)))
+    if box is not None:
+        im = im.crop(tile_boxes(*im.size)[int(box) % 5])
+    x = _arr(im)
+    with _RUN:
+        e = _S["so"].run(["pooler_output"], {"pixel_values": x})[0][0].astype(np.float32)
+    e /= (np.linalg.norm(e) + 1e-8)
+    sim = vecs @ e
+    z = SCALE * sim; z -= z.max(); p = np.exp(z); p /= p.sum()
+    out = {c: float(p[pos[c]].sum()) for c in CATS}
+    out["tobacco"] = float(p[tob].sum())
+    STATS["so_runs"] += 1
+    return out
+
+
+# ---------------- memory of human decisions (cosine on base embeddings) ----------------
+def _mem_tables():
+    with APP["db"]() as c:
+        c.execute("create table if not exists wk_hv_mem(id integer primary key autoincrement, scope integer, label text, cat text, emb blob, ts integer, actor integer)")
+
+
+def mem_load():
+    if _MEM["loaded"]:
+        return
+    with _MEM_LOCK:
+        if _MEM["loaded"]:
+            return
+        try:
+            with APP["db"]() as c:
+                rows = c.execute("select scope, label, cat, emb from wk_hv_mem order by id desc limit 20000").fetchall()
+            if rows:
+                _MEM["scope"] = np.array([int(r[0]) for r in rows], np.int64)
+                _MEM["bad"] = np.array([r[1] == "bad" for r in rows], bool)
+                _MEM["cat"] = [r[2] or "" for r in rows]
+                _MEM["emb"] = np.stack([np.frombuffer(r[3], np.float16).astype(np.float32) for r in rows])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("hyper memory load: %s", type(exc).__name__)
+        _MEM["loaded"] = True
+
+
+def mem_add(scope, label, cat, emb, actor):
+    """remember one frame embedding as bad:<cat> or clean for a group (scope=cid) or everywhere (scope=0)"""
+    try:
+        e = np.asarray(emb, np.float32)
+        if e.shape != (768,):
+            return False
+        mem_load()
+        with APP["db"]() as c:
+            c.execute("insert into wk_hv_mem(scope, label, cat, emb, ts, actor) values(?,?,?,?,?,?)", (int(scope), label, cat or "", e.astype(np.float16).tobytes(), int(time.time()), int(actor or 0)))
+        with _MEM_LOCK:
+            _MEM["scope"] = np.concatenate([[int(scope)], _MEM["scope"]]).astype(np.int64)
+            _MEM["bad"] = np.concatenate([[label == "bad"], _MEM["bad"]]).astype(bool)
+            _MEM["cat"] = [cat or ""] + _MEM["cat"]
+            _MEM["emb"] = np.concatenate([e[None], _MEM["emb"]]) if len(_MEM["emb"]) else e[None].copy()
+        return True
+    except Exception as exc:  # noqa: BLE001
+        log.warning("hyper memory add: %s", type(exc).__name__)
+        return False
+
+
+def mem_lookup(emb, cid):
+    """-> (clean_sim, bad_sim, bad_cat) against this group's and the global memory"""
+    mem_load()
+    if not len(_MEM["emb"]):
+        return 0.0, 0.0, ""
+    e = np.asarray(emb, np.float32)
+    ok = (_MEM["scope"] == int(cid)) | (_MEM["scope"] == 0)
+    if not ok.any():
+        return 0.0, 0.0, ""
+    sims = _MEM["emb"][ok] @ e
+    bad = _MEM["bad"][ok]; cats = [c for c, k in zip(_MEM["cat"], ok) if k]
+    clean_sim = float(sims[~bad].max()) if (~bad).any() else 0.0
+    if bad.any():
+        j = int(np.argmax(np.where(bad, sims, -1)))
+        return clean_sim, float(sims[j]), cats[j]
+    return clean_sim, 0.0, ""
 
 
 def prompt_name(i):
@@ -124,6 +296,7 @@ def prompt_name(i):
 
 def begin():
     _TL.left = HV_PER_MEDIA
+    _TL.tiles = TILES_PER_MEDIA
 
 
 def enrich(path, out):
@@ -136,7 +309,10 @@ def enrich(path, out):
         return out
     _TL.left = left - 1
     try:
-        hv = analyse(path)
+        tl = getattr(_TL, "tiles", TILES_PER_MEDIA)
+        hv = analyse(path, tiles=tl > 0)
+        if "tbox" in hv:
+            _TL.tiles = tl - 1
         out = dict(out)
         for k, v in hv.items():
             out["__HV_%s__" % k] = float(v)
@@ -184,38 +360,120 @@ def _frames(scores):
     return fr
 
 
+def _frame_score(f, cat):
+    """delete-level score of one frame: the FULL frame only. Crops (tiles) never count towards removal — on the test sets a crop-lifted
+    score removed a photo of smuggled cigarette cartons as drugs; crops only raise the review level (see _agg)."""
+    return float(f.get("__HV_%s__" % cat, 0.0))
+
+
 def _agg(frames, cat):
-    """(review score = max over frames, delete score = 2nd best when 2+ frames were scored)"""
-    v = sorted((float(f.get("__HV_%s__" % cat, 0.0)) for f in frames), reverse=True)
+    """(review score = max over frames incl. crops, delete score = 2nd best when 2+ frames were scored)"""
+    hi = max([max(float(f.get("__HV_%s__" % cat, 0.0)), float(f.get("__HV_t_%s__" % cat, 0.0))) for f in frames] or [0.0])
+    v = sorted((_frame_score(f, cat) for f in frames), reverse=True)
     if not v:
         return 0.0, 0.0
-    return v[0], (v[1] if len(v) >= 2 else v[0])
+    return hi, (v[1] if len(v) >= 2 else v[0])
 
 
-def verdict(scores, s, porn_hit=False):
-    """-> None or {"cat","action","score","top","child"}; action is the group's setting or 'review' for the grey zone"""
+def _embs_of(frames):
+    out = []
+    for f in frames:
+        e = EMBS.get(int(f.get("__HV_eid__", 0) or 0))
+        if e is not None:
+            out.append(e)
+    return out
+
+
+def memory_says(frames, cid):
+    """-> ("clean", sim, "") / ("bad", sim, cat) / (None, 0, "") from remembered admin decisions"""
+    best = (None, 0.0, "")
+    for e in _embs_of(frames):
+        clean, bad, cat = mem_lookup(e, cid)
+        if bad >= MEM_SIM and bad >= clean and bad > best[1]:
+            best = ("bad", bad, cat)
+        elif clean >= MEM_SIM and clean > bad and clean > best[1] and best[0] != "bad":
+            best = ("clean", clean, "")
+    return best
+
+
+def verdict(scores, s, porn_hit=False, cid=0, text_cats=()):
+    """-> None or {"cat","action","score","top","child","sure"}; action is the group's setting or 'review' for the grey zone.
+    sure=True means no second opinion is needed (remembered decision)."""
     frames = _frames(scores)
     if not frames:
         return None
     child = max(float(f.get("__HV_child__", 0.0)) for f in frames)
     top = prompt_name(max(frames, key=lambda f: max(float(f.get("__HV_%s__" % c, 0.0)) for c in ORDER)).get("__HV_topi__", -1))
     if porn_hit and child >= CHILD_MIN and setting(s, "child_abuse") != "off":
-        return {"cat": "child_sexual", "action": "ban", "score": child, "top": top, "child": child}
+        return {"cat": "child_sexual", "action": "ban", "score": child, "top": top, "child": child, "sure": True}
+    kind, sim, mcat = memory_says(frames, cid) if cid else (None, 0.0, "")
+    if kind == "clean":
+        STATS["mem_clean"] += 1
+        return None
+    if kind == "bad" and mcat in KEY and setting(s, mcat) != "off":
+        STATS["mem_bad"] += 1
+        return {"cat": mcat, "action": setting(s, mcat), "score": sim, "top": "remembered decision", "child": child, "sure": True}
+    tob = max(float(f.get("__HV_tobacco__", 0.0)) for f in frames)
     best_review = None
     for cat in ORDER:
         act = setting(s, cat)
         if act == "off":
             continue
         hi, sure = _agg(frames, cat)
-        if sure >= T_DELETE[cat]:
-            if cat == "drugs" and max(float(f.get("__HV_tobacco__", 0.0)) for f in frames) >= TOBACCO_MAX:
+        t_del = T_DELETE[cat]
+        if cat in text_cats:                                   # the caption / text already names the thing: the picture needs less
+            t_del = min(t_del, T_REVIEW[cat] + .15)
+        if sure >= t_del:
+            if cat == "drugs" and tob >= TOBACCO_MAX:
                 act = "review"
             if cat == "child_abuse" and child < .20:
                 act = "review"
-            return {"cat": cat, "action": act, "score": sure, "top": top, "child": child}
+            return {"cat": cat, "action": act, "score": sure, "top": top, "child": child, "sure": False}
         if hi >= T_REVIEW[cat] and best_review is None:
-            best_review = {"cat": cat, "action": "review", "score": hi, "top": top, "child": child}
+            best_review = {"cat": cat, "action": "review", "score": hi, "top": top, "child": child, "sure": False}
     return best_review
+
+
+def _so_order(scores, n_images):
+    """frame index -> image index (classify_images scores images in nsfw.scan_order)"""
+    try:
+        import nsfw
+        order = list(nsfw.scan_order(n_images))
+    except Exception:
+        order = list(range(n_images))
+    return order
+
+
+async def second_opinion(bot, med, scores, cat):
+    """so400m on the most suspicious frames. -> (confirmed: bool|None, score). None = could not run (keeps the base decision as review)."""
+    if not ready_so():
+        return None, 0.0
+    try:
+        import nsfw
+        images = await nsfw.read_images(bot, med[0], med[1], med[2])
+    except Exception as exc:  # noqa: BLE001
+        log.info("hyper second opinion: media unreadable (%s)", type(exc).__name__)
+        return None, 0.0
+    frames = _frames(scores)
+    order = _so_order(scores, len(images))
+    ranked = sorted(range(len(frames)), key=lambda i: -_frame_score(frames[i], cat))[:SO_FRAMES]
+    best = 0.0
+    for i in ranked:
+        if i >= len(order) or order[i] >= len(images):
+            continue
+        data = images[order[i]]
+        try:                                               # the full frame only — the same view the evaluation measured
+            d = await asyncio.to_thread(analyse_so, data, None)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("hyper second opinion failed: %s", type(exc).__name__)
+            return None, 0.0
+        sc = float(d.get(cat, 0.0))
+        if cat == "drugs" and float(d.get("tobacco", 0.0)) >= TOBACCO_MAX:
+            sc = 0.0
+        best = max(best, sc)
+        if best >= T_SO[cat]:
+            return True, best
+    return False, best
 
 
 def child_risk(m):
@@ -231,6 +489,24 @@ def child_risk(m):
         return any(float(f.get("__HV_child__", 0.0)) >= CHILD_MIN for f in _frames(item[1]))
     except Exception:
         return False
+
+
+TEXT_RX = {
+    "drugs": re.compile(r"(تریاک|هیروئین|هروئین|شیشه\s*(?:فروش|موجود|داریم)|کرستال|کریستال|چرس|حشیش|بنگ|ماریجوانا|گل\s*(?:فروش|موجود)|کوکائین|متامفتامین|تابلت\s*ک|قرص\s*(?:ترامادول|ایکس)|نشه‌?یي|نشه\s*یی|opium|heroin|cocaine|meth|weed|hashish|marijuana)", re.I),
+    "weapon": re.compile(r"(تفنگ|تفنگچه|کلاشینکوف|کلاش|تپانچه|پستول|نارنجک|مرمی|فشنگ|کارتوس|اسلحه\s*(?:فروش|موجود|قیمت)|ماشیندار|وسله|ټوپک|ټوپنچه|pistol|rifle|ak-?47|glock|ammo)", re.I),
+}
+SALE_RX = re.compile(r"(فروش|قیمت|موجود|خرید|بفروش|پیوی|پی\s*وی|دایرکت|سفارش|ارسال|تماس|واتساپ|واتس\s*اپ|شماره|for\s*sale|price|dm\s*me)", re.I)
+
+
+def text_boost(text):
+    """categories the caption/text already names together with a selling or contact word"""
+    t = text or ""
+    if not t or not SALE_RX.search(t):
+        return ()
+    out = tuple(c for c, rx in TEXT_RX.items() if rx.search(t))
+    if out:
+        STATS["text_boost"] += 1
+    return out
 
 
 # ---------------- the pipeline branch ----------------
@@ -254,10 +530,20 @@ async def branch(bot, m, g, med):
         if not item:
             return False
         STATS["media"] += 1
-        v = verdict(item[1], s, porn_hit=bool(porn_hit) and APP["porn_on"](fresh))
+        tc = text_boost((getattr(m, "caption", None) or "") + " " + (getattr(m, "text", None) or ""))
+        v = verdict(item[1], s, porn_hit=bool(porn_hit) and APP["porn_on"](fresh), cid=fresh["id"], text_cats=tc)
+        if v and v["action"] != "review" and not v.get("sure") and v["cat"] != "child_sexual":
+            confirmed, so_score = await second_opinion(bot, med, item[1], v["cat"])
+            if confirmed is not True:                      # no automatic removal without the second opinion agreeing
+                STATS["so_vetoed"] += 1
+                v = dict(v, action="review", so=so_score, vetoed=confirmed is False)
+            else:
+                v = dict(v, so=so_score)
+            if not E.current(m):
+                return False
         try:
             import wmedia_review as review
-            review.trace(m, fresh, "hyper_result", cat=(v or {}).get("cat", "none"), score=round((v or {}).get("score", 0), 2))
+            review.trace(m, fresh, "hyper_result", cat=(v or {}).get("cat", "none"), score=round((v or {}).get("score", 0), 2), so=round((v or {}).get("so", 0) or 0, 2))
         except Exception:
             pass
         if not v:
@@ -389,13 +675,18 @@ def caption(d, title):
     try:
         extra = json.loads(d.get("keys") or "{}")
         if isinstance(extra, dict) and extra.get("score") is not None:
-            lines.append("%s اطمینان: <b>%d%%</b>" % (E("stats", "📊"), int(float(extra["score"]) * 100)))
+            so = float(extra.get("so") or 0)
+            lines.append("%s اطمینان: <b>%d%%</b>%s" % (E("stats", "📊"), int(float(extra["score"]) * 100), (" · نظر دوم: <b>%d%%</b>" % int(so * 100)) if so else ""))
         if isinstance(extra, dict) and extra.get("mid"):
             lines.append("%s <a href=\"%s\">دیدن پیام</a>" % (E("link", "🔗"), _link(d["chat_id"], int(extra["mid"]))))
     except Exception:
         pass
-    if d["status"] == "ok":
-        lines += ["", "✅ <b>درست بود</b> · توسط %s" % _h(d["actor"])]
+    if d["status"] == "gray":
+        lines += ["", "پیام پاک نشده — «پاک کن» حذفش می‌کند، «سالم است» آن را بی‌خطر ثبت می‌کند و ربات این را یاد می‌گیرد"]
+    elif d["status"] == "ok" and act == "review":
+        lines += ["", "✅ <b>سالم بود</b> · توسط %s" % _h(d["actor"]), "این رسانه در این گروپ دیگر گزارش نمی‌شود"]
+    elif d["status"] == "ok":
+        lines += ["", "✅ <b>پاک‌کردن درست بود</b> · توسط %s" % _h(d["actor"])]
     elif d["status"] == "no":
         lines += ["", "❌ <b>اشتباه بود</b> · توسط %s" % _h(d["actor"]), "✅ کار ربات برگشت و این رسانه در این گروپ دیگر پاک نمی‌شود"]
     elif d["status"] == "del":
@@ -407,10 +698,67 @@ def caption(d, title):
 
 def kb(d):
     if d["status"] == "gray":
-        return P.KB([[P.B("پاک کن", "wp:Y:del:%d" % d["id"], "danger", "trash"), P.B("درست است", "wp:Y:ok:%d" % d["id"], "success", "ok")]])
+        return P.KB([[P.B("پاک کن", "wp:Y:del:%d" % d["id"], "danger", "trash"), P.B("سالم است", "wp:Y:ok:%d" % d["id"], "success", "ok")]])
     if d["status"] == "open":
         return P.KB([[P.B("درست بود", "wp:Y:ok:%d" % d["id"], "success", "ok"), P.B("اشتباه بود", "wp:Y:no:%d" % d["id"], "danger", "no")]])
     return {"inline_keyboard": []}
+
+
+def frame_embs(med, cat, n=2):
+    """base embeddings (float16, base64) of the n most suspicious scored frames of this media — for the memory of decisions"""
+    import base64
+    try:
+        import nsfw
+        item = nsfw.CACHE.get((med[1], med[2], nsfw.REVISION)) if med else None
+        if not item:
+            return []
+        frames = _frames(item[1])
+        key = cat if cat in KEY else "child"
+        ranked = sorted(frames, key=lambda f: -float(f.get("__HV_%s__" % key, 0.0)))[:n]
+        out = []
+        for f in ranked:
+            e = EMBS.get(int(f.get("__HV_eid__", 0) or 0))
+            if e is not None:
+                out.append(base64.b64encode(np.asarray(e, np.float16).tobytes()).decode())
+        return out
+    except Exception:
+        return []
+
+
+def _embs_from_extra(extra):
+    import base64
+    out = []
+    for b in (extra.get("embs") or []) if isinstance(extra, dict) else []:
+        try:
+            e = np.frombuffer(base64.b64decode(b), np.float16).astype(np.float32)
+            if e.shape == (768,):
+                out.append(e)
+        except Exception:
+            pass
+    return out
+
+
+def _remember(cid, label, cat, extra, actor_user):
+    """feed the decision into the memory: bad decisions by staff count everywhere (scope 0), the rest for this group"""
+    try:
+        embs = _embs_from_extra(extra)
+        if not embs:
+            return 0
+        scope = cid
+        if label == "bad":
+            try:
+                import wstaff
+                if actor_user.id == APP.get("OWNER") or wstaff.is_staff(actor_user.id):
+                    scope = 0
+            except Exception:
+                scope = 0 if actor_user.id == APP.get("OWNER") else cid
+        n = 0
+        for e in embs:
+            n += 1 if mem_add(scope, label, cat, e, actor_user.id) else 0
+        return n
+    except Exception as exc:  # noqa: BLE001
+        log.warning("hyper remember: %s", type(exc).__name__)
+        return 0
 
 
 def _pick(m):
@@ -437,7 +785,8 @@ async def card(bot, m, g, med, v, status):
         u = m.from_user
         name = re.sub(r"[<>&]", "", u.first_name or "")[:28] or str(u.id)
         cat = v["cat"]
-        extra = {"score": round(float(v["score"]), 3), "mid": m.message_id, "top": (v.get("top") or "")[:60], "keys": [list(k) for k in __import__("wexceptions").media_keys(m)]}
+        extra = {"score": round(float(v["score"]), 3), "mid": m.message_id, "top": (v.get("top") or "")[:60], "keys": [list(k) for k in __import__("wexceptions").media_keys(m)],
+                 "so": round(float(v.get("so") or 0), 3), "embs": frame_embs(med, cat)}
         with APP["db"]() as c:
             rid = c.execute("insert into wk_review(chat_id, user_id, name, keys, uniq, action, ts, status, log_chat) values(?,?,?,?,?,?,?,?,?)",
                             (g["id"], u.id, name, json.dumps(extra), med[1] if med else "", "hv:%s:%s" % (cat, v["action"]), int(time.time()), status, ch or 0)).lastrowid
@@ -522,12 +871,13 @@ async def decide(bot, rid, act, actor_user):
     actor = re.sub(r"[<>&]", "", getattr(actor_user, "first_name", "") or "")[:28] or str(getattr(actor_user, "id", 0))
     now = int(time.time())
     if d["status"] == "gray" and act == "no":
-        act = "ok"                                       # grey card: «درست است» = clean
+        act = "ok"                                       # grey card: «سالم است» = clean
     if d["status"] == "gray" and act == "ok":
         new = "ok"
         with APP["db"]() as c:
             _clean(c, cid, keys, actor_user.id, now)
             c.execute("update wk_review set status=?, actor=? where id=?", ("ok", actor, d["id"]))
+        _remember(cid, "clean", cat, extra, actor_user)
         APP["logit"](cid, actor_user.id, "hvreview:clean", "%s:%d" % (cat, d["user_id"]))
     elif d["status"] == "gray" and act == "del":
         mid = int(extra.get("mid") or 0) if isinstance(extra, dict) else 0
@@ -540,12 +890,14 @@ async def decide(bot, rid, act, actor_user):
         with APP["db"]() as c:
             _label(c, cid, keys, "violence" if cat in ("gore", "violence", "child_abuse", "animal_abuse") else "sexual" if cat == "child_sexual" else cat, actor_user.id, now)
             c.execute("update wk_review set status=?, actor=? where id=?", ("del", actor, d["id"]))
+        _remember(cid, "bad", cat, extra, actor_user)
         APP["logit"](cid, actor_user.id, "hv:" + cat, "manual:%s" % ("deleted" if done else "already_gone"))
         new = "del"
     elif d["status"] == "open" and act == "ok":
         with APP["db"]() as c:
             _label(c, cid, keys, "violence" if cat in ("gore", "violence", "child_abuse", "animal_abuse") else "sexual" if cat == "child_sexual" else cat, actor_user.id, now)
             c.execute("update wk_review set status=?, actor=? where id=?", ("ok", actor, d["id"]))
+        _remember(cid, "bad", cat, extra, actor_user)
         APP["logit"](cid, actor_user.id, "hvreview:ok", "%s:%d" % (cat, d["user_id"]))
         new = "ok"
     elif d["status"] == "open" and act == "no":
@@ -565,6 +917,7 @@ async def decide(bot, rid, act, actor_user):
                 P.E("ok", "✅"), _h(d["name"]), "بنش برداشته شد." if a == "ban" else "سکوتش برداشته شد." if a == "mute" else "ببخشید."), 30)
         except Exception:
             pass
+        _remember(cid, "clean", cat, extra, actor_user)
         APP["logit"](cid, actor_user.id, "hvreview:no", "%s:%d" % (cat, d["user_id"]))
         new = "no"
     else:
@@ -614,7 +967,16 @@ def pending(cid, limit=30):
 
 
 def status():
-    return {"rev": HYPER_REV, "ready": _S["ready"], **STATS}
+    return {"rev": HYPER_REV, "ready": _S["ready"], "so_ready": _S["so_ready"], "memory": int(len(_MEM["emb"])), **STATS}
+
+
+def _warm():
+    ready()
+    try:
+        mem_load()
+    except Exception:
+        pass
+    ready_so()
 
 
 NEEDED = ("db", "group", "active", "porn_on", "logit", "punish", "notice", "name_of", "media_of", "unrestrict", "OWNER")
@@ -654,11 +1016,11 @@ def install(app, panel):
     APP.update(app)
     _fill_app()
     try:
-        _tables()
+        _tables(); _mem_tables()
     except Exception as e:
         panel._log("hyper tables: %s" % e)
     try:
         _wrap_vision()
     except Exception as e:
         panel._log("hyper wrap: %s" % e)
-    threading.Thread(target=ready, name="hyper-warm", daemon=True).start()
+    threading.Thread(target=_warm, name="hyper-warm", daemon=True).start()

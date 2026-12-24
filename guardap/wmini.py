@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 11
+MINI_REV = 12
 import asyncio
 import html
 import json
@@ -421,7 +421,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "help_reply": "ریپلای", "help_all": "همه", "help_more": "همهٔ {t}", "help_results": "{n} نتیجه", "help_sub_tab": "تب اشتراک", "help_cmds": "{n} دستور",
       "timeline": "خط زمان", "timeline_hint": "هر کاری که ربات و مدیران کردند", "queue": "صف بررسی", "queue_hint": "منتظر تصمیم تو", "member": "عضو", "member_hint": "جستجو و کارت عضو",
       "tl_all": "همه", "tl_more": "قدیمی‌تر", "tl_empty": "در این بازه چیزی ثبت نشده", "undo": "برگرداندن", "undone": "برگردانده شد",
-      "q_joins": "درخواست ورود", "q_reports": "گزارش اعضا", "q_cases": "ضد خیانت", "q_vision": "هایپر ویژن — مشکوک", "v_del": "پاک کن", "v_ok": "درست است", "v_conf": "اطمینان", "q_empty": "صف خالی است — چیزی منتظر تو نیست", "approve": "تأیید", "decline": "رد", "decline_ban": "رد و بن",
+      "q_joins": "درخواست ورود", "q_reports": "گزارش اعضا", "q_cases": "ضد خیانت", "q_vision": "هایپر ویژن — مشکوک", "v_del": "پاک کن", "v_ok": "سالم است", "v_conf": "اطمینان", "q_empty": "صف خالی است — چیزی منتظر تو نیست", "approve": "تأیید", "decline": "رد", "decline_ban": "رد و بن",
       "r_del": "پاک", "r_warn": "اخطار", "r_mute": "سکوت 1 ساعت", "r_ban": "بن", "r_ignore": "نادیده", "r_false": "گزارش بیجا", "reporters": "{n} نفر گزارش دادند", "open_msg": "دیدن پیام",
       "c_soft": "هشدار", "c_hard": "عزل خودکار", "c_kind_mute": "سکوت دسته‌جمعی", "c_kind_ban": "بن دسته‌جمعی", "c_kind_kick": "اخراج دسته‌جمعی", "c_ok": "کارش درست است", "c_dm": "عزلش کن", "c_un": "برگرداندن بن‌ها", "c_un_mute": "برگرداندن سکوت‌ها",
       "no_user": "بی‌یوزرنیم", "mem_search": "آیدی عددی، @یوزرنیم یا نام", "mem_none": "کسی پیدا نشد", "mem_pick": "کدام؟", "mem_msgs": "پیام 7 / 30 روز", "mem_warns": "اخطار", "mem_xp": "امتیاز",
