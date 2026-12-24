@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 9
+MINI_REV = 10
 import asyncio
 import html
 import json
@@ -435,7 +435,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "sc_time": "ساعت (مثلاً 09:00)", "sc_text": "متن پیام", "sc_add": "افزودن", "sc_full": "سقف 5 پیام پر است", "sc_none": "پیامی تنظیم نشده", "e_bad_time": "ساعت را مثل 09:00 بنویس", "e_no_text": "متن را بنویس", "e_full": "سقف پر است",
       "st_tool_black": "لیست سیاه", "bl_gban": "لیست سیاه", "bl_tabchi": "تبچی‌ها", "bl_add": "افزودن", "bl_reason": "دلیل (اختیاری)", "bl_ban_now": "همین حالا در گروپ‌های فعال هم بن شود", "bl_remove": "برداشتن",
       "bl_none": "خالی", "bl_hint_gban": "هر که اینجا باشد، در همهٔ گروپ‌های واخان هنگام ورود یا پیام بن می‌شود", "bl_hint_tabchi": "گرفته‌شده‌های ضد تبچی؛ برداشتن = آزاد در همه جا", "bl_until": "{d} روز", "bl_by": "توسط",
-      "bl_not_effective": "ثبت شد ولی تا راه‌اندازی دوبارهٔ ربات اثر نمی‌کند", "bl_banned_n": "در {n} گروپ بن شد", "e_protected": "روی سازنده و دستیارها نمی‌شود",
+      "bl_not_effective": "ثبت شد؛ تا 2 دقیقهٔ دیگر در همهٔ گروپ‌ها اثر می‌کند", "bl_banned_n": "در {n} گروپ بن شد", "e_protected": "روی سازنده و دستیارها نمی‌شود",
       "h_uptime": "روشن از", "h_hours": "{h} ساعت", "h_db": "دیتابیس", "h_ai": "کلید AI", "h_yes": "آماده", "h_no": "نیست", "h_acts": "کار 24 ساعت", "h_pending": "ورود منتظر", "h_reports": "گزارش باز", "h_stale": "پشتیبان کهنه", "h_rss": "حافظه", "h_i18n": "ترجمه‌های ذخیره", "health_ok": "همه چیز سر جایش است", "health_bad": "{n} مورد نیاز به توجه", "fix": "درست کن", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
 
 
@@ -1996,6 +1996,9 @@ def _gban_cache_touch(uid, add):
         try:
             if isinstance(v, set):
                 (v.add if add else v.discard)(uid)
+            elif isinstance(v, dict) and isinstance(v.get("s"), set):      # bot.py: GBAN = {"t": last_load, "s": {ids}} refreshed every 120 s
+                (v["s"].add if add else v["s"].discard)(uid)
+                v["t"] = 0
             elif isinstance(v, dict):
                 if add:
                     v[uid] = int(time.time())
