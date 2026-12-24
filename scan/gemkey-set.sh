@@ -16,15 +16,24 @@ out=()
 say(){ out+=("$1"); }
 finish(){ echo; echo "${Y}▼▼▼ از اینجا کپی کن ▼▼▼${N}"; printf '%s\n' "${out[@]}"; echo "${Y}▲▲▲ تا اینجا ▲▲▲${N}"; }
 trap finish EXIT
-[[ "$KEY" =~ ^AIza[A-Za-z0-9_-]{35}$ ]] || { say "${R}FAIL key shape wrong (len=${#KEY}, must start with AIza and be 39 chars) — nothing changed${N}"; exit 1; }
-CODE=$(WK_KEY="$KEY" "$PY" - <<'PYF'
+[[ "$KEY" =~ ^AIza[A-Za-z0-9_-]{35}$ ]] || [[ "$KEY" =~ ^AQ\.[A-Za-z0-9._-]{30,120}$ ]] || { say "${R}FAIL key shape wrong (len=${#KEY}; Google keys look like AIza… (39 chars) or AQ.… ) — nothing changed${N}"; exit 1; }
+MODEL=$(grep -E '^\s*(export\s+)?AI_MODEL\s*=' "$APP/.env" | tail -1 | sed -E 's/^[^=]*=//; s/^[[:space:]"'"'"']+//; s/[[:space:]"'"'"']+$//')
+CODE=$(WK_KEY="$KEY" WK_MODEL="$MODEL" "$PY" - <<'PYF'
 import os, json, urllib.request, urllib.error
 k = os.environ["WK_KEY"]
-req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=50", headers={"x-goog-api-key": k})
+model = os.environ.get("WK_MODEL") or "gemini-flash-lite-latest"
+body = json.dumps({"contents": [{"parts": [{"text": "Reply with the single word OK"}]}], "generationConfig": {"maxOutputTokens": 5}}).encode()
+req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model, data=body,
+                             headers={"x-goog-api-key": k, "Content-Type": "application/json"}, method="POST")
 try:
-    with urllib.request.urlopen(req, timeout=20) as r:
-        names = [m.get("name", "") for m in json.loads(r.read().decode()).get("models", [])]
-        print("200 lite=%s" % ("yes" if any("flash-lite" in n for n in names) else "no"))
+    with urllib.request.urlopen(req, timeout=25) as r:
+        d = json.loads(r.read().decode())
+        txt = ""
+        try:
+            txt = d["candidates"][0]["content"]["parts"][0]["text"].strip()[:20]
+        except Exception:
+            pass
+        print("200 model=%s reply=%r" % (model, txt))
 except urllib.error.HTTPError as e:
     try:
         err = json.loads(e.read().decode()).get("error", {})
