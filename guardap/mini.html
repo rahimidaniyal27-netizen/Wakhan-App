@@ -421,7 +421,8 @@ async function loadStaff() {
     '<div class="tile" onclick="stBcast()"><div class="ic">' + I("megaphone") + '</div><div><b>' + h(T("st_tool_bcast")) + '</b><small>' + h(SF.is_dev ? T("bc_owners") + " · " + T("bc_groups") : T("dev_only")) + '</small></div></div>' +
     '<div class="tile" onclick="stAssist()"><div class="ic">' + I("crown") + '</div><div><b>' + h(T("st_tool_assist")) + '</b><small>' + (SF.assistants || 0) + '</small></div></div>' +
     '<div class="tile" onclick="stFeed()"><div class="ic">' + I("time") + '</div><div><b>' + h(T("st_tool_feed")) + '</b><small>' + h(T("timeline_hint")) + '</small></div></div>' +
-    '<div class="tile" onclick="stUser()"><div class="ic">' + I("search") + '</div><div><b>' + h(T("st_tool_user")) + '</b><small>' + h(T("member_hint")) + '</small></div></div></div>';
+    '<div class="tile" onclick="stUser()"><div class="ic">' + I("search") + '</div><div><b>' + h(T("st_tool_user")) + '</b><small>' + h(T("member_hint")) + '</small></div></div>' +
+    '<div class="tile" onclick="stBlack()"><div class="ic">' + I("ban") + '</div><div><b>' + h(T("st_tool_black")) + '</b><small>' + ((SF.black || {}).gban || 0) + ' · ' + h(T("bl_tabchi")) + ' ' + ((SF.black || {}).tabchi || 0) + '</small></div></div></div>';
   x += '<div class="hb ok" onclick="stHealth()"><div class="ic">' + I("ok") + '</div><div class="gt"><b>' + h(T("st_tool_health")) + '</b><small>' + h(T("h_uptime")) + ' ' + h(T("h_hours", {h: SF.uptime_h})) + '</small></div><span class="chev">›</span></div>';
   box.innerHTML = x;
 }
@@ -498,6 +499,24 @@ async function stAssistAct(el, body) {
   if (body.action === "add" && !body.ref) return;
   haptic(); el.classList.add("busy");
   try { const r = await api("/wk/api/s/staff/assistants", body); if (r.ok) { toast(T("done")); await stAssist(); return; } toast(T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error)); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+let BLK = "gban", BLQ = "";
+async function stBlack(k) {
+  if (k) BLK = k; stHead(T("st_tool_black"));
+  $("s-staff").innerHTML = stBack() + '<div class="chips"><span class="chip ' + (BLK === "gban" ? "on" : "") + '" onclick="stBlack(\'gban\')">' + h(T("bl_gban")) + '</span><span class="chip ' + (BLK === "tabchi" ? "on" : "") + '" onclick="stBlack(\'tabchi\')">' + h(T("bl_tabchi")) + '</span></div><div class="note" style="padding:0 2px 8px">' + h(BLK === "gban" ? T("bl_hint_gban") : T("bl_hint_tabchi")) + '</div>' +
+    '<div class="card"><div class="hq"><input id="blq" placeholder="' + h(T("mem_search")) + '" value="' + h(BLQ) + '" oninput="BLQ=this.value;clearTimeout(window._blt);window._blt=setTimeout(()=>stBlack(),350)" autocomplete="off">' + I("search").replace('class="i"', 'class="i mg"') + '</div>' +
+    (SF && SF.is_dev ? '<div class="form" style="padding-top:0"><input id="blreason" placeholder="' + h(T("bl_reason")) + '">' + (BLK === "gban" ? '<label style="font-size:12px;color:var(--mut)"><input type="checkbox" id="blnow" style="width:auto;margin-left:6px">' + h(T("bl_ban_now")) + '</label>' : '') + '<div class="act"><span></span><span class="btn2" onclick="blAct(this,{action:\'add\',kind:BLK,ref:$(\'blq\').value.trim(),reason:$(\'blreason\').value,ban_now:!!($(\'blnow\')&&$(\'blnow\').checked)})">' + h(T("bl_add")) + '</span></div></div>' : '') + '</div><div class="card" id="blbox"><div class="note">' + h(T("loading")) + '</div></div>';
+  let r; try { r = await api("/wk/api/s/staff/black?k=" + BLK + "&q=" + encodeURIComponent(BLQ)); } catch (e) { toast(T("fail")); return; }
+  if (SSUB !== T("st_tool_black")) return;
+  if (!r.available) { $("blbox").innerHTML = '<div class="note">' + h(r.error || T("fail")) + '</div>'; return; }
+  if (!r.rows.length) { $("blbox").innerHTML = '<div class="note">' + h(T("bl_none")) + '</div>'; return; }
+  $("blbox").innerHTML = '<div class="note">' + r.n + '</div>' + r.rows.map(x => '<div class="ml" style="cursor:default" id="bl-' + x.uid + '"><div class="av" style="background:linear-gradient(135deg,#e3323f,#7a1018)">' + h((x.name || "?").trim()[0]) + '</div><div style="flex:1;min-width:0"><b>' + h(x.name) + '</b><small>' + x.uid + (x.reason ? ' · ' + h(x.reason) : '') + (x.day ? ' · ' + h(x.day) : '') + (x.until_d != null ? ' · ' + h(T("bl_until", {d: x.until_d})) : '') + (x.by ? ' · ' + h(T("bl_by")) + ' ' + h(x.by) : '') + '</small></div>' + (r.is_dev ? '<span class="chip" onclick="if(confirm(\'' + h(T("sure")) + '\'))blAct(this,{action:\'remove\',kind:BLK,uid:' + x.uid + '})">' + h(T("bl_remove")) + '</span>' : '') + '</div>').join("");
+}
+async function blAct(el, body) {
+  if (body.action === "add" && !body.ref) return;
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/staff/black", body); if (r.ok) { toast(r.effective === false ? T("bl_not_effective") : (r.banned ? T("bl_banned_n", {n: r.banned}) : T("done"))); BLQ = ""; await stBlack(); return; } toast(T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error)); } catch (e) { toast(T("fail")); }
   el.classList.remove("busy");
 }
 let SFEED = {items: [], next: 0};

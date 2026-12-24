@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 8
+MINI_REV = 9
 import asyncio
 import html
 import json
@@ -433,6 +433,9 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "o_manual": "انتقال دستی", "o_auto": "خودکار", "o_porn": "با پورن", "o_promo": "کد", "o_hint": "پرداخت‌های دستی (افغانی / کارت) را بعد از دیدن رسید تأیید کن؛ استارز خودکار است",
       "a_add": "افزودن دستیار", "a_ref": "آیدی عددی یا @یوزرنیم", "a_remove": "برداشتن", "a_none": "دستیاری نیست", "a_hint": "دستیار همهٔ گروپ‌ها را می‌بیند و داخل‌شان کار می‌کند؛ کریدیت، پرداخت و پیام همگانی فقط با تو", "e_not_found": "پیدا نشد؛ باید قبلاً با ربات چت کرده باشد",
       "sc_time": "ساعت (مثلاً 09:00)", "sc_text": "متن پیام", "sc_add": "افزودن", "sc_full": "سقف 5 پیام پر است", "sc_none": "پیامی تنظیم نشده", "e_bad_time": "ساعت را مثل 09:00 بنویس", "e_no_text": "متن را بنویس", "e_full": "سقف پر است",
+      "st_tool_black": "لیست سیاه", "bl_gban": "لیست سیاه", "bl_tabchi": "تبچی‌ها", "bl_add": "افزودن", "bl_reason": "دلیل (اختیاری)", "bl_ban_now": "همین حالا در گروپ‌های فعال هم بن شود", "bl_remove": "برداشتن",
+      "bl_none": "خالی", "bl_hint_gban": "هر که اینجا باشد، در همهٔ گروپ‌های واخان هنگام ورود یا پیام بن می‌شود", "bl_hint_tabchi": "گرفته‌شده‌های ضد تبچی؛ برداشتن = آزاد در همه جا", "bl_until": "{d} روز", "bl_by": "توسط",
+      "bl_not_effective": "ثبت شد ولی تا راه‌اندازی دوبارهٔ ربات اثر نمی‌کند", "bl_banned_n": "در {n} گروپ بن شد", "e_protected": "روی سازنده و دستیارها نمی‌شود",
       "h_uptime": "روشن از", "h_hours": "{h} ساعت", "h_db": "دیتابیس", "h_ai": "کلید AI", "h_yes": "آماده", "h_no": "نیست", "h_acts": "کار 24 ساعت", "h_pending": "ورود منتظر", "h_reports": "گزارش باز", "h_stale": "پشتیبان کهنه", "h_rss": "حافظه", "h_i18n": "ترجمه‌های ذخیره", "health_ok": "همه چیز سر جایش است", "health_bad": "{n} مورد نیاز به توجه", "fix": "درست کن", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
 
 
@@ -1640,6 +1643,20 @@ def _all_groups():
     return rows
 
 
+def _black_counts():
+    out = {"gban": 0, "tabchi": 0}
+    with B.db() as c:
+        try:
+            out["gban"] = c.execute("select count(*) from gban").fetchone()[0]
+        except Exception:
+            pass
+        try:
+            out["tabchi"] = c.execute("select count(*) from wk_tb_black where until>?", (int(time.time()),)).fetchone()[0]
+        except Exception:
+            pass
+    return out
+
+
 async def api_staff_overview(req):
     u = await _staff_user(req)
     now = int(time.time())
@@ -1680,7 +1697,7 @@ async def api_staff_overview(req):
                 pass
     rev = _revenue()
     return J({"groups": {"total": tot, "active": active, "exp7": exp7, "expired": expired, "new7": new7}, "today": cnt, "msgs_today": msgs_today,
-              "queue": queue, "revenue": rev, "pending_orders": (rev or {}).get("pending", 0), "assistants": len(_assistants()),
+              "queue": queue, "revenue": rev, "pending_orders": (rev or {}).get("pending", 0), "assistants": len(_assistants()), "black": _black_counts(),
               "is_dev": _is_dev(u["id"]), "uptime_h": round((now - _STARTED) / 3600, 1)})
 
 
@@ -1968,6 +1985,138 @@ async def api_staff_assist(req):
             x = await x
         B.logit(0, u["id"], "panel", "دستیار برداشته شد: %d" % uid)
         return J({"ok": True, "assistants": _assistants()})
+    return J({"ok": False, "error": "bad_action"}, 400)
+
+
+# --- global blacklist (the bot's gban table) + tabchi blacklist (wtabchi) ---
+def _gban_cache_touch(uid, add):
+    """if bot.py keeps the list in memory as well, keep it in step"""
+    for name in ("GBAN", "GBANNED", "GBANS", "_GBAN", "GBAN_SET", "gban_cache", "GB"):
+        v = getattr(B, name, None)
+        try:
+            if isinstance(v, set):
+                (v.add if add else v.discard)(uid)
+            elif isinstance(v, dict):
+                if add:
+                    v[uid] = int(time.time())
+                else:
+                    v.pop(uid, None)
+        except Exception:
+            pass
+
+
+def _gbanned(uid):
+    try:
+        return bool(P.APP["gbanned"](uid))
+    except Exception:
+        return False
+
+
+async def api_staff_black(req):
+    u = await _staff_user(req)
+    kind = req.query.get("k") or "gban"
+    q = (req.query.get("q") or "").strip()
+    import wlog
+    now = int(time.time())
+    out = []
+    with B.db() as c:
+        try:
+            if kind == "tabchi":
+                rows = c.execute("select user_id, until, reason, ts from wk_tb_black where until>? order by ts desc limit 300", (now,)).fetchall()
+                for r in rows:
+                    out.append({"uid": r["user_id"], "name": wlog._name(0, r["user_id"]), "reason": (r["reason"] or "")[:120], "day": _when(0, int(r["ts"] or now), now)[1], "until_d": max(0, int((int(r["until"] or now) - now) // 86400))})
+            else:
+                rows = c.execute("select user_id, reason, ts, by from gban order by ts desc limit 300").fetchall()
+                for r in rows:
+                    out.append({"uid": r["user_id"], "name": wlog._name(0, r["user_id"]), "reason": (r["reason"] or "")[:120], "day": _when(0, int(r["ts"] or now), now)[1] if r["ts"] else "", "by": wlog._name(0, r["by"]) if r["by"] else ""})
+        except Exception as e:
+            _log("black list: %s" % e)
+            return J({"rows": [], "available": False, "error": str(e)[:80]})
+    if q:
+        ql = q.lower().lstrip("@")
+        out = [r for r in out if ql in str(r["uid"]) or ql in (r["name"] or "").lower()]
+    return J({"rows": out[:80], "n": len(rows), "available": True, "is_dev": _is_dev(u["id"])})
+
+
+async def api_staff_black_act(req):
+    u = await _staff_user(req)
+    if not _is_dev(u["id"]):
+        raise web.HTTPForbidden()
+    try:
+        d = await req.json()
+        act = str(d.get("action"))
+        kind = str(d.get("kind") or "gban")
+        ref = str(d.get("ref") or d.get("uid") or "").strip()
+    except Exception:
+        raise web.HTTPBadRequest()
+    uid = 0
+    if re.fullmatch(r"\d{1,15}", ref):
+        uid = int(ref)
+    elif ref:
+        with B.db() as c:
+            r = c.execute("select user_id from wk_seen where username=? collate nocase order by ts desc limit 1", (ref.lstrip("@"),)).fetchone() if ref.startswith("@") else \
+                c.execute("select user_id from wk_seen where name like ? order by ts desc limit 1", ("%" + ref + "%",)).fetchone()
+            uid = int(r[0]) if r else 0
+    if not uid:
+        return J({"ok": False, "error": "not_found"}, 400)
+    if uid == P.APP.get("OWNER") or await _is_staff(uid):
+        return J({"ok": False, "error": "protected"}, 400)
+    bot = _bot()
+    now = int(time.time())
+    if kind == "tabchi":
+        if act == "remove":
+            try:
+                import wtabchi
+                await wtabchi.free(bot, uid, 0, True)
+            except Exception as e:
+                with B.db() as c:
+                    c.execute("delete from wk_tb_black where user_id=?", (uid,))
+                _log("tabchi free: %s" % e)
+            B.logit(0, u["id"], "panel", "تبچی آزاد شد: %d (ستاد)" % uid)
+            return J({"ok": True})
+        if act == "add":
+            reason = re.sub(r"[<>&]", "", str(d.get("reason") or "ستاد"))[:200]
+            try:
+                import wtabchi
+                wtabchi._put("wk_tb_black", "insert or replace into wk_tb_black values(?,?,?,?)", (uid, now + 30 * 86400, reason, now))
+            except Exception as e:
+                return J({"ok": False, "error": str(e)[:80]}, 400)
+            B.logit(0, u["id"], "panel", "تبچی لیست سیاه: %d (ستاد)" % uid)
+            return J({"ok": True})
+        return J({"ok": False, "error": "bad_action"}, 400)
+    # gban
+    if act == "add":
+        reason = re.sub(r"[<>&]", "", str(d.get("reason") or "ستاد"))[:200]
+        try:
+            with B.db() as c:
+                c.execute("insert or replace into gban(user_id, reason, ts, by) values(?,?,?,?)", (uid, reason, now, u["id"]))
+        except Exception as e:
+            return J({"ok": False, "error": str(e)[:80]}, 400)
+        _gban_cache_touch(uid, True)
+        eff = _gbanned(uid)
+        B.logit(0, u["id"], "panel", "لیست سیاه: %d (ستاد)" % uid)
+        banned = 0
+        if d.get("ban_now"):
+            with B.db() as c:
+                cids = [r[0] for r in c.execute("select distinct chat_id from wk_seen where user_id=?", (uid,)).fetchall()][:60]
+            for cid in cids:
+                try:
+                    g = B.group(cid)
+                    if int(g.get("paid_until") or 0) <= now:
+                        continue
+                    await bot.ban_chat_member(cid, uid)
+                    B.logit(cid, uid, "gban", str(u["id"]))
+                    banned += 1
+                except Exception:
+                    pass
+                await asyncio.sleep(0.05)
+        return J({"ok": True, "effective": eff, "banned": banned})
+    if act == "remove":
+        with B.db() as c:
+            c.execute("delete from gban where user_id=?", (uid,))
+        _gban_cache_touch(uid, False)
+        B.logit(0, u["id"], "panel", "از لیست سیاه برداشته شد: %d (ستاد)" % uid)
+        return J({"ok": True, "effective": not _gbanned(uid)})
     return J({"ok": False, "error": "bad_action"}, 400)
 
 
@@ -2528,6 +2677,8 @@ def install(app, wglobals):
     app.router.add_get("/wk/api/s/staff/user", api_staff_user)
     app.router.add_get("/wk/api/s/staff/health", api_staff_health)
     app.router.add_get("/wk/api/s/staff/bcast", api_staff_bcast)
+    app.router.add_get("/wk/api/s/staff/black", api_staff_black)
+    app.router.add_post("/wk/api/s/staff/black", api_staff_black_act)
     app.router.add_get("/wk/api/s/staff/orders", api_staff_orders)
     app.router.add_post("/wk/api/s/staff/order", api_staff_order_act)
     app.router.add_get("/wk/api/s/staff/assistants", api_staff_assist)
