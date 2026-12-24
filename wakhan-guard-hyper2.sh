@@ -52,12 +52,12 @@ mkdir -p "$TMP/models"
 for f in "${!NEW[@]}"; do curl --proto '=https' --tlsv1.2 -fsSL --max-time 180 -o "$TMP/$f" "$RAW/$CODE_COMMIT/guardap/$f" && [ "$(sha "$TMP/$f")" = "${NEW[$f]}" ] || { say "FAIL download/sha $f"; exit 1; }; done
 # ---- the big model (1.6 GB) straight from Hugging Face; resumable; kept when already present and intact
 if ! { [ -f "$MD/siglip2so.onnx" ] && [ "$(stat -c %s "$MD/siglip2so.onnx")" = "$SIZE_MODEL" ] && [ "$(sha "$MD/siglip2so.onnx")" = "$SHA_MODEL" ]; }; then
-  say "downloading the second-opinion model (1.6 GB) — this can take a few minutes, the screen stays quiet"
+  say "دانلود مدلِ نظر دوم (1.6 گیگابایت) — چند دقیقه طول می‌کشد و صفحه ساکت می‌ماند"
   for try in 1 2 3 4; do
     curl --proto '=https' --tlsv1.2 -fsSL --max-time 3000 -C - -o "$MD/siglip2so.onnx.part" "$MODEL_URL" && break
     sleep 8
   done
-  [ "$(sha "$MD/siglip2so.onnx.part")" = "$SHA_MODEL" ] || { say "${R}FAIL model download/sha (siglip2so.onnx) — nothing changed (run the same command again; the download resumes)${N}"; exit 1; }
+  [ "$(sha "$MD/siglip2so.onnx.part")" = "$SHA_MODEL" ] || { [ "$(stat -c %s "$MD/siglip2so.onnx.part" 2>/dev/null || echo 0)" -ge "$SIZE_MODEL" ] && rm -f "$MD/siglip2so.onnx.part"; say "${R}FAIL model download/sha (siglip2so.onnx) — nothing changed (run the same command again; the download resumes)${N}"; exit 1; }
   mv -f "$MD/siglip2so.onnx.part" "$MD/siglip2so.onnx"
   say "model=downloaded"
 else
@@ -147,7 +147,6 @@ done
 # both models warm up in a background thread: wait for their journal lines (the big one takes a few seconds)
 for i in $(seq 1 60); do journalctl -u "$SVC" --since "$SINCE" --no-pager -o cat 2>/dev/null | grep -E "second opinion (ready|unavailable)|hyper vision unavailable" >/dev/null && break; sleep 2; done; sleep 5
 J=$(journalctl -u "$SVC" --since "$SINCE" --no-pager -o cat 2>/dev/null)
-trap - INT TERM
 TB=$(grep -c Traceback <<< "$J")
 PW=$(grep -c "panel:\|wmini:\|hyper install\|hyper wrap\|hyper tables\|hyper: missing" <<< "$J")
 HV=$(grep -c "hyper vision ready (siglip2 base/16-256, 304 prompts, rev 2)" <<< "$J")
@@ -158,12 +157,13 @@ H1=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$POR
 H3=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$PORT/wk/api/s/me" 2>/dev/null || echo 000)
 say "journal: polling=$ok tracebacks=$TB module_errors=$PW hyper2_ready=$HV second_opinion_ready=$SO mini12=$MR unavailable=$HU page=$H1 api_noauth=$H3 ram_free_mb=$(free -m | awk '/Mem:/{print $7}')"
 if [ $ok = 1 ] && systemctl is-active --quiet "$SVC" && [ "$TB" = 0 ] && [ "$PW" = 0 ] && [ "$HV" = 1 ] && [ "$SO" = 1 ] && [ "$MR" = 1 ] && [ "$HU" = 0 ] && [ "$H1" = 200 ] && [ "$H3" = 401 ]; then
+  trap - INT TERM
   say "${G}HYPER2_LIVE${N} backup=$BK"
-  say "${Y}NEXT: nothing to set. Test: the cocaine cartoon → removed (both models agree); a weapon → grey card; «سالم است» on a card = that picture is never raised again in that group${N}"
+  say "${Y}بعدی: چیزی برای تنظیم نیست. آزمایش: کارتون کوکائین ← پاک (هر دو مدل موافق)؛ اسلحه ← کارت خاکستری؛ «سالم است» روی کارت = آن عکس دیگر در این گروپ گزارش نمی‌شود${N}"
 else
   say "${R}START_FAIL -> ROLLBACK${N}"
   while IFS= read -r l; do say "  $l"; done < <(grep -E "Error|Traceback|hyper|wmini|mini app" <<< "$J" | tail -8 | sed -E "$RED" | cut -c1-160)
-  rollback; systemctl restart "$SVC"; sleep 8
+  rollback; trap - INT TERM; systemctl restart "$SVC"; sleep 8
   if [ "$(sha "$APP/wkhyper.py")" = "$OLD_WKHYPER" ] && [ "$(sha "$APP/wmini.py")" = "$OLD_WMINI" ] && [ "$(sha "$MD/hv_text.npz")" = "$T" ]; then say "rollback=$(systemctl is-active $SVC) (hyper 1 restored; the big model file stays in models/ and is harmless)"; else say "${R}ROLLBACK_FAILED backup=$BK${N}"; fi
   exit 1
 fi
