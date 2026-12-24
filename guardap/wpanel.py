@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 18
+PANEL_REV = 19
 import asyncio
 import copy
 import html
@@ -683,11 +683,12 @@ def help_lines(sec, zz=""):
              "%s %s · %s · %s %s" % (E("channel", "📢"), _c("کانال اجباری @id"), _c("حذف کانال اجباری"), _c("اد اجباری 3"), _r("settings"))]
         foot = "سطح و مجازات ضد پورن و فلود را از «تنظیمات ← محافظت» با دکمه عوض کن."
     elif sec == "r":
-        L = ["%s %s (ریپلای) · %s — <i>مالک و ارشد</i>" % (E("crown", "👑"), _c("ترفیع"), _c("تنزل")),
+        L = ["%s %s (ریپلای) · %s · %s — <i>مالک و ارشد</i>\n<i>ادمینِ ربات: هر وقت خیانت کند در ثانیه عزل می‌شود؛ ادمینِ دستی را ربات نمی‌تواند عزل کند</i>" % (
+                 E("crown", "👑"), _c("ترفیع"), _c("ترفیع سبک"), _c("تنزل")),
              "%s %s · %s · %s — <i>مالک</i>" % (E("star", "🎖"), _c("تنظیم ارشد"), _c("حذف ارشد"), _c("لیست ارشد")),
              "%s %s (ریپلای) — <i>حق‌های یک ادمین؛ مالک و ارشد</i>" % (E("key", "🔑"), _c("دسترسی")),
              "%s %s — <i>همگام‌سازی ادمین‌ها و بررسی حق‌های ربات</i>" % (E("refresh", "🔄"), _c("پیکربندی")),
-             "%s %s — <i>همه</i>" % (E("group", "👥"), _c("لیست مدیران")),
+             "%s %s — <i>همه؛ امن یا دستی بودن هر ادمین</i>" % (E("group", "👥"), _c("ادمین‌ها")),
              "%s %s · %s · %s · %s · %s — <i>مالک</i>" % (E("crown", "👑"), _c("تنظیم مالک"), _c("تنظیم وزیر"), _c("تنظیم سلطان"), _c("تنظیم ملکه"), _c("تنظیم لقب")),
              "%s %s · %s — <i>سازندهٔ ربات</i>" % (E("bot", "🤖"), _c("افزودن هلپر"), _c("افزودن نجوا"))]
         foot = "حق‌های هر ادمین از «تنظیمات ← دسترسی مدیران» با یک ضربه باز یا بسته می‌شود."
@@ -1085,7 +1086,8 @@ async def page_admins(bot, cid, uid, target=None):
         sen = a.user.id in (s.get("seniors") or [])
         ov = _overrides(cid, a.user.id)
         tag = " · ارشد" if sen else (" · %d تغییر" % len(ov) if ov else "")
-        rows.append([B(_uname(a.user) + tag, "wp:s:ad:%d" % a.user.id, "primary" if sen else None, "star" if sen else "user_add")])
+        safe = "🛡 " if getattr(a, "can_be_edited", False) else "⚠️ "
+        rows.append([B(safe + _uname(a.user) + tag, "wp:s:ad:%d" % a.user.id, "primary" if sen else None, "star" if sen else "user_add")])
     rows += _nav(home="s", back="wp:s")
     txt = "%s\n%s <b>دسترسی مدیران</b>\n\nیک ادمین را انتخاب کن تا 9 حقش را ببینی و عوض کنی: بن، سکوت، اخطار، پاکسازی، تنظیمات، ویژه، سنجاق، قفل‌ها، تگ.\n<i>پیش‌فرض از حق‌های تلگرامِ همان ادمین می‌آید؛ ارشدها همه را دارند.</i>" % (
         _crumb("تنظیمات", "دسترسی مدیران"), E("crown", "👑"))
@@ -1572,6 +1574,12 @@ async def handle_text(m):
     if not APP["active"](g):
         return False
     try:
+        import wrank                                   # rev 19: «ترفیع» / «تنزل» / «ادمین‌ها» — admins appointed through the bot
+        if wrank.matches(tx) and await wrank.handle_text(m, tx):
+            return True
+    except Exception as e:
+        _log("rank text: %s" % e)
+    try:
         import wstats
         if (wstats.STATS_RX.match(tx) or wstats.MONTH_RX.match(tx) or wstats.ME_RX.match(tx)) and await wstats.handle_text(m, tx):
             return True
@@ -1774,6 +1782,11 @@ def install(dp, app):
         wremind.install(app, sys.modules[__name__])
     except Exception as e:
         _log("remind install: %s" % e)
+    try:
+        import wrank, sys
+        wrank.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("rank install: %s" % e)
     if _S["task"] is None:
         try:
             _S["task"] = asyncio.get_running_loop().create_task(_sweeper())
@@ -1827,6 +1840,12 @@ def install(dp, app):
                         wlog.member(cmu.chat.id, new.user, now_in)
                 except Exception as e:
                     _log("newbie cmu: %s" % e)
+                try:
+                    if (old.status == "administrator") != (new.status == "administrator"):
+                        import wrank
+                        await wrank.on_member(data.get("bot") or APP.get("BOT"), cmu)
+                except Exception as e:
+                    _log("rank cmu: %s" % e)
             if m is not None and m.chat.type in ("group", "supergroup") and m.from_user and not m.from_user.is_bot and m.text \
                     and getattr(m, "sender_chat", None) is None:
                 if await handle_text(m):
@@ -1925,6 +1944,17 @@ def install(dp, app):
                     await wremind.on_public_cb(q)
                 except Exception as e:
                     _log("remind cb: %s" % e)
+                return None
+            if q is not None and (q.data or "").startswith("wp:K:"):
+                try:
+                    import wrank
+                    await wrank.on_callback(q)
+                except Exception as e:
+                    _log("rank cb: %s" % e)
+                    try:
+                        await q.answer("خطا؛ دوباره امتحان کن.")
+                    except Exception:
+                        pass
                 return None
             if q is not None and (q.data or "").startswith("wp:"):
                 try:
