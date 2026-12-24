@@ -184,7 +184,7 @@ async def _manual(bot, cid, u, r, note=""):
         c.execute("insert into wk_join(chat_id,user_id,user_chat,ans,tries,ts,state,msg_id) values(?,?,?,?,0,?,'manual',0) on conflict(chat_id,user_id) do update set "
                   "ts=excluded.ts, state='manual'", (cid, u.id, getattr(r, "user_chat_id", None) or u.id, "", int(time.time())))
     import wbetray
-    sent = await wbetray.alert(bot, cid, txt, kb, mention_group=False)
+    sent = await wbetray.alert(bot, cid, txt, kb, mention_group=False, title="ورود با تأیید", icon=("captcha", "🧩"))
     if not sent:
         ch = APP["group"](cid)["s"].get("log_chat")
         if ch:

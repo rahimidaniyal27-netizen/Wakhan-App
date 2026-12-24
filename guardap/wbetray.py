@@ -106,9 +106,9 @@ async def _creator(bot, cid):
     return None
 
 
-async def alert(bot, cid, text, kb=None, mention_group=True):
+async def alert(bot, cid, text, kb=None, mention_group=True, title="ضد خیانت", icon=("shield", "🛡")):
     """private message to the group owner; when that is impossible (he never opened the bot) a group message that mentions him"""
-    head = "%s <b>ضد خیانت</b> · %s\n\n" % (P.E("shield", "🛡"), _h(_gtitle(cid)))
+    head = "%s <b>%s</b> · %s\n\n" % (P.E(*icon), title, _h(_gtitle(cid)))
     owner = await _creator(bot, cid)
     dev = APP.get("OWNER")
     if dev and (owner is None or dev != owner.id):      # the bot's maker gets a copy, as the old «ضد خیانت» did

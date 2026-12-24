@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 21
+PANEL_REV = 22
 import asyncio
 import copy
 import html
@@ -655,6 +655,7 @@ def help_lines(sec, zz=""):
              "%s %s %s\n<i>هم‌معنی: گپ بزن · رها · آزاد</i>" % (E("unmute", "🔊"), _c("حذف سکوت"), _r("mute")),
              "%s %s · %s %s\n<i>3 اخطار = سکوت 24 ساعت؛ در تنظیمات عوض می‌شود</i>" % (E("warn", "⚠️"), _c("اخطار"), _c("حذف اخطار"), _r("warn")),
              "%s %s · %s %s\n<i>هم‌معنی: صیک · برو ایلای · بیا پس</i>" % (E("ban", "🚫"), _c("بن"), _c("حذف بن"), _r("ban")),
+             "%s %s · %s — <i>آخرین بن یا سکوت این گروپ را برمی‌گرداند، هر کس زده باشد</i>" % (E("undo", "↩️"), _c("برگرداندن بن"), _c("برگرداندن سکوت")),
              "%s %s (ریپلای) · %s %s" % (E("trash", "🗑"), _c("حذف"), _c("حذف 100"), _r("purge")),
              "%s %s %s\n<i>هم‌معنی: بیرون شو · سیک</i>" % (E("kick", "🚪"), _c("اخراج"), _r("ban")),
              "%s %s · %s · %s %s\n<i>ویژه از همهٔ قفل‌ها آزاد است، جز پورن</i>" % (E("star", "⭐"), _c("تنظیم ویژه"), _c("حذف ویژه"), _c("لیست ویژه"), _r("special")),
@@ -959,6 +960,7 @@ async def page_protect(bot, cid, uid):
             [_tg("ضد تبچی", s, "tabchi", "spam"), _tg("ضد حمله", s, "raid", "alert")],
             [_tg("کپچای ورود", s, "captcha", "captcha"), _tg("ضد خیانت", s, "abm", "fingerprint")],
             [_tg("قفل نام و عکس گروپ", s, "lock_info", "lock", 0)],
+            [_tg("سپر مشترک", s, "shield", "shield"), _tg("بررسی کانال لینک‌ها", s, "link_check", "link")],
             [B("ورود با تأیید: %s" % {0: "خاموش", 1: "کپچا", 2: "دستی"}.get(int(s.get("join_mode", 0) or 0), "خاموش"), "wp:J:p", "success" if s.get("join_mode") else None, "captcha")],
             [_tg("ضد فحش", s, "ai", "filter"), _tg("ضد مواد", s, "drugs", "no")],
             [_tg("لیست سیاه", s, "gban", "ban"), _tg("فیلتر متن پورن", s, "porn_text", "text")],
@@ -972,7 +974,7 @@ async def page_protect(bot, cid, uid):
         rows.append([B("%s: %s" % (fa, "بسته" if s.get(k, 1) else "آزاد"), "wp:s:t:" + k, "success" if s.get(k, 1) else "danger", ic)
                      for k, fa, ic in (("nb_link", "لینک", "link"), ("nb_fwd", "فوروارد", "forward"), ("nb_media", "رسانه", "photo"))])
     rows += _nav(home="s", back="wp:s", undo=bool((SESS.get((cid, uid)) or {}).get("undo")))
-    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی بیرون یا سکوت می‌کند، به مالک خبر می‌رود و از حد که گذشت عزل می‌شود\n<b>قفل نام و عکس:</b> اگر ادمینی نام یا عکس گروپ را عوض کرد، ربات خودش از پشتیبان برمی‌گرداند\n<b>ورود با تأیید:</b> کسی بی‌بررسی وارد نمی‌شود؛ کپچا در پیوی ربات یا تأیید مالک\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد\n<b>تازه‌واردها:</b> عضو تازه چند ساعت اول لینک، فوروارد و رسانه نمی‌فرستد" % (
+    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی بیرون یا سکوت می‌کند، به مالک خبر می‌رود و از حد که گذشت عزل می‌شود\n<b>قفل نام و عکس:</b> اگر ادمینی نام یا عکس گروپ را عوض کرد، ربات خودش از پشتیبان برمی‌گرداند\n<b>ورود با تأیید:</b> کسی بی‌بررسی وارد نمی‌شود؛ کپچا در پیوی ربات یا تأیید مالک\n<b>سپر مشترک:</b> کسی که در گروپ دیگری به خاطر پورن یا تبچی گرفته شده وارد شود، به مالک خبر می‌رود\n<b>بررسی کانال لینک‌ها:</b> لینک کانال پورن پاک می‌شود، حتی وقتی لینک آزاد است\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد\n<b>تازه‌واردها:</b> عضو تازه چند ساعت اول لینک، فوروارد و رسانه نمی‌فرستد" % (
         _crumb("تنظیمات", "محافظت"), E("shield", "🛡"))
     return txt, KB(rows)
 
@@ -1596,6 +1598,12 @@ async def handle_text(m):
     except Exception as e:
         _log("join text: %s" % e)
     try:
+        import wshield                                 # rev 22: «برگرداندن بن» / «برگرداندن سکوت»
+        if wshield.matches(tx) and await wshield.handle_text(m, tx):
+            return True
+    except Exception as e:
+        _log("shield text: %s" % e)
+    try:
         import wstats
         if (wstats.STATS_RX.match(tx) or wstats.MONTH_RX.match(tx) or wstats.ME_RX.match(tx)) and await wstats.handle_text(m, tx):
             return True
@@ -1819,6 +1827,11 @@ def install(dp, app):
         wjoin.install(app, sys.modules[__name__])
     except Exception as e:
         _log("join install: %s" % e)
+    try:
+        import wshield, sys
+        wshield.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("shield install: %s" % e)
     if _S["task"] is None:
         try:
             _S["task"] = asyncio.get_running_loop().create_task(_sweeper())
@@ -1867,6 +1880,11 @@ def install(dp, app):
                     if not was_in and now_in and cmu.chat.type in ("group", "supergroup"):
                         import wnewbie
                         wnewbie.joined(cmu.chat.id, new.user)
+                        try:
+                            import wshield                         # rev 22: «سپر مشترک»
+                            await wshield.on_join(data.get("bot") or APP.get("BOT"), cmu.chat.id, new.user)
+                        except Exception as e:
+                            _log("shield join: %s" % e)
                     if was_in != now_in and cmu.chat.type in ("group", "supergroup"):
                         import wlog
                         wlog.member(cmu.chat.id, new.user, now_in)
@@ -1883,6 +1901,15 @@ def install(dp, app):
                         await wrank.on_member(data.get("bot") or APP.get("BOT"), cmu)
                 except Exception as e:
                     _log("rank cmu: %s" % e)
+            if m is not None and m.chat.type in ("group", "supergroup") and m.from_user and not m.from_user.is_bot \
+                    and getattr(m, "sender_chat", None) is None and re.search(r"t(?:elegram)?\.me/|telegram\.dog/", (m.text or m.caption or "") + " ".join(
+                        (e.url or "") for e in (m.entities or []) + (m.caption_entities or []) if e.type == "text_link"), re.I):
+                try:
+                    import wshield                                 # rev 22: links to porn channels
+                    if await wshield.check_links(m):
+                        return None
+                except Exception as e:
+                    _log("shield links: %s" % e)
             if m is not None and m.chat.type in ("group", "supergroup") and m.from_user and not m.from_user.is_bot and m.text \
                     and getattr(m, "sender_chat", None) is None:
                 if await handle_text(m):
@@ -2000,6 +2027,17 @@ def install(dp, app):
                     await wremind.on_public_cb(q)
                 except Exception as e:
                     _log("remind cb: %s" % e)
+                return None
+            if q is not None and (q.data or "").startswith("wp:H:"):
+                try:
+                    import wshield
+                    await wshield.on_callback(q)
+                except Exception as e:
+                    _log("shield cb: %s" % e)
+                    try:
+                        await q.answer("خطا؛ دوباره امتحان کن.")
+                    except Exception:
+                        pass
                 return None
             if q is not None and (q.data or "").startswith("wp:J:"):
                 try:

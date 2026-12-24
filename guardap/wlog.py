@@ -115,7 +115,7 @@ def line(cid, uid, kind, detail):
         return "prot", "%s <b>بازبینی پورن: %s</b> — %s · توسط %s" % (E("antiporn", "🔞"), "درست بود" if k.endswith("ok") else "اشتباه بود",
                                                                       _who(cid, int(det)) if det.isdigit() else "", who)
     if k.startswith("porn"):
-        sub = {"pfp": "عکس پروفایل", "text": "متن", "photo": "عکس", "video": "ویدیو", "sticker": "استیکر", "gif": "گیف"}.get(k.split(":")[1] if ":" in k else "", "")
+        sub = {"pfp": "عکس پروفایل", "text": "متن", "photo": "عکس", "video": "ویدیو", "sticker": "استیکر", "gif": "گیف", "link": "لینک کانال پورن"}.get(k.split(":")[1] if ":" in k else "", "")
         return "prot", "%s <b>پورن پاک شد</b> — %s%s" % (E("antiporn", "🔞"), who, (" · " + sub) if sub else "")
     if k.startswith("tabchi"):
         act = "بن شد" if "ban" in k or "ban" in det else "سکوت شد" if "mute" in k or "mute" in det else "گرفته شد"
@@ -132,6 +132,8 @@ def line(cid, uid, kind, detail):
         return "prot", "%s <b>ضد حمله: %s نفر بیرون شدند</b>" % (E("shield", "🛡"), _h(det))
     if k == "abm":
         return "prot", "%s <b>ضد خیانت: ادمین %s گرفته شد</b>%s" % (E("shield", "🛡"), who, " · عزل شد" if "demoted" in det else "")
+    if k == "shield":
+        return "prot", "%s <b>سپر مشترک: عضو تازه در گروپ دیگری گرفته شده</b> (%s) — %s" % (E("shield", "🛡"), _h(det), who)
     if k.startswith("join:"):
         a = k[5:]
         fa = {"ok": "درخواست ورود تأیید شد", "no": "درخواست ورود رد شد", "ban": "درخواست ورود رد و بن شد", "gban": "درخواست ورود: لیست سیاه، رد شد"}.get(a)
