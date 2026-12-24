@@ -616,6 +616,7 @@ function item(it) {
   if (it.t === "S") return logHtml(it, lbl);
   if (it.t === "W") return '<div class="row">' + lbl + '<span class="pill ' + (it.photo ? "ok" : "w") + '">' + h(it.photo ? T("wl_photo_on") : T("wl_photo_off")) + '</span></div>' + (G.can_edit ? '<div class="chips" style="padding:0 0 8px"><span class="btn2" onclick="welcomeAct(this,\'test\')">' + h(T("wl_test")) + '</span><span class="btn3" onclick="welcomeAct(this,\'default\')">' + h(T("wl_default")) + '</span>' + (it.photo ? '<span class="chip danger" onclick="welcomeAct(this,\'photo_off\')">' + h(T("wl_photo_del")) + '</span>' : '') + '</div>' : '');
   if (it.t === "D") return schedHtml(it);
+  if (it.t === "V") return visionStats(it);
   if (it.t === "K") return '<div class="row">' + lbl + '<span class="btn3" onclick="openBackup()">' + h(T("open")) + '</span></div>' + (it.age_h != null ? '<div class="note" style="padding-top:0">' + h(T("bk_age", {h: it.age_h})) + '</div>' : '');
   if (it.t === "AX") return it.admins.map(a => '<div class="ad"><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"))) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + '</div>').join("") + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
   if (it.t === "S") return '<div class="row">' + lbl + '<span class="pill ' + (it.v ? "ok" : "w") + '">' + h(it.text) + '</span></div>';
@@ -753,6 +754,17 @@ async function setv(k, v, el) {
     if (k === "lang" || k === "join_mode") { G = null; await loadGroup(); if (k === "lang") { try { UI = await api("/wk/api/s/ui?lang=" + r.v); } catch (e) {} tabLabels(); } }
   } catch (e) { toast(T("fail")); }
   if (el) el.classList.remove("busy");
+}
+function visionStats(it) {
+  const s = it.sum || {cards: 0, removed: 0, right: 0, wrong: 0, pending: 0};
+  let x = '<div class="row" style="min-height:34px;padding-bottom:0"><div class="lbl">' + h(it.label) + '</div></div>';
+  x += '<div class="kpi" style="margin:4px 0 2px"><div><b>' + s.cards + '</b><small>' + h(T("vs_cards")) + '</small></div><div><b>' + s.removed + '</b><small>' + h(T("vs_removed")) + '</small></div><div class="g"><b>' + s.right + '</b><small>' + h(T("vs_right")) + '</small></div><div class="' + (s.wrong ? "r" : "") + '"><b>' + s.wrong + '</b><small>' + h(T("vs_wrong")) + '</small></div></div>';
+  const rows = (it.rows || []).filter(r => r.cards || r.removed);
+  const parts = [];
+  if (s.pending) parts.push(s.pending + ' ' + h(T("vs_pending")));
+  rows.forEach(r => parts.push(h(r.label) + ' ' + (r.cards + r.removed) + (r.wrong ? ' (' + h(T("vs_wrong")) + ' ' + r.wrong + ')' : '')));
+  x += '<div class="note" style="padding-top:2px">' + (parts.length ? parts.join(' · ') : h(T("vs_empty"))) + '</div>';
+  return x;
 }
 function optLabel(k, v) { for (const s of G.sections) for (const it of s.items) { if (it.k === k && it.opts) for (const o of it.opts) if (String(o[0]) === String(v)) return o[1]; if (it.t === "L" && k.startsWith("locks.")) for (const o of it.states) if (o[0] === v) return o[1]; } return null; }
 function renderSub() {

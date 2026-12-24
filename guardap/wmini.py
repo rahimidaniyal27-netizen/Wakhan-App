@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 12
+MINI_REV = 13
 import asyncio
 import html
 import json
@@ -41,6 +41,7 @@ MODEL = [
         ("hv_weapon", "c", "اسلحه", "گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»", "review", HV_OPTS),
         ("hv_hate", "c", "نماد نفرت و تروریستی", "صلیب شکسته، پرچم داعش، KKK", "delete", HV_OPTS),
         ("hv_selfharm", "c", "خودآزاری", "بی‌سروصدا پاک می‌شود", "delete", HV_OPTS),
+        ("hv_stats", "V", "کارنامهٔ 7 روز", "", 0),
     ]),
     ("admins", "ادمین‌ها و خیانت", "shield", [
         ("abm", "t", "ضد خیانت", "اخراج یا سکوت دسته‌جمعی: اول هشدار به مالک، بعد عزل", 1),
@@ -366,6 +367,21 @@ async def api_group(req):
                     d["age_h"] = int((time.time() - int(bk["ts"])) / 3600) if bk else None
                 except Exception:
                     d["age_h"] = None
+            elif typ == "V":
+                try:
+                    import wkhyper
+                    st = wkhyper.stats(cid, 7)
+                    fa = wkhyper.FA
+                except Exception:
+                    st, fa = {}, {}
+                summ = {"cards": 0, "removed": 0, "right": 0, "wrong": 0, "pending": 0}
+                rows = []
+                for cat, v in st.items():
+                    rows.append({"cat": cat, "label": await _t(fa.get(cat, cat), lang), **v})
+                    for kk in summ:
+                        summ[kk] += int(v.get(kk, 0) or 0)
+                d["rows"] = sorted(rows, key=lambda r: -(r["cards"] + r["removed"]))
+                d["sum"] = summ
             elif typ == "M":
                 d["rows"] = await _listed(cid, "mute" if k == "list_mute" else "ban")
                 d["kind"] = "mute" if k == "list_mute" else "ban"
@@ -421,7 +437,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "help_reply": "ریپلای", "help_all": "همه", "help_more": "همهٔ {t}", "help_results": "{n} نتیجه", "help_sub_tab": "تب اشتراک", "help_cmds": "{n} دستور",
       "timeline": "خط زمان", "timeline_hint": "هر کاری که ربات و مدیران کردند", "queue": "صف بررسی", "queue_hint": "منتظر تصمیم تو", "member": "عضو", "member_hint": "جستجو و کارت عضو",
       "tl_all": "همه", "tl_more": "قدیمی‌تر", "tl_empty": "در این بازه چیزی ثبت نشده", "undo": "برگرداندن", "undone": "برگردانده شد",
-      "q_joins": "درخواست ورود", "q_reports": "گزارش اعضا", "q_cases": "ضد خیانت", "q_vision": "هایپر ویژن — مشکوک", "v_del": "پاک کن", "v_ok": "سالم است", "v_conf": "اطمینان", "q_empty": "صف خالی است — چیزی منتظر تو نیست", "approve": "تأیید", "decline": "رد", "decline_ban": "رد و بن",
+      "q_joins": "درخواست ورود", "q_reports": "گزارش اعضا", "q_cases": "ضد خیانت", "q_vision": "هایپر ویژن — مشکوک", "v_del": "پاک کن", "v_ok": "سالم است", "v_conf": "اطمینان", "vs_cards": "کارت بررسی", "vs_removed": "پاک خودکار", "vs_right": "درست بود", "vs_wrong": "اشتباه بود", "vs_pending": "منتظر تصمیم", "vs_empty": "در 7 روز گذشته چیزی نبوده", "q_empty": "صف خالی است — چیزی منتظر تو نیست", "approve": "تأیید", "decline": "رد", "decline_ban": "رد و بن",
       "r_del": "پاک", "r_warn": "اخطار", "r_mute": "سکوت 1 ساعت", "r_ban": "بن", "r_ignore": "نادیده", "r_false": "گزارش بیجا", "reporters": "{n} نفر گزارش دادند", "open_msg": "دیدن پیام",
       "c_soft": "هشدار", "c_hard": "عزل خودکار", "c_kind_mute": "سکوت دسته‌جمعی", "c_kind_ban": "بن دسته‌جمعی", "c_kind_kick": "اخراج دسته‌جمعی", "c_ok": "کارش درست است", "c_dm": "عزلش کن", "c_un": "برگرداندن بن‌ها", "c_un_mute": "برگرداندن سکوت‌ها",
       "no_user": "بی‌یوزرنیم", "mem_search": "آیدی عددی، @یوزرنیم یا نام", "mem_none": "کسی پیدا نشد", "mem_pick": "کدام؟", "mem_msgs": "پیام 7 / 30 روز", "mem_warns": "اخطار", "mem_xp": "امتیاز",
