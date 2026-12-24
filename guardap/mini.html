@@ -140,7 +140,9 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .link{word-break:break-all;font-size:12px;color:var(--red2)}
 /* ---- shop ---- */
 .gpick{min-height:58px;cursor:pointer}.gpick:active{opacity:.65}
-.sgrp{cursor:pointer;display:flex;align-items:center;gap:12px;padding:9px 0}.sgrp .btn3{line-height:normal;display:flex;align-items:center;gap:7px;padding:8px 11px;flex:none}.sgrp .btn3 .i{stroke:var(--red2)}
+.gother{display:flex;align-items:center;gap:11px;margin:2px -5px 9px;padding:8px 10px;min-height:52px;border-radius:14px;background:#e3323f1c;border:1px solid #e3323f57;cursor:pointer}.gother:active{opacity:.65}.gother .chev{color:var(--red2)}.gother .lbl small{color:#d9b4b8}
+.pbar .gt small.f{display:flex;gap:5px;white-space:nowrap}.pbar .gt small.f bdi:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}.pbar .gt small.f span{flex:none}
+.sgrp{display:flex;align-items:center;gap:12px;padding:9px 0}.sgrp .btn3{line-height:normal;display:flex;align-items:center;gap:7px;padding:8px 11px;flex:none}.sgrp .btn3 .i{stroke:var(--red2)}
 .shint{text-align:center;color:var(--mut);font-size:13px;line-height:1.8;padding:10px 24px}
 .cur{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0 10px}.cur span{flex:1 1 auto;text-align:center;font-size:12.5px;padding:8px 9px;border-radius:10px;background:#ffffff0c;color:var(--mut);cursor:pointer}.cur span.on{background:var(--red);color:#fff;font-weight:700}
 .pl{display:flex;align-items:center;gap:11px;min-height:50px;padding:6px 12px;margin:0 -8px 6px;border-radius:14px;border:1.5px solid transparent;background:#ffffff08;cursor:pointer;transition:background .16s,border-color .16s}
@@ -955,7 +957,9 @@ function drawShop() {
     x += '<div class="card"><div class="row gpick" id="shgrp" role="button" onclick="pickGroup()"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T("sh_folder")) + '<small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
     box.innerHTML = x; payBar(); return;
   }
-  x += '<div class="card"><div class="sgrp" onclick="pickGroup()">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + subLine(g) + '</small></div><span class="btn3">' + h(T("sh_change")) + '</span></div></div>';
+  const more = d.groups.length - 1;
+  x += '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T("sh_this")) + '</span></div><div class="sgrp">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + subLine(g) + '</small></div></div>' +
+    '<div class="gother" id="shother" role="button" onclick="pickGroup()"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T("sh_other_g")) + '<small>' + h(more ? T("sh_more", {n: more}) : T("sh_new_h")) + '</small></div><span class="chev">›</span></div></div>';
   if (!d.cur.length) { box.innerHTML = x + '<div class="shint">' + h(T("sh_off_pay")) + '</div>' + (d.help ? '<span class="btn2 wide" onclick="tgLink(\'https://t.me/' + h(d.help) + '\')">' + h(T("sh_support")) + '</span>' : ''); payBar(); return; }
   const tb = d.table[SH.cur];
   x += '<div class="card"><div class="shd"><span>' + h(T("sh_cur")) + '</span></div><div class="cur">' + d.cur.map(c => '<span class="' + (c === SH.cur ? "on" : "") + '" onclick="shopSet({cur:\'' + c + '\'})">' + h(T("cu_" + c)) + '</span>').join("") + '</div></div>';
@@ -978,8 +982,8 @@ function total() {
 }
 function payBar() {
   const g = SH.d && !SH.ord && SH.d.cur.length ? shopGroup() : null, b = $("pbar"); b.classList.toggle("on", !!g && curTab() === "sub"); if (!g) return;
-  const t = total(), from = Math.max(Date.now(), g.until * 1000), till = T("sh_until", {d: "\u2066" + iso(from + SH.m * 30 * 864e5) + "\u2069"});
-  b.innerHTML = '<div class="gt"><b>' + h(money(t.v, SH.cur)) + '</b><small>' + h(t.stars ? T("sh_stars", {n: t.stars}) : till) + '</small></div><span class="btn2' + (SH.busy ? " busy" : "") + '" id="shpay" onclick="shopPay()">' + h(T("sh_pay")) + '</span>';
+  const t = total(), from = Math.max(Date.now(), g.until * 1000), till = iso(from + SH.m * 30 * 864e5);
+  b.innerHTML = '<div class="gt"><b>' + h(money(t.v, SH.cur)) + '</b><small class="f"><bdi>' + h(T("sh_for", {g: "\u2068" + g.title.normalize("NFKC") + "\u2069"})) + '</bdi><span>· ' + h(t.stars ? T("sh_star_s", {n: t.stars}) : T("sh_till_s", {d: "\u2066" + till + "\u2069"})) + '</span></small></div><span class="btn2' + (SH.busy ? " busy" : "") + '" id="shpay" onclick="shopPay()">' + h(T("sh_pay")) + '</span>';
 }
 function shopSet(o) { haptic(); Object.assign(SH, o); if (o.cur) LS.set(CUR0, o.cur); const y = scrollY; drawShop(); scrollTo(0, y); }
 function otherM(n) { const v = Math.max(1, Math.min(SH.d.max, (SH.other || 2) + n)); shopSet({other: v, m: v}); }

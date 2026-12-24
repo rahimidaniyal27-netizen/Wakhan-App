@@ -357,6 +357,12 @@ app_name|واخان محافظ|Wakhan Guard
 hello|سلام {n} · {g} ګروپونه|Hi {n} · {g} groups
 err|تېروتنه|Error
 app_lang|د اپ ژبه|App language
+sh_this|ګډون د دې ګروپ لپاره|Plan for this group
+sh_other_g|ګډون د بل ګروپ لپاره|Plan for another group
+sh_more|ټک ووهه او له {n} نورو ګروپونو یې وټاکه|Tap to choose from your {n} other groups
+sh_for|د {g} لپاره|For {g}
+sh_till_s|تر {d}|until {d}
+sh_star_s|{n} ستوري|{n} Stars
 sh_folder|ګروپ وټاکه|Choose group
 sh_count|{n} ګروپونه|{n} groups
 sh_pick|کوم ګروپ؟|Which group?
