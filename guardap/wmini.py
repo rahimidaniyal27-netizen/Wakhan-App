@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 14
+MINI_REV = 15
 import asyncio
 import html
 import json
@@ -173,10 +173,73 @@ def J(d, status=200):
                         headers={"Cache-Control": "no-store"})
 
 
+SESSION_DAYS = 7          # a signed first-party cookie keeps the app usable when Telegram re-shows a page with initData older than 24 h
+
+
+def _skey():
+    tok = getattr(B, "TOKEN", None) or getattr(B, "BOT_TOKEN", None) or ""
+    if not tok:
+        return None
+    import hashlib
+    return hashlib.sha256(("wk-session:" + str(tok)).encode()).digest()
+
+
+def _session_token(u):
+    key = _skey()
+    if not key:
+        return None
+    import base64, hashlib, hmac
+    name = base64.urlsafe_b64encode((u.get("first_name") or "")[:24].encode()).decode().rstrip("=")
+    body = "%d.%d.%s" % (int(u["id"]), int(time.time()), name)
+    return body + "." + hmac.new(key, body.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _session_user(req):
+    tok = req.cookies.get("wk_s") or ""
+    key = _skey()
+    if not tok or not key or tok.count(".") != 3:
+        return None
+    try:
+        import base64, hashlib, hmac
+        uid_s, ts_s, name, sig = tok.split(".")
+        body = "%s.%s.%s" % (uid_s, ts_s, name)
+        if not hmac.compare_digest(hmac.new(key, body.encode(), hashlib.sha256).hexdigest()[:32], sig):
+            return None
+        if time.time() - int(ts_s) > SESSION_DAYS * 86400:
+            return None
+        fn = base64.urlsafe_b64decode(name + "=" * (-len(name) % 4)).decode() if name else ""
+        return {"id": int(uid_s), "first_name": fn, "session": True}
+    except Exception:
+        return None
+
+
+def _why_401(raw):
+    """one safe diagnostic line (no values): how long the login string is, which fields it has, how old it is"""
+    try:
+        import urllib.parse
+        d = dict(urllib.parse.parse_qsl(raw or "", keep_blank_values=True))
+        age = int(time.time()) - int(d.get("auth_date", "0") or 0) if d.get("auth_date") else None
+        return "len=%d fields=%s age_s=%s" % (len(raw or ""), ",".join(sorted(k for k in d if k != "hash"))[:80] or "-", age)
+    except Exception as e:
+        return "len=%d parse_err=%s" % (len(raw or ""), type(e).__name__)
+
+
+_401_LOG = {"n": 0, "t": 0.0}
+
+
 async def _user(req):
     raw = req.headers.get("X-Init") or req.query.get("init") or ""
     u = W["check_init"](raw)
     if not u:
+        u = _session_user(req)                      # fresh initData missing or older than 24 h: the signed session cookie decides
+    if not u:
+        now = time.time()
+        if now - _401_LOG["t"] > 60 or _401_LOG["n"] < 20:   # a few lines, never a flood
+            _401_LOG["n"] += 1; _401_LOG["t"] = now
+            try:
+                B.log.info("mini 401 %s %s cookie=%s", req.path, _why_401(raw), "yes" if req.cookies.get("wk_s") else "no")
+            except Exception:
+                pass
         raise web.HTTPUnauthorized(text="init")
     return u
 
@@ -258,8 +321,13 @@ async def api_me(req):
                     tot["tabchi"] += r["n"]
                 elif k.startswith("abm"):
                     tot["abm"] += r["n"]
-    return J({"uid": uid, "name": u.get("first_name", ""), "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""),
-              "old": (W.get("WEBAPP_URL") or getattr(B, "WEBAPP_URL", "") or "")})
+    resp = J({"uid": uid, "name": u.get("first_name", ""), "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""),
+              "old": (W.get("WEBAPP_URL") or getattr(B, "WEBAPP_URL", "") or ""), "session": bool(u.get("session"))})
+    if not u.get("session"):                        # signed in with fresh Telegram data: (re)issue the session cookie
+        tok = _session_token(u)
+        if tok:
+            resp.set_cookie("wk_s", tok, max_age=SESSION_DAYS * 86400, path="/wk/", secure=True, httponly=True, samesite="Lax")
+    return resp
 
 
 # ---------------- api: group ----------------

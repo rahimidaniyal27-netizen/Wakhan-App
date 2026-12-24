@@ -197,7 +197,14 @@ function go(tab) {
 }
 function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games"), staff: T("staff")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
 async function loadMe() {
-  try { ME = await api("/wk/api/s/me"); } catch (e) { $("home-loading").textContent = e.message === "auth" ? "این صفحه فقط از داخل تلگرام باز می‌شود" : "خطا در اتصال"; return; }
+  try { ME = await api("/wk/api/s/me"); } catch (e) {
+    if (e.message !== "auth") { $("home-loading").innerHTML = '<div>خطا در اتصال</div><span class="btn2" style="margin-top:12px" onclick="location.reload()">دوباره</span>'; return; }
+    const ad = TG && TG.initDataUnsafe && Number(TG.initDataUnsafe.auth_date || 0);
+    const stale = ad && (Date.now() / 1000 - ad > 86400);
+    const msg = !INIT ? "این صفحه فقط از داخل تلگرام باز می‌شود" : stale ? "این پنجره از دفعهٔ قبل مانده و نشستِ تلگرامش کهنه شده. یک بار ببند و دوباره از چت ربات باز کن." : "ورود تأیید نشد. مینی‌اپ را ببند و دوباره از چت ربات باز کن.";
+    $("home-loading").innerHTML = '<div style="max-width:300px;margin:0 auto;line-height:1.9">' + msg + '</div>' + (TG && INIT ? '<span class="btn2" style="margin-top:14px" onclick="TG.close()">بستن</span>' : '');
+    return;
+  }
   const g0 = ME.groups[0]; LANG = g0 ? g0.lang : "fa";
   try { UI = await api("/wk/api/s/ui?lang=" + LANG); } catch (e) {}
   tabLabels(); renderHome(); go("home");
