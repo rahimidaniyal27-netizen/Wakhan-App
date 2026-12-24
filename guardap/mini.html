@@ -603,7 +603,7 @@ function item(it) {
   if (it.t === "t") return '<div class="row">' + lbl + '<div class="tg ' + (it.v ? "on" : "") + '" id="k-' + it.k + '" onclick="setv(\'' + it.k + '\', this.classList.contains(\'on\') ? 0 : 1, this)"' + dis + '></div></div>';
   if (it.t === "c" && it.k === "preset") return '<div class="pre" id="k-preset"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div><div class="note">' + h(it.hint) + (it.v ? '' : ' · ' + h(T("custom"))) + '</div>';
   if (it.t === "c") {
-    let x = '<div class="row">' + lbl + '<div class="seg' + (it.k.startsWith("hv_") ? " hv" : "") + '" id="k-' + it.k + '"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'' + it.k + '\', ' + JSON.stringify(o[0]).replace(/"/g, "&quot;") + ', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div></div>';
+    let x = '<div class="row">' + lbl + '<div class="seg' + (it.k.startsWith("hv_") || (it.opts && it.opts.length >= 4 && it.k !== "city_tz") ? " hv" : "") + '" id="k-' + it.k + '"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'' + it.k + '\', ' + JSON.stringify(o[0]).replace(/"/g, "&quot;") + ', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div></div>';
     if (it.k === "join_mode" && it.link) x += '<div class="row" id="joinlink"><div class="lbl">' + h(T("link")) + '<small class="link">' + h(it.link) + '</small></div><span class="btn3" onclick="copyText(' + JSON.stringify(it.link).replace(/"/g, "&quot;") + ')">' + h(T("copy")) + '</span></div>';
     return x;
   }

@@ -7,6 +7,11 @@ score 25-49  -> watch 48 h: links / forwards / mentions are deleted silently
 Signals count once per kind inside 24 h (the strongest one), except admin marks, which add up per group.
 Helper signals (name, account age, empty profile) are only added on top of a real signal.
 Admins, the group's exempt list, whitelisted people, bots, channels and staff are never scored.
+
+v2 (face control + fingerprints, modelled on the big anti-spam bots): the global spammer database (api.lols.bot) at the door and on a
+newcomer's first ad, joins through shared chat folders, bots added by members (removed), custom-emoji spam, referral links to bots
+(deleted + 10 min silence), machine-speed posting across groups, and «hot» ads several accounts spread at once (every sender scored).
+Settings (g["s"]): tb_lols, tb_folder, tb_nobots, tb_selfpromo, tb_emoji (all default on), tb_uidmax (0 = off).
 """
 import asyncio, hashlib, html, logging, re, time, unicodedata
 from collections import OrderedDict, deque
@@ -14,7 +19,7 @@ from collections import OrderedDict, deque
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup as KM, InlineKeyboardButton as KB
 
-VERSION = "tabchi-v1.1"
+VERSION = "tabchi-v2.0"
 LOG = logging.getLogger("wakhan.tabchi")
 APP = None
 WINDOW = 86400
@@ -24,14 +29,26 @@ ANON_ADMIN = 1087968824
 NEW_ID = 8_900_000_000          # ids above this were created in the last months (helper signal only)
 
 POINTS = {"dup": 60, "promo": 45, "adult": 60, "adds": 60, "hop": 40, "hop_day": 60, "hit_run": 50,
-          "bio": 50, "reports": 40, "admin_mark": 50, "staff_mark": 100, "name": 20, "fresh": 15, "empty": 10}
+          "bio": 50, "reports": 40, "admin_mark": 50, "staff_mark": 100, "name": 20, "fresh": 15, "empty": 10,
+          "lols": 100, "lols_warn": 40, "folder": 45, "machine": 40, "hot": 60, "emoji": 45}
 REASON = {"dup": "یک پیام را در چند گروپ واخان فرستاد", "promo": "تازه‌وارد و پیام تبلیغی (لینک/آیدی/فوروارد)",
           "adult": "تبلیغ جنسی یا چت ناشناس", "adds": "اد کردن دسته‌جمعی اعضا", "hop": "پیوستن پشت‌سرهم به چند گروپ",
           "hop_day": "پیوستن به گروپ‌های زیاد در یک روز", "hit_run": "پیوست و زود بیرون شد (در چند گروپ)",
           "bio": "بیو تبلیغاتی", "reports": "گزارش چند عضو فعال", "admin_mark": "ادمین گروپ تبچی تشخیص داد",
           "staff_mark": "تیم واخان تبچی تشخیص داد", "name": "اسم تبلیغاتی", "fresh": "حساب خیلی تازه",
-          "empty": "بدون عکس و یوزرنیم"}
+          "empty": "بدون عکس و یوزرنیم", "lols": "در پایگاه جهانی اسپمرها (LolsBot) ثبت است", "lols_warn": "سابقهٔ مشکوک در پایگاه جهانی اسپمرها",
+          "folder": "از طریق پوشهٔ مشترک چت‌ها وارد شد (روش رایج تبچی‌ها)", "machine": "با سرعت ماشین در چند گروپ پیام داد",
+          "hot": "همان تبلیغی که چند حساب دیگر همین حالا پخش می‌کنند", "emoji": "اسپم ایموجی سفارشی"}
 HELPERS = ("name", "fresh", "empty")
+LOLS_URL = "https://api.lols.bot/account?id=%d"
+LOLS_TTL = 6 * 3600
+LOLS = OrderedDict()       # uid -> (ts, banned, spam_factor)
+LOLS_STATE = {"errors": 0, "off_until": 0.0, "calls": 0, "hits": 0}
+POSTS = {}                 # uid -> deque[(ts, cid)]  (machine-speed posting across groups)
+HOT = OrderedDict()        # content key -> ts  (an ad several accounts are spreading right now)
+HOT_TTL = 6 * 3600
+EMOJI_RX = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\U0001F900-\U0001F9FF\U0001F1E6-\U0001F1FF]")
+REFBOT_RX = re.compile(r"t\.me/([A-Za-z0-9_]{3,}bot)\?start", re.I)
 
 PROMO_RX = re.compile(
     r"(عضو\s*شو|عضویت|جوین|join|لینک\s*(?:در|تو)\s*بیو|link\s*in\s*bio|پیوی|پی\s*وی|دایرکت|چت\s*ناشناس|دوست\s*یابی|"
@@ -142,6 +159,68 @@ def _on(g):
     return mode(g) != "off" and APP["active"](g)
 
 
+def _opt(g, key, default=1):
+    try:
+        return int(g["s"].get(key, default) if g["s"].get(key) is not None else default)
+    except (TypeError, ValueError):
+        return default
+
+
+async def lols_check(uid):
+    """global spammer database (api.lols.bot, keyless). -> (banned, spam_factor) ; (False, 0) when unknown or unreachable (fail-open)"""
+    now = time.time()
+    hit = LOLS.get(uid)
+    if hit and now - hit[0] < LOLS_TTL:
+        return hit[1], hit[2]
+    if now < LOLS_STATE["off_until"]:
+        return False, 0.0
+    banned, factor = False, 0.0
+    try:
+        import aiohttp
+        LOLS_STATE["calls"] += 1
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4)) as sess:
+            async with sess.get(LOLS_URL % int(uid), headers={"User-Agent": "WakhanGuard/2"}) as r:
+                d = await r.json(content_type=None)
+        if isinstance(d, dict) and d.get("ok") is not False:
+            banned = d.get("banned") is True
+            try:
+                factor = float(d.get("spam_factor") or 0.0)
+            except (TypeError, ValueError):
+                factor = 0.0
+            if factor <= 1.0:
+                factor *= 100.0
+            LOLS_STATE["errors"] = 0
+            if banned:
+                LOLS_STATE["hits"] += 1
+        else:
+            raise ValueError("bad answer")
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        LOLS_STATE["errors"] += 1
+        if LOLS_STATE["errors"] >= 3:
+            LOLS_STATE["off_until"] = now + 600
+            LOG.info("lols.bot unreachable (%s): paused 10 min", type(e).__name__)
+        return False, 0.0
+    LOLS[uid] = (now, banned, factor)
+    LOLS.move_to_end(uid)
+    _bound(LOLS, 50000)
+    return banned, factor
+
+
+async def _reputation(bot, g, user, cid):
+    """lols.bot verdict into the score (once per 6 h per account). True when it says «banned»"""
+    if not _opt(g, "tb_lols", 1):
+        return False
+    banned, factor = await lols_check(user.id)
+    if banned:
+        _add(user.id, "lols", cid)
+        return True
+    if factor >= 80:
+        _add(user.id, "lols_warn", cid)
+    return False
+
+
 # ---------------- scoring ----------------
 def _add(uid, kind, cid, pts=None):
     now = time.time()
@@ -181,7 +260,9 @@ def reasons(uid):
 
 async def _helpers(bot, user, cid):
     nm = (user.first_name or "") + " " + (user.last_name or "")
-    if NAME_RX.search(nm) or len(re.findall(r"\d", nm)) >= 7:
+    letters = sum(ch.isalpha() for ch in nm)
+    symbols = len(EMOJI_RX.findall(nm)) + sum(1 for ch in nm if unicodedata.category(ch) in ("So", "Sk", "Cf") and ch not in "\u200c\u200d")
+    if NAME_RX.search(nm) or len(re.findall(r"\d", nm)) >= 7 or symbols >= 4 or (symbols >= 2 and symbols > letters):
         _add(user.id, "name", cid)
     if user.id >= NEW_ID:
         _add(user.id, "fresh", cid)
@@ -233,6 +314,37 @@ def _promo(m, text):
     buttons = bool(getattr(m, "reply_markup", None) and any(
         getattr(b, "url", None) for row in (m.reply_markup.inline_keyboard or []) for b in row))
     return bool(adult or link or from_channel or buttons or PROMO_RX.search(text or "")), adult
+
+
+def _custom_emoji(m):
+    ents = list(getattr(m, "entities", None) or []) + list(getattr(m, "caption_entities", None) or [])
+    return sum(1 for e in ents if getattr(e, "type", "") == "custom_emoji")
+
+
+def _refbot(m, text):
+    """a referral link to a bot (t.me/xxxbot?start=…) in the text or in the link entities; the bot's own links are fine"""
+    me = ((APP.get("ME") or {}).get("username") or "").lower()
+    cands = [text or ""]
+    for e in list(getattr(m, "entities", None) or []) + list(getattr(m, "caption_entities", None) or []):
+        if getattr(e, "url", None):
+            cands.append(e.url)
+    for t in cands:
+        for mm in REFBOT_RX.finditer(t or ""):
+            if mm.group(1).lower() != me:
+                return True
+    return False
+
+
+def _media_key(m):
+    """one key for the same sticker / photo / video / animation re-sent across groups (file_unique_id)"""
+    for attr in ("sticker", "animation", "video", "document", "audio", "voice"):
+        o = getattr(m, attr, None)
+        if o is not None and getattr(o, "file_unique_id", None):
+            return "m:" + o.file_unique_id
+    ph = getattr(m, "photo", None)
+    if ph:
+        return "m:" + ph[-1].file_unique_id
+    return None
 
 
 def _newcomer(cid, uid):
@@ -387,10 +499,40 @@ async def on_message(m, g):
         return True
     promo, adult = _promo(m, text)
     now = time.time()
+    newcomer = _newcomer(cid, user.id)
+    # referral links to bots (t.me/xxxbot?start=…): self-promotion — gone at once, 10 minutes of silence
+    if _opt(g, "tb_selfpromo", 1) and _refbot(m, text):
+        await APP["_del"](bot, cid, m.message_id)
+        try:
+            await APP["restrict"](bot, cid, user.id, 600)
+        except Exception as e:
+            LOG.info("tabchi refbot mute: %s", type(e).__name__)
+        APP["logit"](cid, user.id, "tabchi", "refbot link deleted, 10 min mute")
+        if newcomer:
+            _add(user.id, "promo", cid)
+            await decide(bot, g, user)
+        return True
+    # custom-emoji spam (10+ custom emoji in one message)
+    if _opt(g, "tb_emoji", 1) and _custom_emoji(m) >= 10:
+        await APP["_del"](bot, cid, m.message_id)
+        _add(user.id, "emoji", cid)
+        APP["logit"](cid, user.id, "tabchi", "custom emoji spam deleted")
+        await decide(bot, g, user)
+        return True
+    # machine speed: the same account posting in 3+ Wakhan groups inside one minute
+    pq = POSTS.setdefault(user.id, deque(maxlen=40))
+    pq.append((now, cid))
+    if len(POSTS) > 30000:
+        for k in list(POSTS)[:5000]:
+            POSTS.pop(k, None)
+    if len({c for t, c in pq if now - t <= 60}) >= 3:
+        _add(user.id, "machine", cid)
     key = _fwd_key(m)
     nt = _norm(text)
     if not key and (len(nt) >= 20 or (promo and len(nt) >= 8)):
         key = "t:" + hashlib.blake2b(nt.encode(), digest_size=12).hexdigest()
+    if not key:
+        key = _media_key(m)
     if key:
         dq = DUP.setdefault(key, deque(maxlen=200))
         dq.append((now, user.id, cid, promo))
@@ -398,16 +540,26 @@ async def on_message(m, g):
         _bound(DUP, 20000)
         recent = [x for x in dq if now - x[0] <= 900]
         mine = [x for x in recent if x[1] == user.id]
+        hot = HOT.get(key, 0) and now - HOT[key] <= HOT_TTL
+        if hot:
+            _add(user.id, "hot", cid)
         # the same ad in 2+ groups; plain long texts only count for newcomers (a greeting in two groups is normal)
-        if len({x[2] for x in mine}) >= 2 and (any(x[3] for x in mine) or (len(nt) >= 80 and _newcomer(cid, user.id))):
+        if len({x[2] for x in mine}) >= 2 and (any(x[3] for x in mine) or (len(nt) >= 80 and newcomer)):
             _add(user.id, "dup", cid)
-        elif promo and _newcomer(cid, user.id):
+        if promo:
             posters = {x[1] for x in recent if x[3]}
             chats = {x[2] for x in recent if x[3]}
             if len(posters) >= 3 and len(chats) >= 2:
-                _add(user.id, "dup", cid, 40)
-    if promo and _newcomer(cid, user.id):
+                if not hot:                                   # several accounts spread this ad right now: remember it, act on all of them
+                    HOT[key] = now
+                    HOT.move_to_end(key)
+                    _bound(HOT, 5000)
+                    asyncio.ensure_future(_act_on_hot(bot, [(u_, c_) for _t, u_, c_, _p in recent if u_ != user.id and _p]))
+                _add(user.id, "hot" if not newcomer else "dup", cid, None if not newcomer else 40)
+    if promo and newcomer:
         _add(user.id, "adult" if adult else "promo", cid)
+        if "lols" not in SCORES.get(user.id, {}):
+            await _reputation(bot, g, user, cid)
     level = await decide(bot, g, user, m.message_id)
     if level in ("ban", "mute"):
         return True
@@ -422,6 +574,30 @@ async def on_message(m, g):
             await APP["_del"](bot, cid, m.message_id)
             return True
     return False
+
+
+async def _act_on_hot(bot, pairs):
+    """the earlier senders of an ad that just turned «hot»: score them and apply the verdict where they posted (at most 10)"""
+    seen = set()
+    for u_, c_ in pairs:
+        if u_ in seen:
+            continue
+        seen.add(u_)
+        if len(seen) > 10:
+            break
+        _add(u_, "hot", c_)
+        try:
+            g_ = APP["group"](c_)
+            member = await bot.get_chat_member(c_, u_)
+            user = getattr(member, "user", None)
+            if user is None or await _protected(bot, g_, user):
+                continue
+            await decide(bot, g_, user)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            LOG.info("tabchi hot: %s", type(e).__name__)
+        await asyncio.sleep(0.05)
 
 
 async def _member_report(m, g):
@@ -455,6 +631,17 @@ async def on_new_members(m, g, adder_admin):
     bot, cid, now = m.bot, g["id"], time.time()
     adder = m.from_user
     humans = [u for u in m.new_chat_members if not u.is_bot]
+    robots = [u for u in m.new_chat_members if u.is_bot and u.id != APP["ME"]["id"]]
+    if robots and adder and not adder_admin and _opt(g, "tb_nobots", 1) and mode(g) == "auto" and not await _protected(bot, g, adder):
+        for b in robots:
+            try:
+                await bot.ban_chat_member(cid, b.id)
+                out.add(b.id)
+                APP["logit"](cid, adder.id, "tabchi", "bot @%s added by a member: removed" % (b.username or b.id))
+            except Exception as e:
+                LOG.info("tabchi bot add: %s", type(e).__name__)
+        if out:
+            await APP["notice"](bot, cid, "🤖 ربات را فقط ادمین‌ها می‌توانند اضافه کنند؛ ربات اضافه‌شده حذف شد.", 20)
     if adder and not adder_admin and humans and adder.id not in [u.id for u in humans]:
         dq = ADDS.setdefault((cid, adder.id), deque(maxlen=300))
         for _ in humans:
@@ -471,7 +658,7 @@ async def on_new_members(m, g, adder_admin):
     return out
 
 
-async def join(bot, g, user):
+async def join(bot, g, user, via_folder=False):
     """a person joined (service message or chat_member update); True = removed"""
     cid, now = g["id"], time.time()
     if not _on(g) or user.is_bot:
@@ -489,6 +676,15 @@ async def join(bot, g, user):
             APP["logit"](cid, user.id, "tabchi", "blacklist join")
             return True
         return False
+    # face control: user-id ceiling (newest accounts), set per group; 0 = off
+    mx = _opt(g, "tb_uidmax", 0)
+    if mx and user.id > mx and mode(g) == "auto":
+        try:
+            await bot.ban_chat_member(cid, user.id, until_date=int(now) + 3600)
+            APP["logit"](cid, user.id, "tabchi", "uid filter: kicked 1h")
+            return True
+        except Exception as e:
+            LOG.info("tabchi uid filter: %s", type(e).__name__)
     dq = JOINS.setdefault(user.id, deque(maxlen=60))
     dq.append((now, cid))
     if len(JOINS) > 30000:
@@ -500,6 +696,12 @@ async def join(bot, g, user):
         _add(user.id, "hop_day", cid)
     elif len(in30) >= 3:
         _add(user.id, "hop", cid)
+    if via_folder and _opt(g, "tb_folder", 1):
+        _add(user.id, "folder", cid)
+    # the global spammer database: a known spammer is stopped at the door
+    if await _reputation(bot, g, user, cid):
+        lvl = await decide(bot, g, user)
+        return lvl == "ban"
     if score(user.id)[1] >= WATCH_AT:
         lvl = await decide(bot, g, user)
         return lvl == "ban"
@@ -540,7 +742,7 @@ async def on_member(u):
     old, new, user = u.old_chat_member.status, u.new_chat_member.status, u.new_chat_member.user
     g = APP["group"](u.chat.id)
     if old in ("left", "kicked") and new in ("member", "restricted"):
-        await join(u.bot, g, user)
+        await join(u.bot, g, user, via_folder=bool(getattr(u, "via_chat_folder_invite_link", False)))
     elif old in ("member", "restricted") and new == "left":
         await left(u.bot, g, user)
 
