@@ -56,7 +56,8 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .tile{background:linear-gradient(180deg,#1b1416,#140f11);border:1px solid var(--line);border-radius:16px;padding:11px 12px;display:flex;align-items:center;gap:10px;cursor:pointer}
 .tile .ic{width:30px;height:30px;border-radius:9px}.tile .ic svg{width:17px;height:17px}
 .tile b{font-size:13px;display:block}.tile small{font-size:10.5px;color:var(--mut)}
-.tab{position:fixed;bottom:0;left:0;right:0;height:calc(60px + max(12px,env(safe-area-inset-bottom,0px)));background:#0b0809;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:5}
+.dock{position:fixed;left:0;right:0;top:var(--vh,100vh);transform:translateY(-100%);z-index:5}      /* tied to the height of the page without keyboard: it stays where it is */
+.tab{height:calc(60px + max(12px,env(safe-area-inset-bottom,0px)));background:#0b0809;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:max(12px,env(safe-area-inset-bottom,0px));}
 .tab div{text-align:center;font-size:10.5px;color:var(--mut);cursor:pointer}.tab div.on{color:var(--red2)}
 .tab svg{width:22px;height:22px;display:block;margin:0 auto 3px}
 .stat{display:flex;gap:8px;margin-bottom:10px}.stat div{flex:1;background:#17121380;border:1px solid var(--line);border-radius:14px;padding:9px 4px;text-align:center}
@@ -149,7 +150,7 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .pl .rd{width:19px;height:19px;border-radius:50%;border:2px solid #ffffff3d;flex:none;display:grid;place-items:center}.pl.on{border-color:var(--red);background:#e3323f1f}.pl.on .rd{border-color:var(--red)}.pl.on .rd::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--red2)}
 .pl b{font-size:14.5px}.pl .pr{margin-inline-start:auto;display:flex;align-items:baseline;gap:10px;white-space:nowrap}.pl .pr s{color:var(--mut);font-size:12px;unicode-bidi:isolate}.pl .pr b{min-width:74px;text-align:end;unicode-bidi:isolate}.pl .pr b{font-variant-numeric:tabular-nums}.pl.on .pr b{color:#ffd166}
 .shd{display:flex;align-items:center;justify-content:space-between;padding:10px 0 8px;font-size:12.5px;color:var(--mut)}.gold{background:#f2b13426;color:#ffd166;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700}
-.pbar{position:fixed;left:0;right:0;bottom:calc(60px + max(12px,env(safe-area-inset-bottom,0px)));background:#151012;border-top:1px solid #ffffff1c;padding:10px 16px;display:none;align-items:center;gap:12px;z-index:4}.pbar.on{display:flex}
+.pbar{background:#151012;border-top:1px solid #ffffff1c;padding:10px 16px;display:none;align-items:center;gap:12px;z-index:4}.pbar.on{display:flex}
 .pbar .gt b{font-size:18px;color:#ffd166;font-variant-numeric:tabular-nums}.pbar .gt small{font-size:11.5px;display:block}.pbar .btn2{padding:12px 26px;font-size:14.5px;border-radius:13px;flex:none}
 .haspay{padding-bottom:92px!important}
 .promo{display:flex;gap:8px;padding:0 0 10px}.promo input{flex:1;background:#ffffff0c;border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 11px;font:inherit;font-size:14px;direction:ltr;text-transform:uppercase}
@@ -190,12 +191,13 @@ html.lock{overflow:hidden}
 [dir=ltr] .chev{transform:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<div class="top"><div class="hd2"><div id="tav" style="display:none"></div><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><div class="lg" id="lg" onclick="langMenu(event)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div></div>
+<div class="top"><div class="hd2"><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><div class="lg" id="lg" onclick="langMenu(event)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div></div>
 <div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
 <div class="scr" id="s-group"></div>
 <div class="scr" id="s-staff"></div>
 <div class="scr" id="s-sub"></div>
 <div class="scr" id="s-games"></div>
+<div class="dock"><div class="pbar" id="pbar"></div>
 <div class="tab">
  <div id="t-home" class="on" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10H3z"/></svg><span>خانه</span></div>
  <div id="t-group" onclick="go('group')"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/></svg><span>محافظت</span></div>
@@ -203,7 +205,7 @@ html.lock{overflow:hidden}
  <div id="t-sub" onclick="go('sub')"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9.5 3L8 9l4 12 4-12-1.5-6"/></svg><span>اشتراک</span></div>
  <div id="t-games" onclick="go('games')"><svg class="i" viewBox="0 0 24 24"><path d="M6 8h12a4 4 0 014 4l-.8 4.6A2.4 2.4 0 0117 18.4L15 16H9l-2 2.4a2.4 2.4 0 01-4.2-1.8L2 12a4 4 0 014-4z"/><path d="M7 11v3M5.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/></svg><span>بازی</span></div>
 </div>
-<div class="pbar" id="pbar"></div>
+</div>
 <div class="shade" id="shade" onclick="closeSheet()"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast"></div>
 <script>
@@ -243,6 +245,14 @@ const ini = s => { const t = String(s || "").normalize("NFKC"); const m = t.matc
 const h = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), 1600); }
 function haptic(k) { try { TG.HapticFeedback.impactOccurred(k || "light"); } catch (e) {} }
+/* the lower bar keeps its place when the keyboard opens (Telegram makes the page shorter then) */
+(() => {
+  const root = document.documentElement.style, typing = () => { const a = document.activeElement; return !!a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" && a.type !== "file"); }; let H = 0, later = 0;
+  const put = v => { H = v; root.setProperty("--vh", v + "px"); };
+  const fit = () => { const v = innerHeight; clearTimeout(later); if (v >= H) put(v); else if (!typing()) later = setTimeout(() => { if (!typing()) put(innerHeight); }, 400); };
+  put(innerHeight); addEventListener("resize", fit); if (window.visualViewport) visualViewport.addEventListener("resize", fit); document.addEventListener("focusout", () => setTimeout(fit, 60));
+  document.addEventListener("focusin", e => { if (typing() && !e.target.closest(".sheet")) setTimeout(() => { if (document.activeElement !== e.target) return; const r = e.target.getBoundingClientRect(), v = window.visualViewport ? visualViewport.height : innerHeight; if (r.bottom > v - 14 || r.top < 0) e.target.scrollIntoView({block: "center", behavior: "smooth"}); }, 420); });
+})();
 const LS = {get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} }};
 const UID0 = (() => { try { return JSON.parse(new URLSearchParams(INIT).get("user")).id || 0; } catch (e) { return 0; } })();
 let TOK = null, EDITS = 0; const GC = {}, GP = {};
@@ -256,14 +266,13 @@ async function api(path, body) {
 }
 function T(k, kw) { let s = (UI && UI[k]) || k; if (kw) for (const x in kw) s = s.replace("{" + x + "}", kw[x]); return s; }
 function go(tab) {
-  if (tab !== "home" && !CID && ME && ME.groups.length) CID = ME.groups[0].id;
+  if (tab !== "home" && !CID && ME && ME.groups.length) { const last = LS.get("wk_cid_" + UID0); CID = (ME.groups.find(g => g.id === last) || ME.groups[0]).id; }
   if (tab === "group" && !CID) { toast(T("none")); return; }
   if (tab !== "sub") $("pbar").classList.remove("on");
   if (tab === "staff" && !(ME && ME.staff)) return;
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
   $("s-" + tab).classList.add("on"); $("t-" + tab).classList.add("on");
   if (tab === "group") { if (!G || G.id !== CID) G = GC[CID] || null; const old = G; loadGroup(); if (old) freshGroup(CID, old); } if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "staff") loadStaff();
-  if (tab !== "group") $("tav").style.display = "none";
   $("lg").classList.toggle("on", tab === "home" && !!ME); $("lgm").classList.remove("on");
   if (tab === "home") { HTOPIC = null; SUB = null; setBack(false); headHome(); if (ME && !$("help-card")) renderHome(); }
   else { HTOPIC = null; if (tab !== "group") SUB = null; if (tab !== "staff") SSUB = null; setBack(false); }
@@ -702,16 +711,14 @@ function openSec(k) { PENDING_SEC = k; go("group"); }
 async function loadGroup() {
   if (SUB) { SUB = null; setBack(false); }
   const box = $("s-group"); if (!G || G.id !== CID) { box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; const want = CID; try { const g = await fetchGroup(want); if (want !== CID) return; G = g; } catch (e) { if (want !== CID) return; box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + ' <br><br><span class="btn3" onclick="G=null;loadGroup()">' + h(T("retry")) + '</span></div>'; return; } }
-  $("ttl").textContent = G.title; $("sub").textContent = T("role_" + G.role) + (G.can_edit ? "" : " · " + T("no_edit"));
-  $("tav").innerHTML = av(G); $("tav").style.display = "";
+  $("ttl").textContent = T("protect"); $("sub").textContent = G.can_edit ? "" : T("no_edit");
   const t = G.today;
-  let x = '<div class="stat"><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div><div><b>' + G.safe + '</b><small>' + h(T("safe")) + '</small></div></div>';
+  let x = groupCard(G, h(T("role_" + G.role)), "pr_this", "pr_other", ME ? ME.groups.length - 1 : 0, "pickProt()") + '<div class="stat"><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div><div><b>' + G.safe + '</b><small>' + h(T("safe")) + '</small></div></div>';
   x += '<div class="tools"><div class="tool" onclick="openTimeline()"><div class="ic">' + I("time") + '</div><b>' + h(T("timeline")) + '</b><small>' + h(T("timeline_hint")) + '</small></div>' +
     '<div class="tool" onclick="openQueue()"><div class="ic">' + I("report") + '</div><b>' + h(T("queue")) + '</b><small>' + h(T("queue_hint")) + '</small>' + (G.queue_n ? '<span class="bdg">' + G.queue_n + '</span>' : '') + '</div>' +
     '<div class="tool" onclick="openMember()"><div class="ic">' + I("search") + '</div><b>' + h(T("member")) + '</b><small>' + h(T("member_hint")) + '</small></div>' +
     '<div class="tool" onclick="openStats()"><div class="ic">' + I("stats") + '</div><b>' + h(T("stats30")) + '</b><small>' + h(T("stats_hint")) + '</small></div></div>';
   if (G.health) { const hb = G.health; x += '<div class="hb ' + (hb.bad ? "bad" : "ok") + '" onclick="openHealth()"><div class="ic">' + I(hb.bad ? "alert" : "ok") + '</div><div class="gt"><b>' + h(hb.bad ? T("health_bad", {n: hb.bad}) : T("health_ok")) + '</b><small>' + h(T("health")) + '</small></div><span class="chev">›</span></div>'; }
-  if (ME && ME.groups.length > 1) { x += '<div class="card"><div class="row"><div class="ic">' + I("user") + '</div><div class="lbl">' + h(T("my_groups")) + '</div><div class="seg" style="max-width:65%;overflow:auto">' + ME.groups.map(g => '<span class="' + (g.id === CID ? "on" : "") + '" onclick="openGroup(' + g.id + ')">' + h(g.title.slice(0, 10)) + '</span>').join("") + '</div></div></div>'; }
   for (const s of G.sections) {
     x += '<div class="sec card" id="sec-' + s.key + '"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><div class="ic">' + I(s.icon) + '</div><div class="lbl">' + h(s.title) + '</div><span class="q" title="' + h(T("help_of")) + '" onclick="event.stopPropagation();openHelp(HELP_MAP[\'' + s.key + '\']||\'m\')">' + I("help") + '</span><span class="chev">›</span></div><div class="bd">';
     for (const it of s.items) x += item(it);
@@ -957,49 +964,53 @@ function drawShop() {
     x += '<div class="card"><div class="row gpick" id="shgrp" role="button" onclick="pickGroup()"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T("sh_folder")) + '<small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
     box.innerHTML = x; payBar(); return;
   }
-  const more = d.groups.length - 1;
-  x += '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T("sh_this")) + '</span></div><div class="sgrp">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + subLine(g) + '</small></div></div>' +
-    '<div class="gother" id="shother" role="button" onclick="pickGroup()"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T("sh_other_g")) + '<small>' + h(more ? T("sh_more", {n: more}) : T("sh_new_h")) + '</small></div><span class="chev">›</span></div></div>';
+  x += groupCard(g, subLine(g), "sh_this", "sh_other_g", d.groups.length - 1, "pickGroup()");
   if (!d.cur.length) { box.innerHTML = x + '<div class="shint">' + h(T("sh_off_pay")) + '</div>' + (d.help ? '<span class="btn2 wide" onclick="tgLink(\'https://t.me/' + h(d.help) + '\')">' + h(T("sh_support")) + '</span>' : ''); payBar(); return; }
-  const tb = d.table[SH.cur];
+  const tb = d.table[SH.cur], now = tb[SH.m - 1], off = Math.round((1 - now[0] / now[3]) * 100);
   x += '<div class="card"><div class="shd"><span>' + h(T("sh_cur")) + '</span></div><div class="cur">' + d.cur.map(c => '<span class="' + (c === SH.cur ? "on" : "") + '" onclick="shopSet({cur:\'' + c + '\'})">' + h(T("cu_" + c)) + '</span>').join("") + '</div></div>';
-  x += '<div class="card" style="padding-bottom:6px"><div class="shd"><span>' + h(T("sh_dur")) + '</span>' + (d.off ? '<span class="gold">' + h(T("sh_off", {n: d.off})) + '</span>' : '') + '</div>';
+  x += '<div class="card" style="padding-bottom:6px"><div class="shd"><span>' + h(T("sh_dur")) + '</span>' + (off > 0 ? '<span class="gold">' + h(T("sh_off", {n: off})) + '</span>' : '') + '</div>';
   const row = (m, on, act, name) => { const r = tb[m - 1]; return '<div class="pl' + (on ? " on" : "") + '" onclick="' + act + '"><span class="rd"></span>' + name + '<span class="pr">' + (r[3] > r[0] ? '<s>' + Number(r[3]).toLocaleString("en-US") + '</s>' : '') + '<b>' + h(money(r[0], SH.cur)) + '</b></span></div>'; };
   for (const m of [1, 3, 6, 12, 24]) if (m <= d.max) x += row(m, !SH.other && SH.m === m, 'shopSet({m:' + m + ',other:0})', '<b>' + h(mon(m)) + '</b>');
   const om = SH.other || 2;
   x += SH.other ? row(om, true, '', '<div class="stepper" onclick="event.stopPropagation()"><span onclick="otherM(-1)">−</span><b>' + h(mon(om)) + '</b><span onclick="otherM(1)">+</span></div>') : '<div class="pl" onclick="shopSet({m:2,other:2})"><span class="rd"></span><b>' + h(T("sh_other")) + '</b></div>';
   x += '</div>';
   const pd = g.porn_until * 1000 > Date.now() ? T("sh_porn_on", {d: iso(g.porn_until * 1000)}) : "";
-  x += '<div class="card"><div class="row"><div class="ic">' + I("eyeoff") + '</div><div class="lbl">' + h(T("sh_porn")) + '<small>' + h(T("sh_porn_h", {p: money(tb[0][2], SH.cur)})) + (pd ? ' · ' + h(pd) : '') + '</small></div><div class="tg ' + (SH.porn ? "on" : "") + '" id="shporn" onclick="shopSet({porn:SH.porn?0:1})"></div></div>';
+  x += '<div class="card"><div class="row"><div class="ic">' + I("eyeoff") + '</div><div class="lbl">' + h(T("sh_porn")) + '<small>' + h(T("sh_porn_h", {p: money(now[2], SH.cur), m: mon(SH.m)})) + (pd ? ' · ' + h(pd) : '') + '</small></div><div class="tg ' + (SH.porn ? "on" : "") + '" id="shporn" onclick="shopSet({porn:SH.porn?0:1})"></div></div>';
   x += '<div class="row" onclick="if(!SH.code){SH.code=true;drawShop();$(\'shcode\').focus()}"><div class="ic">' + I("credit") + '</div><div class="lbl">' + h(SH.promo ? T("sh_code_ok", {c: SH.promo.code, n: SH.promo.pct}) : T("sh_code")) + '</div>' + (SH.code ? '' : '<span class="chev">›</span>') + '</div>' + (SH.code ? '<div class="promo"><input id="shcode" maxlength="40" autocomplete="off" value="' + h(SH.promo ? SH.promo.code : "") + '"><span class="btn2" onclick="promoGo(this)">' + h(T("sh_apply")) + '</span></div>' : '') + '</div>';
   box.innerHTML = x; payBar();
 }
 const iso = t => new Date(t).toISOString().slice(0, 10);
 function total() {
-  const d = SH.d, r = d.table[SH.cur][SH.m - 1], k = SH.promo ? (100 - SH.promo.pct) / 100 : 1; let v = r[SH.porn ? 1 : 0], st = d.meth[SH.cur] === "stars" ? (d.stars[SH.m - 1] || [0, 0])[SH.porn ? 1 : 0] : 0;
-  if (SH.promo) { v = SH.cur === "AFN" || SH.cur === "IRT" ? Math.round(v * k) : Math.max(.01, Math.round(v * k * 100) / 100); st = st ? Math.max(1, Math.ceil(st * k - 1e-9)) : 0; }
-  return {v: v, stars: st};
+  const d = SH.d, r = d.table[SH.cur][SH.m - 1], k = SH.promo ? (100 - SH.promo.pct) / 100 : 1; let v = r[SH.porn ? 1 : 0];
+  if (SH.promo) v = SH.cur === "XTR" ? Math.max(1, Math.ceil(v * k - 1e-9)) : SH.cur === "AFN" || SH.cur === "IRT" ? Math.round(v * k) : Math.max(.01, Math.round(v * k * 100) / 100);
+  return {v: v};
 }
 function payBar() {
   const g = SH.d && !SH.ord && SH.d.cur.length ? shopGroup() : null, b = $("pbar"); b.classList.toggle("on", !!g && curTab() === "sub"); if (!g) return;
   const t = total(), from = Math.max(Date.now(), g.until * 1000), till = iso(from + SH.m * 30 * 864e5);
-  b.innerHTML = '<div class="gt"><b>' + h(money(t.v, SH.cur)) + '</b><small class="f"><bdi>' + h(T("sh_for", {g: "\u2068" + g.title.normalize("NFKC") + "\u2069"})) + '</bdi><span>· ' + h(t.stars ? T("sh_star_s", {n: t.stars}) : T("sh_till_s", {d: "\u2066" + till + "\u2069"})) + '</span></small></div><span class="btn2' + (SH.busy ? " busy" : "") + '" id="shpay" onclick="shopPay()">' + h(T("sh_pay")) + '</span>';
+  b.innerHTML = '<div class="gt"><b>' + h(money(t.v, SH.cur)) + '</b><small class="f"><bdi>' + h(T("sh_for", {g: "\u2068" + g.title.normalize("NFKC") + "\u2069"})) + '</bdi><span>· ' + h(T("sh_till_s", {d: "\u2066" + till + "\u2069"})) + '</span></small></div><span class="btn2' + (SH.busy ? " busy" : "") + '" id="shpay" onclick="shopPay()">' + h(T("sh_pay")) + '</span>';
 }
 function shopSet(o) { haptic(); Object.assign(SH, o); if (o.cur) LS.set(CUR0, o.cur); const y = scrollY; drawShop(); scrollTo(0, y); }
 function otherM(n) { const v = Math.max(1, Math.min(SH.d.max, (SH.other || 2) + n)); shopSet({other: v, m: v}); }
-function pickGroup() {
-  haptic(); const gs = SH.d.groups, line = z => '<div class="sr' + (z.id === SH.cid ? " on" : "") + '" data-t="' + h((z.title + " " + z.title.normalize("NFKC")).toLowerCase()) + '" onclick="shopPick(' + z.id + ')">' + av(z) + '<div class="gt"><b>' + h(z.title) + '</b><small>' + subLine(z) + '</small></div><span class="ck">' + I("ok") + '</span></div>';
-  const own = gs.filter(z => z.own), adm = gs.filter(z => !z.own);
-  let x = gs.length > 7 ? '<div class="hq"><span class="mg">' + I("search") + '</span><input placeholder="' + h(T("search")) + '" oninput="const q=this.value.trim().toLowerCase();document.querySelectorAll(\'#sheet .sr[data-t]\').forEach(e=>e.style.display=e.dataset.t.includes(q)?\'\':\'none\')" onfocus="$(\'sheet\').classList.add(\'full\')"></div>' : '';
-  if (own.length) x += '<div class="k">' + h(T("sh_own")) + '</div>' + own.map(line).join("");
-  if (adm.length) x += '<div class="k">' + h(T("sh_adm")) + '</div>' + adm.map(line).join("");
-  if (!gs.length) x += '<div class="shint">' + h(T("sh_none")) + '</div>';
+function groupCard(g, line, title, other, more, act) {
+  return '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T(title)) + '</span></div><div class="sgrp">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + line + '</small></div></div>' +
+    '<div class="gother" role="button" onclick="' + act + '"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T(other)) + '<small>' + h(more ? T("sh_more", {n: more}) : T("sh_new_h")) + '</small></div><span class="chev">›</span></div></div>';
+}
+function groupSheet(parts, cur, fn) {
+  haptic(); const all = parts.reduce((n, p) => n + p[1].length, 0), line = z => '<div class="sr' + (z.id === cur ? " on" : "") + '" data-t="' + h((z.title + " " + z.title.normalize("NFKC")).toLowerCase()) + '" onclick="' + fn + '(' + z.id + ')">' + av(z) + '<div class="gt"><b>' + h(z.title) + '</b><small>' + subLine(z) + '</small></div><span class="ck">' + I("ok") + '</span></div>';
+  let x = all > 7 ? '<div class="hq"><span class="mg">' + I("search") + '</span><input placeholder="' + h(T("search")) + '" oninput="const q=this.value.trim().toLowerCase();document.querySelectorAll(\'#sheet .sr[data-t]\').forEach(e=>e.style.display=e.dataset.t.includes(q)?\'\':\'none\')" onfocus="$(\'sheet\').classList.add(\'full\')"></div>' : '';
+  for (const [k, l] of parts) if (l.length) x += (k ? '<div class="k">' + h(T(k)) + '</div>' : '') + l.map(line).join("");
+  if (!all) x += '<div class="shint">' + h(T("sh_none")) + '</div>';
   x += '<div class="k"></div><div class="sr" onclick="addGroup()"><div class="add">' + I("plus") + '</div><div class="gt"><b>' + h(T("sh_new")) + '</b><small>' + h(T("sh_new_h")) + '</small></div></div>';
   openSheet(T("sh_pick"), x);
 }
+function pickGroup() { const gs = SH.d.groups; groupSheet([["sh_own", gs.filter(z => z.own)], ["sh_adm", gs.filter(z => !z.own)]], SH.cid, "shopPick"); }
+/* protection: every setting below belongs to the group in the top card, to no other */
+function pickProt() { const gs = ME.groups, own = z => z.role === "owner", all = gs.some(z => z.role === "developer" || z.role === "assistant"); groupSheet(all ? [["", gs]] : [["sh_own", gs.filter(own)], ["sh_adm", gs.filter(z => !own(z))]], CID, "protPick"); }
+function protPick(id) { closeSheet(); LS.set("wk_cid_" + UID0, id); if (id !== CID) { haptic("medium"); openGroup(id); } }
 function shopPick(id) { haptic("medium"); SH.cid = id; LS.set("wk_shg_" + UID0, id); closeSheet(); drawShop(); scrollTo(0, 0); }
 function tgLink(u) { try { TG.openTelegramLink(u); } catch (e) { location.href = u; } }
-function addGroup() { closeSheet(); tgLink("https://t.me/" + SH.d.bot + "?startgroup=wakhan&admin=change_info+delete_messages+restrict_members+ban_users+invite_users+pin_messages+manage_video_chats+promote_members+manage_topics+manage_chat"); }
+function addGroup() { closeSheet(); tgLink("https://t.me/" + (ME.bot || SH.d.bot) + "?startgroup=wakhan&admin=change_info+delete_messages+restrict_members+ban_users+invite_users+pin_messages+manage_video_chats+promote_members+manage_topics+manage_chat"); }
 async function promoGo(el) {
   const c = $("shcode").value.trim(); if (!c) { SH.promo = null; SH.code = false; drawShop(); return; } el.classList.add("busy");
   try { const r = await api("/wk/api/s/shop/promo", {code: c}); if (r.ok) { SH.promo = r; SH.code = false; haptic("medium"); drawShop(); return; } SH.promo = null; toast(T("sh_code_bad")); payBar(); } catch (e) { toast(T("err")); }

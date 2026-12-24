@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 22
+MINI_REV = 23
 import asyncio
 import contextvars
 import html
@@ -316,7 +316,12 @@ async def _own_groups(uid):
 
 
 _RAW_SUB = [None]
-SHOP_CUR = ("AFN", "USD", "EUR", "IRT", "USDT", "TON")
+SHOP_CUR = ("AFN", "XTR", "IRT", "USDT", "TON")      # XTR = Telegram Stars; dollar and euro are not sold any more (24.12.2026)
+
+
+def _star_cur(meth):
+    """web.py sells Stars under the names USD / EUR: the one that is switched on carries our Stars order"""
+    return next((c for c in ("USD", "EUR") if meth.get(c) == "stars"), None)
 
 
 async def api_shop(req):
@@ -329,9 +334,12 @@ async def api_shop(req):
     mx = int(pr["max_months"])
     q, pa = W["quote"], W["porn_amount"]
     table = {cur: [[q(pr, m, 0, cur)[2], q(pr, m, 1, cur)[2], pa(pr, m, cur), q(lp, m, 0, cur)[2]] for m in range(1, mx + 1)] for cur in SHOP_CUR if cur in meth}
-    stars = [[q(pr, m, x, "USD")[3] or 0 for x in (0, 1)] for m in range(1, mx + 1)] if "stars" in meth.values() else []
-    off = round((1 - pr["month_irt"] / float(pr.get("list_irt") or pr["month_irt"])) * 100)
-    return J({"groups": gs, "cur": [c for c in SHOP_CUR if c in meth], "meth": meth, "table": table, "stars": stars, "off": max(0, off), "max": mx,
+    sc = _star_cur(meth)
+    if sc:
+        rows = [(q(pr, m, 0, sc)[3], q(pr, m, 1, sc)[3], q(lp, m, 0, sc)[3]) for m in range(1, mx + 1)]
+        if all(r[0] and r[1] for r in rows):
+            table["XTR"] = [[a, b, b - a, c or a] for a, b, c in rows]
+    return J({"groups": gs, "cur": [c for c in SHOP_CUR if c in table], "table": table, "max": mx,
               "help": getattr(B, "OWNER_USER", "") or "", "bot": (P.APP.get("ME") or {}).get("username", "")})
 
 
@@ -346,7 +354,12 @@ async def api_shop_do(req):
     if act == "promo":
         return await W["promo_check"](_Shim(u, query={"code": str(d.get("code") or "")[:40]}))
     if act == "order":
-        return await W["order"](_Shim(u, body={k: d.get(k) for k in ("cid", "months", "porn", "cur", "promo")}))
+        body = {k: d.get(k) for k in ("cid", "months", "porn", "cur", "promo")}
+        if body["cur"] not in SHOP_CUR:
+            return J({"ok": False, "error": "bad_choice"}, 400)
+        if body["cur"] == "XTR":
+            body["cur"] = _star_cur(W["methods_on"](W["pricing"]()))
+        return await W["order"](_Shim(u, body=body))
     if act == "receipt":
         return await W["receipt"](_Shim(u, body={k: d.get(k) for k in ("oid", "image", "note")}))
     raise web.HTTPNotFound()
@@ -943,13 +956,13 @@ async def api_group(req):
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "sh_this": "اشتراک برای این گروپ", "sh_other_g": "اشتراک برای گروپ دیگر", "sh_more": "بزن و از {n} گروپ دیگرت انتخاب کن", "sh_for": "برای {g}", "sh_till_s": "تا {d}", "sh_star_s": "{n} ستاره", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
+UI = {"app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "pr_this": "تنظیمات این گروپ", "pr_other": "تنظیمات گروپ دیگر", "sh_this": "اشتراک برای این گروپ", "sh_other_g": "اشتراک برای گروپ دیگر", "sh_more": "بزن و از {n} گروپ دیگرت انتخاب کن", "sh_for": "برای {g}", "sh_till_s": "تا {d}", "sh_star_s": "{n} ستاره", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
       "sh_own": "مالک", "sh_adm": "ادمین", "sh_new": "افزودن گروپ تازه", "sh_new_h": "ربات را به گروپت اضافه و ادمین کن", "sh_change": "عوض کردن", "sh_none": "هنوز گروپی نیست که مالک یا ادمینش باشی",
-      "sh_cur": "ارز پرداخت", "sh_dur": "مدت اشتراک", "sh_m": "{n} ماه", "sh_other": "مدت دیگر", "sh_off": "{n}% تخفیف", "sh_porn": "ضد پورن", "sh_porn_h": "+ {p} برای هر ماه", "sh_porn_on": "تا {d} فعال است",
+      "sh_cur": "ارز پرداخت", "sh_dur": "مدت اشتراک", "sh_m": "{n} ماه", "sh_other": "مدت دیگر", "sh_off": "{n}% تخفیف", "sh_porn": "ضد پورن", "sh_porn_h": "+ {p} برای {m}", "sh_porn_on": "تا {d} فعال است",
       "sh_code": "کد تخفیف داری؟", "sh_apply": "اعمال", "sh_code_ok": "کد {c}: {n}% تخفیف", "sh_code_bad": "کد درست نیست یا تمام شده", "sh_total": "جمع", "sh_until": "فعال تا {d}", "sh_pay": "پرداخت", "sh_stars": "از راه تلگرام · {n} ستاره",
       "sh_paid": "پرداخت شد؛ اشتراک فعال می‌شود", "sh_order": "سفارش {n}", "sh_amount": "مبلغ", "sh_tap": "روی شماره بزن تا کپی شود", "sh_s1": "مبلغ را بفرست", "sh_s2": "عکس رسید را بگذار", "sh_photo": "انتخاب عکس رسید", "sh_photo_ok": "عکس آماده است · عوض کردن",
       "sh_note": "شماره تراکنش یا یادداشت (اختیاری)", "sh_send": "فرستادن رسید", "sh_need": "عکس رسید یا یادداشت لازم است", "sh_sent": "رسیدت فرستاده شد", "sh_sent_h": "بعد از تأیید، اشتراک گروپت خودکار فعال می‌شود", "sh_support": "پشتیبانی", "sh_off_pay": "پرداخت فعلاً فعال نیست؛ به پشتیبانی پیام بده",
-      "cu_AFN": "افغانی", "cu_USD": "دالر", "cu_EUR": "یورو", "cu_IRT": "تومان", "cu_USDT": "USDT", "cu_TON": "TON", "home": "خانه", "protect": "محافظت", "sub": "اشتراک", "games": "بازی", "my_groups": "گروپ‌های من", "shortcuts": "میان‌بُر", "ok": "سالم",
+      "cu_AFN": "افغانی", "cu_XTR": "استارز", "cu_IRT": "تومان", "cu_USDT": "USDT", "cu_TON": "TON", "home": "خانه", "protect": "محافظت", "sub": "اشتراک", "games": "بازی", "my_groups": "گروپ‌های من", "shortcuts": "میان‌بُر", "ok": "سالم",
       "rights": "نیاز به دسترسی", "renew": "تمدید", "saved": "ذخیره شد", "fail": "ذخیره نشد", "no_edit": "فقط مالک و ارشد تغییر می‌دهند؛ تو فقط می‌بینی.",
       "removed": "پاک‌شده امروز", "tabchi": "تبچی", "abm": "هشدار خیانت", "safe": "ادمین امن", "calm": "همه چیز آرام است",
       "today": "امروز {r} پیام پاک، {t} تبچی گرفته، {a} هشدار خیانت", "stats": "آمار 7 روز", "msgs": "پیام", "joins": "ورود", "del": "پاک‌شده",

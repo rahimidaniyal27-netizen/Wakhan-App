@@ -105,6 +105,7 @@ AUD="""()=>{const W=document.documentElement.clientWidth,bad=[];const scr=docume
   if(e.scrollWidth>e.clientWidth+2&&e.clientWidth>0&&e.matches('.seg span,.btn2,.btn3,.pill,.tool b,.tile b,.kpi small,.stat small,.tab span'))bad.push('CLIP '+e.className+' '+e.textContent.slice(0,25));}
  scrollTo(0,1e6);const tab=document.querySelector('.tab').getBoundingClientRect().top;const k=[...scr.children].filter(e=>e.getBoundingClientRect().height>0).pop();const gap=k?Math.round(tab-k.getBoundingClientRect().bottom):99;if(gap<8)bad.push('BOTTOM hidden gap='+gap);scrollTo(0,0);return [...new Set(bad)]}"""
 
+INVV=lambda t:int(''.join(c for c in t if c.isdigit()))
 async def br():
     sys.path.append("/usr/local/lib/python3.13/site-packages"); from playwright.async_api import async_playwright
     def ck(ok,*n): print("OK  " if ok else "FAIL",*n)
@@ -114,7 +115,11 @@ async def br():
             async with s.request("POST" if body is not None else "GET","http://127.0.0.1:8798"+p,headers={"X-Init-Data":signed(uid)} if uid else {},json=body) as r:
                 t=await r.text(); return r.status,(json.loads(t) if t[:1]=="{" else t)
         st,d=await J_("/wk/api/s/shop"); ck(st==200 and {g["id"] for g in d["groups"]}=={CID,IDS[0],IDS[1],IDS[2]} and [g["own"] for g in d["groups"]]==[True,True,False,False],"only my own groups, owner first",[(g["title"][:12],g["own"]) for g in d["groups"]])
-        ck(d["table"]["AFN"][0]==[17,34,17,30] and d["off"]==43,"prices",d["table"]["AFN"][0],d["off"],d["cur"])
+        ck(d["table"]["AFN"][0]==[17,34,17,30],"prices",d["table"]["AFN"][0]); ck(d["cur"]==["AFN","XTR","IRT","USDT","TON"],"no dollar, no euro; Stars instead",d["cur"],d["table"]["XTR"][0],d["table"]["XTR"][2])
+        for bad in ("USD","EUR"):
+            st,x=await J_("/wk/api/s/shop/order",{"cid":CID,"months":1,"cur":bad}); ck(st==400,"order in %s refused"%bad,st)
+        import wmenu as WMM
+        pr=WMM.prices(); cap=WMM.PLAN_T["fa"]["cap"].format(trial=0,**pr); ck("استارز" in cap and "$" not in cap and "€" not in cap and pr["stars"]==str(d["table"]["XTR"][0][0]),"the bot's price card: Stars, no $ / €",pr["stars"])
         st,x=await J_("/wk/api/s/shop",uid=None); ck(st==401,"without login",st)
         st,x=await J_("/wk/api/s/shop",uid=4242); ck(st==200 and x["groups"]==[],"stranger sees no group",st)
         st,x=await J_("/wk/api/s/shop/order",{"cid":CID,"months":1,"cur":"AFN"},uid=4242); ck(st==403,"stranger cannot order",st)
@@ -140,14 +145,14 @@ async def br():
                 await pg.set_viewport_size({"width":390,"height":760}); await pg.wait_for_timeout(80)
                 if shot: await pg.screenshot(path="/tmp/hvdbg/w_%s_%s.png"%(name,lang))
             ck(await pg.evaluate("shopGroup().title")==("Test" if lang=="fa" else await pg.evaluate("shopGroup().title")) and await pg.evaluate("document.querySelectorAll('.pl').length")==6 and await pg.evaluate("$('pbar').classList.contains('on')"),"a group is there from the start and the prices with it",await pg.evaluate("shopGroup().title"),await pg.evaluate("shopGroup().sub.days"))
-            await aud("folder"); await pg.click("#shother"); await pg.wait_for_timeout(450); await aud("sheet")
+            await aud("folder"); await pg.click("#s-sub .gother"); await pg.wait_for_timeout(450); await aud("sheet")
             box=await pg.evaluate("(()=>{const r=$('sheet').getBoundingClientRect();return [r.top/innerHeight,r.bottom/innerHeight]})()")
             if lang=="fa": ck(.38<box[0]<.46 and abs(box[1]-1)<.01,"sheet is about half the page",[round(z,2) for z in box])
             await pg.click("#sheet .sr >> nth=1"); await pg.wait_for_timeout(500); await aud("prices"); await pg.evaluate("shopSet({m:3,other:0});shopSet({porn:1})"); await pg.wait_for_timeout(100)
             if lang=="fa":
                 ck("102" in await pg.evaluate("$('pbar').innerText"),"bar shows the sum",(await pg.evaluate("$('pbar').innerText")).replace("\n"," | "))
-                await pg.evaluate("shopSet({cur:'USD'})"); await aud("usd"); inv0=len(INV); await pg.evaluate("void (TG.openInvoice=(u,cb)=>{window._inv=u;cb('paid')})"); await pg.click("#shpay"); await pg.wait_for_timeout(700); ck(await pg.evaluate("window._inv")=="https://t.me/$TESTINVOICE" and len(INV)==inv0+1 and INV[-1]["prices"][0].amount==await pg.evaluate("total().stars"),"Stars invoice equals the shown Stars",INV[-1]["prices"][0].amount); await pg.wait_for_timeout(2200)
-                await pg.evaluate("SH.code=true;drawShop()"); await pg.fill("#shcode","WAKHAN20"); await pg.click(".promo .btn2"); await pg.wait_for_timeout(500); await pg.evaluate("shopSet({cur:'AFN'})"); pv=await pg.evaluate("total().v")
+                await pg.evaluate("shopSet({cur:'XTR'})"); await aud("usd"); inv0=len(INV); await pg.evaluate("void (TG.openInvoice=(u,cb)=>{window._inv=u;cb('paid')})"); await pg.click("#shpay"); await pg.wait_for_timeout(700); ck(await pg.evaluate("window._inv")=="https://t.me/$TESTINVOICE" and len(INV)==inv0+1 and INV[-1]["prices"][0].amount==await pg.evaluate("total().v"),"Stars invoice equals the shown Stars",INV[-1]["prices"][0].amount); await pg.wait_for_timeout(2200)
+                await pg.evaluate("SH.code=true;drawShop()"); await pg.fill("#shcode","WAKHAN20"); await pg.click(".promo .btn2"); await pg.wait_for_timeout(500); i0=len(INV); shown=await pg.evaluate("document.querySelector('#pbar b').innerText"); await pg.click("#shpay"); await pg.wait_for_timeout(700); ck(len(INV)==i0+1 and INV[-1]["prices"][0].amount==INVV(shown),"with a code: invoice equals the shown Stars",INV[-1]["prices"][0].amount); await pg.wait_for_timeout(2100); await pg.evaluate("SH.promo||(SH.promo={ok:true,code:'WAKHAN20',pct:20})"); await pg.evaluate("shopSet({cur:'AFN'})"); pv=await pg.evaluate("total().v")
             else: await pg.evaluate("shopSet({m:7,other:7})"); await aud("other")
             await pg.click("#shpay"); await pg.wait_for_timeout(700); await aud("pay")
             if lang=="fa":
@@ -155,10 +160,22 @@ async def br():
                 await pg.set_input_files("#shlab input","/tmp/hvdbg/x.png"); await pg.wait_for_timeout(400); k=len(SENT); await pg.click("#shsend"); await pg.wait_for_timeout(900); ck(len(SENT)==k+1 and SENT[-1][0]=="send_photo" and await pg.evaluate("!!SH.ord.done"),"receipt photo sent to the owner"); await aud("done")
                 await pg.evaluate("topBtn()"); await pg.wait_for_timeout(300); ck(await pg.evaluate("!SH.ord&&!!document.querySelector('.pl')"),"back arrow returns to the prices")
                 await pg.evaluate("pickGroup()"); await pg.wait_for_timeout(400); await pg.mouse.move(195,340); await pg.evaluate("1"); bb=await pg.evaluate("(()=>{const r=document.querySelector('#sheet .gb').getBoundingClientRect();return r.top+r.height/2})()"); await pg.mouse.move(195,bb); await pg.mouse.down(); await pg.mouse.move(195,bb+60,steps=4); await pg.mouse.move(195,bb+150,steps=4); await pg.mouse.up(); await pg.wait_for_timeout(400); ck(not await pg.evaluate("$('sheet').classList.contains('on')"),"pull down closes the sheet")
+                # PROT: the group card on top of the protection page
+                await pg.evaluate("openGroup(%d)"%CID); await pg.wait_for_timeout(700); await pg.evaluate("scrollTo(0,0)"); await aud("prot"); y=await pg.evaluate("[...document.querySelector('#s-group').children].findIndex(e=>e.querySelector('.gother'))"); ck(y==0 and "Test" in await pg.evaluate("document.querySelector('#s-group .sgrp').innerText"),"protection: the group is the first thing on the page",y)
+                # KEYB: Telegram shortens the page while the keyboard is open
+                await pg.evaluate("go('home')"); await pg.wait_for_timeout(200); Y="document.querySelector('.tab').getBoundingClientRect().top"; y0=await pg.evaluate(Y); await pg.evaluate("$('hq').scrollIntoView({block:'end'})"); await pg.evaluate("$('hq').focus()"); await pg.set_viewport_size({"width":390,"height":430}); await pg.wait_for_timeout(50); y1=await pg.evaluate(Y); await pg.wait_for_timeout(900); y2=await pg.evaluate(Y); r=await pg.evaluate("(()=>{const r=$('hq').getBoundingClientRect();return [r.top,r.bottom,innerHeight]})()"); await pg.screenshot(path="/tmp/hvdbg/w_keyb_fa.png")
+                ck(y0==y1==y2 and y0>430,"keyboard open: the bar stays where it was (behind the keyboard)",y0,y1,y2); ck(0<=r[0] and r[1]<=r[2],"and the field being typed in is visible",[round(z) for z in r])
+                await pg.evaluate("document.activeElement.blur()"); await pg.set_viewport_size({"width":390,"height":760}); await pg.wait_for_timeout(700); ck(await pg.evaluate(Y)==y0,"keyboard closed: same place")
+                await pg.set_viewport_size({"width":390,"height":690}); await pg.wait_for_timeout(700); ck(abs(await pg.evaluate("document.querySelector('.tab').getBoundingClientRect().bottom")-690)<1,"smaller window without keyboard: the bar follows"); await pg.set_viewport_size({"width":390,"height":760}); await pg.wait_for_timeout(200)
+                await pg.evaluate("go('group')"); await pg.wait_for_timeout(300)
+                await pg.click("#s-group .gother"); await pg.wait_for_timeout(450); await aud("protsheet"); k=await pg.evaluate("document.querySelectorAll('#sheet .sr[data-t]').length"); ck(k==await pg.evaluate("ME.groups.length"),"all groups come up",k)
+                await pg.evaluate("[...document.querySelectorAll('#sheet .sr[data-t]')].find(e=>e.innerText.normalize('NFKC').includes('RECOIL')).click()"); await pg.wait_for_timeout(900); o=await pg.evaluate("G.id"); r0={x:B.group(x)["s"].get("raid") for x in [CID]+IDS[:5]}
+                ck(o==IDS[0] and "RECOIL" in await pg.evaluate("document.querySelector('#s-group .sgrp').innerText.normalize('NFKC')"),"another group chosen: its settings are open"); await pg.evaluate("$('k-raid').click()"); await pg.wait_for_timeout(700); r1={x:B.group(x)["s"].get("raid") for x in [CID]+IDS[:5]}
+                ck([x for x in r0 if r0[x]!=r1[x]]==[o],"a switch changes only this group",len([x for x in r0 if r0[x]!=r1[x]])); await pg.evaluate("go('home')"); await pg.evaluate("go('group')"); await pg.wait_for_timeout(300); ck(await pg.evaluate("CID")==o,"the choice stays"); await pg.evaluate("go('sub')"); await pg.wait_for_timeout(500)
                 t0=await pg.evaluate("SH.cid"); await pg.goto("about:blank"); await pg.goto(H+"?p=plan"+frag()); await pg.wait_for_timeout(1500); ck(await pg.evaluate("SH.cid")==t0 and t0!=CID,"next opening remembers the chosen group")
                 await pg.evaluate("shopFor(%d)"%CID); await pg.wait_for_timeout(500); ck(await pg.evaluate("SH.cid")==CID,"«renew» on a group opens that group")
                 await pg.evaluate("void(SH.keep=SH.d,SH.d=Object.assign({},SH.d,{groups:[]}),drawShop())"); await aud("nogroup"); ck(await pg.evaluate("!!$('shgrp')&&!$('pbar').classList.contains('on')"),"without any group: the option to add one"); await pg.evaluate("void(SH.d=SH.keep,drawShop())")
-                await pg.evaluate("go('home')"); await pg.wait_for_timeout(200); ck(not await pg.evaluate("$('pbar').classList.contains('on')"),"pay bar gone on other tabs")
+                await pg.goto("about:blank"); await pg.goto(H+"?old=1"+frag()); await pg.wait_for_timeout(2500); await pg.evaluate("go('plan')"); await pg.wait_for_timeout(2000); ck(await pg.evaluate("typeof curTab==='function'&&curTab()")=="sub","the old page's shop leads to the new one"); await pg.evaluate("go('home')"); await pg.wait_for_timeout(200); ck(not await pg.evaluate("$('pbar').classList.contains('on')"),"pay bar gone on other tabs")
             print("OK  " if not errs else "FAIL","shop",lang,errs[:3]); await cx.close()
     print("AUDIT shop screens=%d bad=%d"%(n,tot))
 async def both(): await main(); await br()

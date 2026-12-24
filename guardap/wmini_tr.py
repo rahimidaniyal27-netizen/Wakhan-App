@@ -357,6 +357,8 @@ app_name|واخان محافظ|Wakhan Guard
 hello|سلام {n} · {g} ګروپونه|Hi {n} · {g} groups
 err|تېروتنه|Error
 app_lang|د اپ ژبه|App language
+pr_this|د دې ګروپ تنظیمات|Settings of this group
+pr_other|د بل ګروپ تنظیمات|Settings of another group
 sh_this|ګډون د دې ګروپ لپاره|Plan for this group
 sh_other_g|ګډون د بل ګروپ لپاره|Plan for another group
 sh_more|ټک ووهه او له {n} نورو ګروپونو یې وټاکه|Tap to choose from your {n} other groups
@@ -379,7 +381,7 @@ sh_m|{n} میاشتې|{n} months
 sh_other|بله موده|Other duration
 sh_off|{n}% تخفیف|{n}% off
 sh_porn|د پورن ضد|Anti-porn
-sh_porn_h|+ {p} د هرې میاشتې لپاره|+ {p} per month
+sh_porn_h|+ {p} د {m} لپاره|+ {p} for {m}
 sh_porn_on|تر {d} فعال دی|active until {d}
 sh_code|د تخفیف کوډ لرې؟|Have a discount code?
 sh_apply|پلي کړه|Apply
@@ -405,8 +407,7 @@ sh_sent_h|له تایید وروسته ستا د ګروپ ګډون پخپله ف
 sh_support|ملاتړ|Support
 sh_off_pay|تادیه اوس فعاله نه ده؛ ملاتړ ته پیغام ولېږه|Payment is not available right now; write to support
 cu_AFN|افغانۍ|AFN
-cu_USD|ډالر|USD
-cu_EUR|یورو|EUR
+cu_XTR|سټارز|Stars
 cu_IRT|تومان|Toman
 cu_USDT|USDT|USDT
 cu_TON|TON|TON
