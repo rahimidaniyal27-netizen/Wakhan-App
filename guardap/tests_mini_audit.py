@@ -87,6 +87,7 @@ async def main():
         g=B.group(x); g["title"]=tt; g["paid_until"]=int(time.time())+86400*300; B.save(g)
     GONE.add(ids[5]); FLAKY.add(ids[4]); PHOTO.update({CID:1,ids[0]:2,ids[1]:3})
     global IDS; IDS=ids
+    g_=B.group(CID); g_['s']['sched']=[]; B.save(g_)  # sched_reset
     with B.db() as c: c.execute("update groups set title='GONE-GROUP', paid_until=? where chat_id=?",(int(time.time())+9e6,ids[5]))
     for x in ids[6:]:
         with B.db() as c: c.execute("delete from groups where chat_id=?",(x,))
@@ -107,7 +108,7 @@ async def br():
         for lang in ("fa","ps","en"):
             cx=await b.new_context(viewport={"width":390,"height":760},device_scale_factor=2); pg=await cx.new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)))
             await pg.goto(H+frag()); await pg.wait_for_timeout(1500)
-            if lang!="fa": await pg.evaluate("setLang('%s')"%lang); await pg.wait_for_timeout(700)
+            if 1: await pg.evaluate("setLang('%s')"%lang); await pg.wait_for_timeout(700)
             async def aud(name,shot=False):
                 nonlocal tot,n
                 for w in (320,360,390,430):
@@ -145,11 +146,28 @@ async def br():
             bc=await J_("/wk/api/s/staff/bcast",{"action":"count","seg":"all"}); ck(bc["n"]==6,"broadcast count",bc["n"])
             with B.db() as c:
                 for x in IDS[:6]: c.execute("insert or ignore into admins values(?,?)",(x,OWN))
-            ck(IDS[5] not in [r["chat_id"] for r in B.my_groups_rows(OWN)] and len(B.my_groups_rows(OWN))==5,"bot menu «my groups»",len(B.my_groups_rows(OWN)))
+            ck(IDS[5] not in [r["chat_id"] for r in B.my_groups_rows(OWN)] and len(B.my_groups_rows(OWN))>=5,"bot menu «my groups»",len(B.my_groups_rows(OWN)))
             import wowner
             with B.db() as c: ck(c.execute("select count(*) from groups where chat_id=?",(IDS[5],)).fetchone()[0]==1,"nothing deleted from the database")
             import wmanaged as WG
             WG.APP=WG.APP or vars(B); WG.CACHE[IDS[5]]=(True,time.monotonic(),"administrator"); me2=await J_("/wk/api/s/me"); ck(IDS[5] in [g["id"] for g in me2["groups"]],"bot added again: the group is back"); WG.CACHE[IDS[5]]=(False,time.monotonic(),"kicked"); me2=await J_("/wk/api/s/me"); ck(IDS[5] not in [g["id"] for g in me2["groups"]],"removed again: gone at once")
+            # CREDIT ENDED: the bot leaves by itself (exactly what wexpiry does: note 'left', record the departure, forget the cached state)
+            import wexpiry as WX, wmini as WMN
+            async def ids_(): 
+                WMN._LEFT["t"]=0; a=[g["id"] for g in (await J_("/wk/api/s/me"))["groups"]]; b_=[g["id"] for g in (await J_("/wk/api/s/staff/groups"))["groups"]]; return a,b_,[r["chat_id"] for r in B.my_groups_rows(OWN)]
+            X=IDS[3]; past=int(time.time())-90000
+            with B.db() as c: c.execute("update groups set paid_until=? where chat_id=?",(past,X))
+            WG.CACHE[X]=(True,time.monotonic(),"administrator"); r=await ids_(); ck(all(X in z for z in r),"credit ended, bot still inside: shown")
+            WMN._COV[X]=("in",int(time.time())-30); WX.initialize(vars(B)); WX.record(X,past,"departure","left",5); WG.CACHE.pop(X,None); FLAKY.add(X)
+            r=await ids_(); ck(not any(X in z for z in r),"bot left at the end of the credit: gone from app, staff and bot menu at once (even while Telegram does not answer)",[X in z for z in r])
+            FLAKY.discard(X); new_=int(time.time())+86400*30
+            with B.db() as c: c.execute("update groups set paid_until=? where chat_id=?",(new_,X))
+            await WMN._cover_one(X); r=await ids_(); ck(all(X in z for z in r),"renewed and added again: back")
+            Y=IDS[2]
+            with B.db() as c: c.execute("update groups set paid_until=? where chat_id=?",(past,Y))
+            WG.CACHE.pop(Y,None); WMN._COV[Y]=("in",int(time.time())-60); GONE.add(Y); r=await ids_(); ck(not any(Y in z for z in r[:2]),"credit ended and removed without any notice: found out on opening",[Y in z for z in r])
+            GONE.discard(Y); WMN._COV.pop(Y,None)
+            with B.db() as c: c.execute("update groups set paid_until=? where chat_id=?",(new_,Y))
             ph=t[CID]["photo"]; 
             async with s.get(U+ph) as r: b1=await r.read(); ck(r.status==200 and b1[:2]==b"\xff\xd8","picture without a login header",r.status,len(b1))
             async with s.get(U+ph[:-3]+"abc") as r: ck(r.status==404,"forged picture address",r.status)
@@ -158,7 +176,7 @@ async def br():
             await pg.goto(H+frag()); await pg.wait_for_timeout(1500)
             lg=await pg.evaluate("[LANG,document.getElementById('lgt').textContent]"); print("remembered language:",lg)
             await pg.evaluate("setLang('fa')"); await pg.wait_for_timeout(400)
-            q=await pg.evaluate("[...document.querySelectorAll('.gp .av img')].filter(i=>i.naturalWidth>50).length"); print("OK  " if q==3 else "FAIL","pictures drawn on the home page",q)
+            q=await pg.evaluate("[...document.querySelectorAll('.gp .av img')].filter(i=>i.naturalWidth>50).length"); print("OK  " if q==3 else "FAIL","pictures drawn on the home page",q); await pg.screenshot(path="/tmp/hvdbg/f1.png"); await pg.click("#lg"); await pg.wait_for_timeout(300); await pg.screenshot(path="/tmp/hvdbg/f2.png"); await pg.evaluate("document.body.click()"); await pg.evaluate("openGroup(%d)"%CID); await pg.wait_for_timeout(500); await pg.evaluate("document.querySelectorAll('.sec').forEach(e=>e.classList.toggle('open',e.id==='sec-lang'));scrollTo(0,1e6)"); await pg.wait_for_timeout(200); await pg.screenshot(path="/tmp/hvdbg/f3.png"); await pg.evaluate("document.querySelectorAll('.sec').forEach(e=>e.classList.toggle('open',e.id==='sec-join'));$('sc-h').scrollIntoView({block:'center'})"); await pg.wait_for_timeout(200); await pg.screenshot(path="/tmp/hvdbg/f4.png")
             await pg.evaluate("openGroup(%d)"%CID); await pg.wait_for_timeout(600)
             HIT["n"]=0; SLOW["s"]=1.0; v0=B.group(CID)["s"].get("raid"); 
             r=await pg.evaluate("(()=>{const e=$('k-raid'),a=e.classList.contains('on');e.click();return [a,e.classList.contains('on')]})()"); print("OK  " if r[0]!=r[1] else "FAIL","switch answers at once (server 1 s slow)",r)

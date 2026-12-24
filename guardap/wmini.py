@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 20
+MINI_REV = 21
 import asyncio
 import contextvars
 import html
@@ -274,6 +274,84 @@ def _pref_lang(uid):
     return _PREF[uid]
 
 
+# ---------------- shop: the groups of THIS person, prices, order, receipt ----------------
+# Prices, discount codes, orders, Stars invoices and receipts stay exactly web.py's own functions; this only gives them a new face.
+class _Shim:
+    """a request for web.py's handlers: same person (already checked by _user), freshly signed login, own query / body"""
+
+    def __init__(self, u, query=None, body=None):
+        import hashlib, hmac, urllib.parse
+        d = {"auth_date": str(int(time.time())), "user": json.dumps({k: v for k, v in u.items() if k != "session"}, ensure_ascii=False)}
+        key = hmac.new(b"WebAppData", str(B.TOKEN).encode(), hashlib.sha256).digest()
+        d["hash"] = hmac.new(key, "\n".join("%s=%s" % (k, d[k]) for k in sorted(d)).encode(), hashlib.sha256).hexdigest()
+        self.headers = {"X-Init-Data": urllib.parse.urlencode(d)}
+        self.query, self._body, self.match_info, self.path = query or {}, body or {}, {}, "/wk/api/order"
+
+    async def json(self):
+        return self._body
+
+
+async def _own_groups(uid):
+    """groups where this person really is owner or admin in Telegram (also for the bot's developer), and where the bot still is"""
+    ids = [r["chat_id"] for r in _all_groups() if r["chat_id"] < 0]
+    if not await _is_staff(uid):
+        with B.db() as c:
+            known = {r[0] for r in c.execute("select chat_id from admins where user_id=?", (uid,))}
+        ids = [i for i in ids if i in known]
+    await _cover(ids, 4)
+    ids = [i for i in ids if covered(i)][:300]
+    await _warm(ids)
+    out = []
+    for cid in ids:
+        cm = ((P._ADMS.get(cid) or (0, {}))[1] or {}).get(uid)
+        st = str(getattr(getattr(cm, "status", ""), "value", getattr(cm, "status", ""))) if cm is not None else ""
+        if st not in ("creator", "administrator"):
+            continue
+        g = B.group(cid)
+        raw = _RAW_SUB[0](g) if _RAW_SUB[0] else {}
+        out.append({"id": cid, "title": g["title"] or str(cid), "photo": _photo_url(cid) or "", "own": st == "creator", "sub": W["sub_of"](g),
+                    "until": int(g["paid_until"] or 0), "porn_until": int(raw.get("porn_until") or 0)})
+    out.sort(key=lambda x: (not x["own"], x["title"]))
+    return out
+
+
+_RAW_SUB = [None]
+SHOP_CUR = ("AFN", "USD", "EUR", "IRT", "USDT", "TON")
+
+
+async def api_shop(req):
+    u = await _user(req)
+    gs = await _own_groups(u["id"])
+    _photos_later([g["id"] for g in gs])
+    pr = W["pricing"]()
+    meth = W["methods_on"](pr)
+    lp = dict(pr, month_irt=pr.get("list_irt", pr["month_irt"]), _list=1)
+    mx = int(pr["max_months"])
+    q, pa = W["quote"], W["porn_amount"]
+    table = {cur: [[q(pr, m, 0, cur)[2], q(pr, m, 1, cur)[2], pa(pr, m, cur), q(lp, m, 0, cur)[2]] for m in range(1, mx + 1)] for cur in SHOP_CUR if cur in meth}
+    stars = [[q(pr, m, x, "USD")[3] or 0 for x in (0, 1)] for m in range(1, mx + 1)] if "stars" in meth.values() else []
+    off = round((1 - pr["month_irt"] / float(pr.get("list_irt") or pr["month_irt"])) * 100)
+    return J({"groups": gs, "cur": [c for c in SHOP_CUR if c in meth], "meth": meth, "table": table, "stars": stars, "off": max(0, off), "max": mx,
+              "help": getattr(B, "OWNER_USER", "") or "", "bot": (P.APP.get("ME") or {}).get("username", "")})
+
+
+async def api_shop_do(req):
+    """order · promo · receipt: handed to web.py's own functions (they check the rights, the price and the code again)"""
+    u = await _user(req)
+    try:
+        d = await req.json()
+    except Exception:
+        raise web.HTTPBadRequest()
+    act = req.match_info["act"]
+    if act == "promo":
+        return await W["promo_check"](_Shim(u, query={"code": str(d.get("code") or "")[:40]}))
+    if act == "order":
+        return await W["order"](_Shim(u, body={k: d.get(k) for k in ("cid", "months", "porn", "cur", "promo")}))
+    if act == "receipt":
+        return await W["receipt"](_Shim(u, body={k: d.get(k) for k in ("oid", "image", "note")}))
+    raise web.HTTPNotFound()
+
+
 async def api_lang(req):
     """the app's own language, per person; the language the bot speaks inside a group stays a setting of that group"""
     u = await _user(req)
@@ -357,10 +435,10 @@ async def page(req):
 
 
 def _wants_old(q):
-    """the old page keeps what only it can do: games, payments, profile and the invite links of rooms / chess / chats / clean-up"""
+    """the old page keeps what only it can do: games, profile and the invite links of rooms / chess / chats / clean-up"""
     if q.get("old"):
         return True
-    if q.get("p") in ("plan", "arena", "me"):
+    if q.get("p") in ("arena", "me"):
         return True
     sp = q.get("tgWebAppStartParam") or ""
     return bool(sp) and not re.fullmatch(r"gm?\d+", sp)
@@ -447,6 +525,23 @@ def _cov_tables():
             _COV.setdefault(r["chat_id"], (r["state"], r["ts"]))
 
 
+_LEFT = {"t": 0.0, "m": {}}
+
+
+def _departed():
+    """groups the bot left by itself because the credit ended (wexpiry writes this down in the same second): cid -> when"""
+    now = time.time()
+    if now - _LEFT["t"] > 5:
+        _LEFT["t"] = now
+        try:
+            with B.db() as c:
+                _LEFT["m"] = {r[0]: int(r[1] or 0) for r in c.execute("select e.chat_id, max(e.updated) from wakhan_expiry_events e join groups g on g.chat_id=e.chat_id and g.paid_until=e.expiry "
+                                                                      "where e.kind='departure' and e.state='left' group by e.chat_id")}
+        except Exception:
+            _LEFT["m"] = {}
+    return _LEFT["m"]
+
+
 def covered(cid):
     """False only when Telegram itself said that the bot is not in this group (a timeout or an unknown answer never hides a group)"""
     try:
@@ -460,6 +555,9 @@ def covered(cid):
     except Exception:
         pass
     v = _COV.get(cid)
+    gone = _departed().get(cid)
+    if gone and (not v or v[1] <= gone):      # left after our last look at Telegram; added again later -> the newer look decides
+        return False
     return not (v and v[0] == "out")
 
 
@@ -485,10 +583,15 @@ async def _cover_one(cid):
 
 
 async def _cover(cids, wait=6):
-    """groups never checked are checked now (side by side); older answers are renewed in the background"""
+    """groups never checked, and groups whose credit has ended, are checked now (side by side); older answers are renewed in the background"""
     now = time.time()
-    new = [c for c in cids if c not in _COV]
-    old = [c for c in cids if c in _COV and now - _COV[c][1] > 900]
+    try:
+        with B.db() as c:
+            ended = {r[0] for r in c.execute("select chat_id from groups where paid_until<=?", (int(now),))}
+    except Exception:
+        ended = set()
+    new = [c for c in cids if c not in _COV or (c in ended and _COV[c][0] == "in" and now - _COV[c][1] > 20)]
+    old = [c for c in cids if c not in new and now - _COV[c][1] > 900]
     if new:
         try:
             await asyncio.wait_for(_gather([_cover_one(c) for c in new]), wait)
@@ -840,7 +943,13 @@ async def api_group(req):
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "home": "خانه", "protect": "محافظت", "sub": "اشتراک", "games": "بازی", "my_groups": "گروپ‌های من", "shortcuts": "میان‌بُر", "ok": "سالم",
+UI = {"app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "گروپ‌های من", "sh_count": "{n} گروپ · بزن و انتخاب کن", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
+      "sh_own": "مالک", "sh_adm": "ادمین", "sh_new": "افزودن گروپ تازه", "sh_new_h": "ربات را به گروپت اضافه و ادمین کن", "sh_change": "عوض کردن", "sh_none": "هنوز گروپی نیست که مالک یا ادمینش باشی",
+      "sh_cur": "ارز پرداخت", "sh_dur": "مدت اشتراک", "sh_m": "{n} ماه", "sh_other": "مدت دیگر", "sh_off": "{n}% تخفیف", "sh_porn": "ضد پورن", "sh_porn_h": "+ {p} برای هر ماه", "sh_porn_on": "تا {d} فعال است",
+      "sh_code": "کد تخفیف داری؟", "sh_apply": "اعمال", "sh_code_ok": "کد {c}: {n}% تخفیف", "sh_code_bad": "کد درست نیست یا تمام شده", "sh_total": "جمع", "sh_until": "فعال تا {d}", "sh_pay": "پرداخت", "sh_stars": "از راه تلگرام · {n} ستاره",
+      "sh_paid": "پرداخت شد؛ اشتراک فعال می‌شود", "sh_order": "سفارش {n}", "sh_amount": "مبلغ", "sh_tap": "روی شماره بزن تا کپی شود", "sh_s1": "مبلغ را بفرست", "sh_s2": "عکس رسید را بگذار", "sh_photo": "انتخاب عکس رسید", "sh_photo_ok": "عکس آماده است · عوض کردن",
+      "sh_note": "شماره تراکنش یا یادداشت (اختیاری)", "sh_send": "فرستادن رسید", "sh_need": "عکس رسید یا یادداشت لازم است", "sh_sent": "رسیدت فرستاده شد", "sh_sent_h": "بعد از تأیید، اشتراک گروپت خودکار فعال می‌شود", "sh_support": "پشتیبانی", "sh_off_pay": "پرداخت فعلاً فعال نیست؛ به پشتیبانی پیام بده",
+      "cu_AFN": "افغانی", "cu_USD": "دالر", "cu_EUR": "یورو", "cu_IRT": "تومان", "cu_USDT": "USDT", "cu_TON": "TON", "home": "خانه", "protect": "محافظت", "sub": "اشتراک", "games": "بازی", "my_groups": "گروپ‌های من", "shortcuts": "میان‌بُر", "ok": "سالم",
       "rights": "نیاز به دسترسی", "renew": "تمدید", "saved": "ذخیره شد", "fail": "ذخیره نشد", "no_edit": "فقط مالک و ارشد تغییر می‌دهند؛ تو فقط می‌بینی.",
       "removed": "پاک‌شده امروز", "tabchi": "تبچی", "abm": "هشدار خیانت", "safe": "ادمین امن", "calm": "همه چیز آرام است",
       "today": "امروز {r} پیام پاک، {t} تبچی گرفته، {a} هشدار خیانت", "stats": "آمار 7 روز", "msgs": "پیام", "joins": "ورود", "del": "پاک‌شده",
@@ -2190,6 +2299,7 @@ async def api_staff_groups(req):
     now = int(time.time())
     q = (req.query.get("q") or "").strip().lower()
     flt = req.query.get("f") or "all"
+    await _cover([r["chat_id"] for r in _all_groups()], 3)
     rows = _all_groups()
     out = []
     day = time.strftime("%Y-%m-%d", time.gmtime(now + 16200))
@@ -3161,6 +3271,7 @@ def install(app, wglobals):
     W.update(wglobals)
     B = W["B"]
     raw_sub = W.get("sub_of") if callable(W.get("sub_of")) else None
+    _RAW_SUB[0] = raw_sub
 
     def _sub(g):
         """web.py gives {active, approved, until: unix seconds, left}; the page needs a readable date, the days and why it is off"""
@@ -3190,6 +3301,8 @@ def install(app, wglobals):
         pass                                   # no loop yet (preflight)
     app.router.add_get("/wk/api/s/me", api_me)
     app.router.add_post("/wk/api/s/lang", api_lang)
+    app.router.add_get("/wk/api/s/shop", api_shop)
+    app.router.add_post("/wk/api/s/shop/{act}", api_shop_do)
     app.router.add_get("/wk/api/s/ui", api_ui)
     app.router.add_get("/wk/api/s/help", api_help)
     app.router.add_get("/wk/api/s/g/{cid}", api_group)

@@ -34,7 +34,7 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .tg{width:44px;height:26px;border-radius:13px;background:#3a2a2d;position:relative;flex:none;transition:.2s;cursor:pointer}
 .tg::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#bfb2b4;transition:.2s}
 .tg.on{background:var(--red)}.tg.on::after{right:21px;background:#fff;box-shadow:0 1px 4px #0006}
-.tg.busy{opacity:.5}
+.tg.busy,.btn2.busy{opacity:.5}
 .seg{display:flex;background:#ffffff0c;border-radius:11px;padding:3px;gap:3px;flex:none;max-width:60%}
 .seg span{flex:1;text-align:center;font-size:12px;padding:6px 8px;border-radius:9px;color:var(--mut);white-space:nowrap;cursor:pointer}
 .seg span.on{background:var(--red);color:#fff;font-weight:700}
@@ -56,7 +56,7 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .tile{background:linear-gradient(180deg,#1b1416,#140f11);border:1px solid var(--line);border-radius:16px;padding:11px 12px;display:flex;align-items:center;gap:10px;cursor:pointer}
 .tile .ic{width:30px;height:30px;border-radius:9px}.tile .ic svg{width:17px;height:17px}
 .tile b{font-size:13px;display:block}.tile small{font-size:10.5px;color:var(--mut)}
-.tab{position:fixed;bottom:0;left:0;right:0;height:calc(72px + env(safe-area-inset-bottom,0px));background:#0b0809;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+.tab{position:fixed;bottom:0;left:0;right:0;height:calc(60px + max(12px,env(safe-area-inset-bottom,0px)));background:#0b0809;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:5}
 .tab div{text-align:center;font-size:10.5px;color:var(--mut);cursor:pointer}.tab div.on{color:var(--red2)}
 .tab svg{width:22px;height:22px;display:block;margin:0 auto 3px}
 .stat{display:flex;gap:8px;margin-bottom:10px}.stat div{flex:1;background:#17121380;border:1px solid var(--line);border-radius:14px;padding:9px 4px;text-align:center}
@@ -138,6 +138,42 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .lk .seg{max-width:70%}.lk .seg span{padding:5px 6px;font-size:11px}
 .center{text-align:center;padding:40px 10px;color:var(--mut)}
 .link{word-break:break-all;font-size:12px;color:var(--red2)}
+/* ---- shop ---- */
+.fold{position:relative;height:122px;margin:6px 0 12px;cursor:pointer;-webkit-user-select:none;user-select:none}
+.fold .tb{position:absolute;top:0;inset-inline-start:0;width:40%;height:40px;border-radius:15px 15px 0 0;background:linear-gradient(180deg,#8d2530,#6b1922)}
+.fold .bk{position:absolute;inset:16px 0 0;border-radius:18px;background:linear-gradient(180deg,#7a1f29,#3d0e14);border:1px solid #ffffff1c}
+.fold .tb+.bk{border-start-start-radius:0}
+.fold .pp{position:absolute;top:24px;left:0;right:0;display:flex;justify-content:center}.fold .pp .av{width:46px;height:46px;border:2px solid #2a0c11;margin-inline-start:-9px;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.fold .fr{position:absolute;left:0;right:0;bottom:0;height:66px;border-radius:16px 16px 18px 18px;background:linear-gradient(120deg,#ef4350,#b3202d 60%,#8f1e28);box-shadow:0 -6px 16px #0005,inset 0 1px 0 #ffffff55;display:flex;align-items:center;gap:12px;padding:0 16px;transform-origin:50% 100%;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.fold .fr svg{width:23px;height:23px;flex:none}.fold .fr .gt b{font-size:15.5px}.fold .fr .gt small{color:#ffe3e5;font-size:12px}
+.fold:active .fr{transform:perspective(420px) rotateX(-13deg)}.fold:active .pp .av{transform:translateY(-7px)}
+.sgrp{display:flex;align-items:center;gap:12px;padding:9px 0}.sgrp .btn3{line-height:normal;display:flex;align-items:center;gap:7px;padding:8px 11px;flex:none}.sgrp .btn3 .i{stroke:var(--red2)}
+.shint{text-align:center;color:var(--mut);font-size:13px;line-height:1.8;padding:10px 24px}
+.cur{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0 10px}.cur span{flex:1 1 auto;text-align:center;font-size:12.5px;padding:8px 9px;border-radius:10px;background:#ffffff0c;color:var(--mut);cursor:pointer}.cur span.on{background:var(--red);color:#fff;font-weight:700}
+.pl{display:flex;align-items:center;gap:11px;min-height:50px;padding:6px 12px;margin:0 -8px 6px;border-radius:14px;border:1.5px solid transparent;background:#ffffff08;cursor:pointer;transition:background .16s,border-color .16s}
+.pl .rd{width:19px;height:19px;border-radius:50%;border:2px solid #ffffff3d;flex:none;display:grid;place-items:center}.pl.on{border-color:var(--red);background:#e3323f1f}.pl.on .rd{border-color:var(--red)}.pl.on .rd::after{content:"";width:9px;height:9px;border-radius:50%;background:var(--red2)}
+.pl b{font-size:14.5px}.pl .pr{margin-inline-start:auto;display:flex;align-items:baseline;gap:10px;white-space:nowrap}.pl .pr s{color:var(--mut);font-size:12px;unicode-bidi:isolate}.pl .pr b{min-width:74px;text-align:end;unicode-bidi:isolate}.pl .pr b{font-variant-numeric:tabular-nums}.pl.on .pr b{color:#ffd166}
+.shd{display:flex;align-items:center;justify-content:space-between;padding:10px 0 8px;font-size:12.5px;color:var(--mut)}.gold{background:#f2b13426;color:#ffd166;border-radius:999px;padding:3px 10px;font-size:11.5px;font-weight:700}
+.pbar{position:fixed;left:0;right:0;bottom:calc(60px + max(12px,env(safe-area-inset-bottom,0px)));background:#151012;border-top:1px solid #ffffff1c;padding:10px 16px;display:none;align-items:center;gap:12px;z-index:4}.pbar.on{display:flex}
+.pbar .gt b{font-size:18px;color:#ffd166;font-variant-numeric:tabular-nums}.pbar .gt small{font-size:11.5px;display:block}.pbar .btn2{padding:12px 26px;font-size:14.5px;border-radius:13px;flex:none}
+.haspay{padding-bottom:92px!important}
+.promo{display:flex;gap:8px;padding:0 0 10px}.promo input{flex:1;background:#ffffff0c;border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 11px;font:inherit;font-size:14px;direction:ltr;text-transform:uppercase}
+.paytx{white-space:pre-line;font-size:13.5px;line-height:1.9;padding:4px 0 8px;overflow-wrap:anywhere}.cpy{display:inline-block;direction:ltr;background:#f2b13422;color:#ffd166;border-radius:8px;padding:1px 9px;font-weight:700;cursor:pointer}
+.stp{width:24px;height:24px;border-radius:50%;background:#e3323f2b;color:var(--red2);display:grid;place-items:center;font-size:12.5px;font-weight:700;flex:none}
+.big{font-size:25px;font-weight:700;color:#ffd166;font-variant-numeric:tabular-nums}
+.wide{display:block;text-align:center;padding:12px;font-size:14px;border-radius:12px;margin:4px 0 8px}
+/* ---- half-page sheet ---- */
+.shade{position:fixed;inset:0;background:#000a;opacity:0;pointer-events:none;transition:opacity .22s;z-index:30}.shade.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;height:58vh;max-height:92vh;background:#191113;border-radius:24px 24px 0 0;border-top:1px solid #ffffff26;z-index:31;display:flex;flex-direction:column;transform:translateY(102%);visibility:hidden;transition:transform .28s cubic-bezier(.32,.72,0,1),height .24s cubic-bezier(.32,.72,0,1),visibility 0s .28s}
+.sheet.on{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.32,.72,0,1),height .24s cubic-bezier(.32,.72,0,1)}.sheet.full{height:90vh}.sheet.drag{transition:none}
+.sheet .gb{padding:9px 0 4px;touch-action:none;cursor:grab}.sheet .gb::after{content:"";display:block;width:40px;height:5px;border-radius:3px;background:#ffffff40;margin:0 auto}
+.sheet .sh{display:flex;align-items:center;justify-content:space-between;padding:6px 18px 10px;touch-action:none}.sheet .sh b{font-size:16.5px}.sheet .sh .cl{width:32px;height:32px;border-radius:50%;background:#ffffff12;display:grid;place-items:center;cursor:pointer}.sheet .sh .cl svg{width:15px;height:15px}
+.sheet .bd{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 18px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet .k{font-size:12px;color:var(--mut);padding:8px 0 2px}
+.sr{display:flex;align-items:center;gap:12px;min-height:58px;padding:6px 0;cursor:pointer}.sr+.sr{border-top:1px solid var(--line)}.sr .av{width:42px;height:42px;font-size:16px}.sr .gt b{unicode-bidi:plaintext;text-align:right}[dir=ltr] .sr .gt b{text-align:left}
+.sr .ck{width:20px;height:20px;color:var(--red2);visibility:hidden;flex:none}.sr.on .ck{visibility:visible}.sr:active{opacity:.65}.sr .add{width:42px;height:42px;border-radius:50%;border:1.5px dashed #ffffff40;display:grid;place-items:center;color:var(--red2);flex:none}.sr .add svg{width:18px;height:18px}
+html.lock{overflow:hidden}
+@media (max-width:350px){.pl{gap:8px}.pl .stepper~.pr s{display:none}.pl .pr b{min-width:0}}
 .top .r{display:flex;align-items:center;gap:8px;position:relative;flex:none}
 .top>div:first-child{min-width:0;flex:1}.top h1,.top small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lg{height:34px;border-radius:12px;background:#ffffff0f;display:none;align-items:center;gap:6px;padding:0 10px;font-size:12.5px;color:var(--txt);cursor:pointer}
@@ -172,6 +208,8 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
  <div id="t-sub" onclick="go('sub')"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9.5 3L8 9l4 12 4-12-1.5-6"/></svg><span>اشتراک</span></div>
  <div id="t-games" onclick="go('games')"><svg class="i" viewBox="0 0 24 24"><path d="M6 8h12a4 4 0 014 4l-.8 4.6A2.4 2.4 0 0117 18.4L15 16H9l-2 2.4a2.4 2.4 0 01-4.2-1.8L2 12a4 4 0 014-4z"/><path d="M7 11v3M5.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/></svg><span>بازی</span></div>
 </div>
+<div class="pbar" id="pbar"></div>
+<div class="shade" id="shade" onclick="closeSheet()"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <div class="toast" id="toast"></div>
 <script>
 const TG = window.Telegram && window.Telegram.WebApp; const INIT = (TG && TG.initData) || new URLSearchParams(location.search).get("init") || "";
@@ -183,6 +221,7 @@ const ICONS = {game:'<path d="M6 8h12a4 4 0 014 4l-.8 4.6A2.4 2.4 0 0117 18.4L15
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>', stats:'<path d="M3 12h4l3-8 4 16 3-8h4"/>', link:'<path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/>'};
 ICONS.zap = '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'; ICONS.game = '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v4M5 13h4M15 12h.01M18 14h.01"/>'; ICONS.chat = '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"/>'; ICONS.ban = '<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>'; ICONS.trash = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>';
 Object.assign(ICONS, {
+ folder:'<path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', plus:'<path d="M12 5v14M5 12h14"/>', close:'<path d="M6 6l12 12M18 6L6 18"/>',
  mute:'<path d="M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>', unmute:'<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/>',
  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>', kick:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
  star:'<path d="M12 3l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.4 6.3 20.5l1.2-6.4L2.8 9.7l6.4-.8z"/>', welcome:'<path d="M7 11V6a2 2 0 014 0v5M11 9V5a2 2 0 014 0v6M15 10V7a2 2 0 014 0v7a7 7 0 01-7 7h-1a7 7 0 01-7-7v-3a2 2 0 014 0"/>',
@@ -223,7 +262,8 @@ async function api(path, body) {
 function T(k, kw) { let s = (UI && UI[k]) || k; if (kw) for (const x in kw) s = s.replace("{" + x + "}", kw[x]); return s; }
 function go(tab) {
   if (tab !== "home" && !CID && ME && ME.groups.length) CID = ME.groups[0].id;
-  if (tab === "group" || tab === "sub") { if (!CID) { toast(T("none")); return; } }
+  if (tab === "group" && !CID) { toast(T("none")); return; }
+  if (tab !== "sub") $("pbar").classList.remove("on");
   if (tab === "staff" && !(ME && ME.staff)) return;
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
   $("s-" + tab).classList.add("on"); $("t-" + tab).classList.add("on");
@@ -232,6 +272,7 @@ function go(tab) {
   $("lg").classList.toggle("on", tab === "home" && !!ME); $("lgm").classList.remove("on");
   if (tab === "home") { HTOPIC = null; SUB = null; setBack(false); headHome(); if (ME && !$("help-card")) renderHome(); }
   else { HTOPIC = null; if (tab !== "group") SUB = null; if (tab !== "staff") SSUB = null; setBack(false); }
+  if (tab === "sub" && SH.ord) setBack(true);
   window.scrollTo(0, 0);
 }
 function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games"), staff: T("staff")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
@@ -289,7 +330,7 @@ function renderHome() {
   x += '<div class="h2">' + h(T("my_groups")) + '</div><div class="card">';
   if (!ME.groups.length) x += '<div class="note">' + h(T("none")) + '</div>';
   for (const g of ME.groups) {
-    const pill = g.health === "ok" ? '<span class="pill ok">' + h(T("ok")) + '</span>' : g.health === "renew" ? '<span class="pill bad">' + h(T("renew")) + '</span>' : '<span class="pill w">' + h(T("rights")) + '</span>';
+    const pill = g.health === "ok" ? '<span class="pill ok">' + h(T("ok")) + '</span>' : g.health === "renew" ? '<span class="pill bad" onclick="event.stopPropagation();shopFor(' + g.id + ')">' + h(T("renew")) + '</span>' : '<span class="pill w">' + h(T("rights")) + '</span>';
     const sub = g.sub && g.sub.active ? '<i>' + h(T("sub_until")) + ' <bdi dir="ltr">' + h(g.sub.until_text || g.sub.until || "") + '</bdi></i>' + (g.sub.days != null ? ' · <i>' + g.sub.days + ' ' + h(T("days")) + '</i>' : '') : '<i>' + h(T(g.sub && g.sub.wait ? "sub_wait" : "sub_off")) + '</i>';
     x += '<div class="gp" onclick="openGroup(' + g.id + ')">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + sub + '<br><i>' + h(g.porn ? T("porn_on") : T("porn_off")) + '</i>' + (g.manual ? ' · <i>' + g.manual + ' ' + h(T("manual_l")) + '</i>' : '') + '</small></div>' + pill + '<span class="dot' + (g.health === "ok" ? "" : " w") + '"></span></div>';
   }
@@ -457,7 +498,7 @@ function openHealth() {
   let x = backRow() + '<div class="card">' + hb.items.map(it => '<div class="hl2"><span class="dot2' + (it.ok ? "" : " bad") + '"></span><div class="gt"><b>' + h(it.label) + '</b>' + (it.hint ? '<small>' + h(it.hint) + '</small>' : '') + '</div>' + (!it.ok && it.fix ? '<span class="btn3" onclick="healthFix(\'' + it.fix + '\')">' + h(T("fix")) + '</span>' : '') + '</div>').join("") + '</div>';
   $("s-group").innerHTML = x;
 }
-function healthFix(k) { if (k === "sub") { go("sub"); return; } if (k === "backup") { openBackup(); return; } SUB = null; setBack(false); openSec(k); }
+function healthFix(k) { if (k === "sub") { shopFor(CID); return; } if (k === "backup") { openBackup(); return; } SUB = null; setBack(false); openSec(k); }
 // ---- stats ----
 let ST = {days: 30};
 async function openStats(days) {
@@ -784,7 +825,7 @@ async function logCat(k, el) {
 const HELP_MAP = {quick: "l", porn: "p", admins: "r", join: "p", spam: "l", warn: "m", modes: "l", xp: "f", replies: "w", lists: "m", report: "w", lang: "t"};
 const RIGHTS = [["ban"], ["mute"], ["warn"], ["purge"], ["settings"], ["special"], ["pin"], ["locks"], ["tag"]];
 let HELP = null, HQ = "", HTOPIC = null;
-function topBtn() { if (SSUB) { loadStaff(); return; } if (SUB) { closeSub(); return; } if (HTOPIC) { closeTopic(); } else { go("home"); const el = $("help-card"); if (el) { el.scrollIntoView({behavior: "smooth", block: "start"}); setTimeout(() => $("hq") && $("hq").focus(), 350); } } }
+function topBtn() { if (curTab() === "sub" && SH.ord) { SH.ord = null; drawShop(); return; } if (SSUB) { loadStaff(); return; } if (SUB) { closeSub(); return; } if (HTOPIC) { closeTopic(); return; } go("group"); }
 function setBack(on) { $("topico").innerHTML = on ? '<path d="M15 5l-7 7 7 7"/>' : '<path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/>'; }
 async function ensureHelp() {
   if (HELP && HELP.lang === LANG) return true;
@@ -876,10 +917,118 @@ function visionStats(it) {
 }
 function optLabel(k, v) { for (const s of G.sections) for (const it of s.items) { if (it.k === k && it.opts) for (const o of it.opts) if (String(o[0]) === String(v)) return o[1]; if (it.t === "L" && k.startsWith("locks.")) for (const o of it.states) if (o[0] === v) return o[1]; } return null; }
 function oldApp(page) { location.href = "/wk/?old=1" + (page ? "&p=" + page : "") + location.hash; }
-function renderSub() {
-  const g = ME.groups.find(x => x.id === CID) || {}; const s = g.sub || {};
-  $("ttl").textContent = T("sub"); $("sub").textContent = g.title || "";
-  $("s-sub").innerHTML = '<div class="hero"><b>' + h(s.active ? T("sub_until") + " " + (s.until_text || s.until || "") : T(s.wait ? "sub_wait" : "sub_off")) + '</b><p>' + h(s.active && s.days != null ? s.days + " " + T("days") : "") + '</p><span class="btn" onclick="oldApp(\'plan\')">' + h(T("buy")) + '</span></div><div class="note">' + h(T("sub_hint")) + '</div>';
+/* ---- half-page sheet: tap outside, the cross, a pull down or Telegram's back button closes it; a pull up makes it tall ---- */
+function openSheet(title, body) {
+  const e = $("sheet"); e.classList.remove("full"); e.style.transform = "";
+  e.innerHTML = '<div class="gb"></div><div class="sh"><b>' + h(title) + '</b><span class="cl" onclick="closeSheet()">' + I("close") + '</span></div><div class="bd">' + body + '</div>';
+  let y0 = null, dy = 0; const grab = [e.querySelector(".gb"), e.querySelector(".sh")];
+  grab.forEach(z => {
+    z.onpointerdown = ev => { if (ev.target.closest(".cl")) return; y0 = ev.clientY; dy = 0; z.setPointerCapture(ev.pointerId); e.classList.add("drag"); };
+    z.onpointermove = ev => { if (y0 === null) return; dy = ev.clientY - y0; e.style.transform = "translateY(" + (dy > 0 ? dy : dy / 5) + "px)"; };
+    z.onpointerup = z.onpointercancel = () => { if (y0 === null) return; y0 = null; e.classList.remove("drag"); e.style.transform = ""; if (dy > 80) { if (e.classList.contains("full")) e.classList.remove("full"); else closeSheet(); } else if (dy < -40) e.classList.add("full"); };
+  });
+  requestAnimationFrame(() => { $("shade").classList.add("on"); e.classList.add("on"); }); document.documentElement.classList.add("lock");
+  try { TG.BackButton.onClick(closeSheet); TG.BackButton.show(); } catch (er) {}
+}
+function closeSheet() { $("sheet").classList.remove("on"); $("shade").classList.remove("on"); document.documentElement.classList.remove("lock"); try { TG.BackButton.offClick(closeSheet); TG.BackButton.hide(); } catch (e) {} }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+/* ---- shop: folder of my groups -> half page -> group -> prices -> payment ---- */
+const SH = {d: null, cid: null, m: 1, other: 0, cur: null, porn: 0, promo: null, code: false, ord: null, img: "", busy: false};
+const CUR0 = "wk_cur";
+function shopFor(cid) { SH.cid = cid; SH.ord = null; go("sub"); }
+function money(v, c) { return (v == null ? "—" : Number(v).toLocaleString("en-US", {maximumFractionDigits: 2})) + " " + T("cu_" + c); }
+const mon = n => { const t = T("sh_m", {n: n}); return LANG === "en" && n === 1 ? t.replace("months", "month") : t; };
+function shopGroup() { return SH.d && SH.d.groups.find(g => g.id === SH.cid); }
+async function renderSub() {
+  SUB = null; setBack(!!SH.ord); $("ttl").textContent = T("sub"); $("sub").textContent = "";
+  if (SH.d) drawShop(); else $("s-sub").innerHTML = '<div class="center">' + h(T("loading")) + '</div>';
+  try { const d = await api("/wk/api/s/shop"); if (!d || !d.groups) throw new Error("bad"); const same = JSON.stringify(d) === JSON.stringify(SH.d); SH.d = d; if (same) return; }
+  catch (e) { if (!SH.d) $("s-sub").innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + '<br><br><span class="btn3" onclick="renderSub()">' + h(T("retry")) + '</span></div>'; return; }
+  if (curTab() === "sub" && !SH.ord && document.activeElement.id !== "shcode") drawShop();
+}
+function subLine(g) { const u = g.sub || {}; return u.active ? '<i>' + h(T("sub_until")) + ' <bdi dir="ltr">' + h(u.until || "") + '</bdi></i>' + (u.days != null ? ' · <i>' + u.days + ' ' + h(T("days")) + '</i>' : '') : '<i>' + h(T(u.wait ? "sub_wait" : "sub_off")) + '</i>'; }
+function drawShop() {
+  if (SH.ord) { drawOrder(); return; }
+  setBack(false); const d = SH.d, box = $("s-sub"); if (SH.cid && !shopGroup()) SH.cid = null; if (!SH.cid && d.groups.length === 1) SH.cid = d.groups[0].id;
+  if (!d.cur.includes(SH.cur)) { const c = LS.get(CUR0); SH.cur = d.cur.includes(c) ? c : d.cur[0]; }
+  const g = shopGroup(); $("sub").textContent = ""; box.classList.toggle("haspay", !!g && d.cur.length > 0);
+  let x = "";
+  if (!g) {
+    x += '<div class="fold" role="button" onclick="pickGroup()"><div class="tb"></div><div class="bk"></div><div class="pp">' + d.groups.slice(0, 5).map(z => av(z)).join("") + '</div><div class="fr">' + I("folder") + '<div class="gt"><b>' + h(T("sh_folder")) + '</b><small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev" style="color:#fff">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
+    box.innerHTML = x; payBar(); return;
+  }
+  x += '<div class="card"><div class="sgrp">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + subLine(g) + '</small></div><span class="btn3" onclick="pickGroup()">' + I("folder") + h(T("sh_change")) + '</span></div></div>';
+  if (!d.cur.length) { box.innerHTML = x + '<div class="shint">' + h(T("sh_off_pay")) + '</div>' + (d.help ? '<span class="btn2 wide" onclick="tgLink(\'https://t.me/' + h(d.help) + '\')">' + h(T("sh_support")) + '</span>' : ''); payBar(); return; }
+  const tb = d.table[SH.cur];
+  x += '<div class="card"><div class="shd"><span>' + h(T("sh_cur")) + '</span></div><div class="cur">' + d.cur.map(c => '<span class="' + (c === SH.cur ? "on" : "") + '" onclick="shopSet({cur:\'' + c + '\'})">' + h(T("cu_" + c)) + '</span>').join("") + '</div></div>';
+  x += '<div class="card" style="padding-bottom:6px"><div class="shd"><span>' + h(T("sh_dur")) + '</span>' + (d.off ? '<span class="gold">' + h(T("sh_off", {n: d.off})) + '</span>' : '') + '</div>';
+  const row = (m, on, act, name) => { const r = tb[m - 1]; return '<div class="pl' + (on ? " on" : "") + '" onclick="' + act + '"><span class="rd"></span>' + name + '<span class="pr">' + (r[3] > r[0] ? '<s>' + Number(r[3]).toLocaleString("en-US") + '</s>' : '') + '<b>' + h(money(r[0], SH.cur)) + '</b></span></div>'; };
+  for (const m of [1, 3, 6, 12, 24]) if (m <= d.max) x += row(m, !SH.other && SH.m === m, 'shopSet({m:' + m + ',other:0})', '<b>' + h(mon(m)) + '</b>');
+  const om = SH.other || 2;
+  x += SH.other ? row(om, true, '', '<div class="stepper" onclick="event.stopPropagation()"><span onclick="otherM(-1)">−</span><b>' + h(mon(om)) + '</b><span onclick="otherM(1)">+</span></div>') : '<div class="pl" onclick="shopSet({m:2,other:2})"><span class="rd"></span><b>' + h(T("sh_other")) + '</b></div>';
+  x += '</div>';
+  const pd = g.porn_until * 1000 > Date.now() ? T("sh_porn_on", {d: iso(g.porn_until * 1000)}) : "";
+  x += '<div class="card"><div class="row"><div class="ic">' + I("eyeoff") + '</div><div class="lbl">' + h(T("sh_porn")) + '<small>' + h(T("sh_porn_h", {p: money(tb[0][2], SH.cur)})) + (pd ? ' · ' + h(pd) : '') + '</small></div><div class="tg ' + (SH.porn ? "on" : "") + '" id="shporn" onclick="shopSet({porn:SH.porn?0:1})"></div></div>';
+  x += '<div class="row" onclick="if(!SH.code){SH.code=true;drawShop();$(\'shcode\').focus()}"><div class="ic">' + I("credit") + '</div><div class="lbl">' + h(SH.promo ? T("sh_code_ok", {c: SH.promo.code, n: SH.promo.pct}) : T("sh_code")) + '</div>' + (SH.code ? '' : '<span class="chev">›</span>') + '</div>' + (SH.code ? '<div class="promo"><input id="shcode" maxlength="40" autocomplete="off" value="' + h(SH.promo ? SH.promo.code : "") + '"><span class="btn2" onclick="promoGo(this)">' + h(T("sh_apply")) + '</span></div>' : '') + '</div>';
+  box.innerHTML = x; payBar();
+}
+const iso = t => new Date(t).toISOString().slice(0, 10);
+function total() {
+  const d = SH.d, r = d.table[SH.cur][SH.m - 1], k = SH.promo ? (100 - SH.promo.pct) / 100 : 1; let v = r[SH.porn ? 1 : 0], st = d.meth[SH.cur] === "stars" ? (d.stars[SH.m - 1] || [0, 0])[SH.porn ? 1 : 0] : 0;
+  if (SH.promo) { v = SH.cur === "AFN" || SH.cur === "IRT" ? Math.round(v * k) : Math.max(.01, Math.round(v * k * 100) / 100); st = st ? Math.max(1, Math.ceil(st * k - 1e-9)) : 0; }
+  return {v: v, stars: st};
+}
+function payBar() {
+  const g = SH.d && !SH.ord && SH.d.cur.length ? shopGroup() : null, b = $("pbar"); b.classList.toggle("on", !!g && curTab() === "sub"); if (!g) return;
+  const t = total(), from = Math.max(Date.now(), g.until * 1000), till = T("sh_until", {d: "\u2066" + iso(from + SH.m * 30 * 864e5) + "\u2069"});
+  b.innerHTML = '<div class="gt"><b>' + h(money(t.v, SH.cur)) + '</b><small>' + h(t.stars ? T("sh_stars", {n: t.stars}) : till) + '</small></div><span class="btn2' + (SH.busy ? " busy" : "") + '" id="shpay" onclick="shopPay()">' + h(T("sh_pay")) + '</span>';
+}
+function shopSet(o) { haptic(); Object.assign(SH, o); if (o.cur) LS.set(CUR0, o.cur); const y = scrollY; drawShop(); scrollTo(0, y); }
+function otherM(n) { const v = Math.max(1, Math.min(SH.d.max, (SH.other || 2) + n)); shopSet({other: v, m: v}); }
+function pickGroup() {
+  haptic(); const gs = SH.d.groups, line = z => '<div class="sr' + (z.id === SH.cid ? " on" : "") + '" data-t="' + h((z.title + " " + z.title.normalize("NFKC")).toLowerCase()) + '" onclick="shopPick(' + z.id + ')">' + av(z) + '<div class="gt"><b>' + h(z.title) + '</b><small>' + subLine(z) + '</small></div><span class="ck">' + I("ok") + '</span></div>';
+  const own = gs.filter(z => z.own), adm = gs.filter(z => !z.own);
+  let x = gs.length > 7 ? '<div class="hq"><span class="mg">' + I("search") + '</span><input placeholder="' + h(T("search")) + '" oninput="const q=this.value.trim().toLowerCase();document.querySelectorAll(\'#sheet .sr[data-t]\').forEach(e=>e.style.display=e.dataset.t.includes(q)?\'\':\'none\')" onfocus="$(\'sheet\').classList.add(\'full\')"></div>' : '';
+  if (own.length) x += '<div class="k">' + h(T("sh_own")) + '</div>' + own.map(line).join("");
+  if (adm.length) x += '<div class="k">' + h(T("sh_adm")) + '</div>' + adm.map(line).join("");
+  if (!gs.length) x += '<div class="shint">' + h(T("sh_none")) + '</div>';
+  x += '<div class="k"></div><div class="sr" onclick="addGroup()"><div class="add">' + I("plus") + '</div><div class="gt"><b>' + h(T("sh_new")) + '</b><small>' + h(T("sh_new_h")) + '</small></div></div>';
+  openSheet(T("sh_pick"), x);
+}
+function shopPick(id) { haptic("medium"); SH.cid = id; closeSheet(); drawShop(); scrollTo(0, 0); }
+function tgLink(u) { try { TG.openTelegramLink(u); } catch (e) { location.href = u; } }
+function addGroup() { closeSheet(); tgLink("https://t.me/" + SH.d.bot + "?startgroup=wakhan&admin=change_info+delete_messages+restrict_members+ban_users+invite_users+pin_messages+manage_video_chats+promote_members+manage_topics+manage_chat"); }
+async function promoGo(el) {
+  const c = $("shcode").value.trim(); if (!c) { SH.promo = null; SH.code = false; drawShop(); return; } el.classList.add("busy");
+  try { const r = await api("/wk/api/s/shop/promo", {code: c}); if (r.ok) { SH.promo = r; SH.code = false; haptic("medium"); drawShop(); return; } SH.promo = null; toast(T("sh_code_bad")); payBar(); } catch (e) { toast(T("err")); }
+  el.classList.remove("busy");
+}
+async function shopPay() {
+  if (SH.busy) return; SH.busy = true; haptic("medium"); payBar();
+  try {
+    const r = await api("/wk/api/s/shop/order", {cid: SH.cid, months: SH.m, porn: SH.porn, cur: SH.cur, promo: SH.promo ? SH.promo.code : ""}); if (!r.ok) throw new Error("no");
+    if (r.invoice) { TG.openInvoice(r.invoice, async st => { if (st === "paid") { toast(T("sh_paid")); SH.promo = null; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (m.groups) { delete m.tok; ME = m; } } catch (e) {} for (const k in GC) delete GC[k]; G = null; if (curTab() === "sub") renderSub(); }, 1800); } }); }
+    else { SH.ord = r; SH.img = ""; drawOrder(); }
+  } catch (e) { toast(T("err")); }
+  SH.busy = false; payBar();
+}
+function drawOrder() {
+  const o = SH.ord; setBack(true); payBar(); $("s-sub").classList.remove("haspay"); $("ttl").textContent = T("sub"); $("sub").textContent = o.done ? "" : T("sh_order", {n: o.oid});
+  if (o.done) { $("s-sub").innerHTML = '<div class="card" style="text-align:center;padding:30px 20px"><div class="ic" style="margin:0 auto 12px;width:56px;height:56px;border-radius:18px;background:#2fbf7122;color:#7ee2a8">' + I("ok") + '</div><b style="font-size:17px">' + h(T("sh_sent")) + '</b><div class="note" style="line-height:1.9">' + h(T("sh_sent_h")) + '</div><span class="btn3 wide" onclick="SH.ord=null;renderSub()">' + h(T("back")) + '</span></div>'; scrollTo(0, 0); return; }
+  const tx = h(String(o.text || "").replace(/<\/?tg-emoji[^>]*>/g, "").replace(/<(?!\/?code>)[^>]+>/g, "").replace(/[\p{Extended_Pictographic}\uFE0F]/gu, "").trim()).replace(/&lt;code&gt;([\s\S]*?)&lt;\/code&gt;/g, (m, c) => '<span class="cpy" data-c="' + c + '" onclick="copyText(this.dataset.c.replace(/-/g,\'\'))">' + c + '</span>');
+  $("s-sub").innerHTML = '<div class="card"><div class="shd"><span>' + h(T("sh_amount")) + '</span><span>' + h((shopGroup() || {}).title || "") + '</span></div><div class="big">' + h(money(o.amount, o.cur)) + '</div><div class="row" style="min-height:42px"><span class="stp">1</span><div class="lbl b">' + h(T("sh_s1")) + '</div></div><div class="paytx">' + tx + '</div>' + (tx.includes('class="cpy"') ? '<div class="note" style="padding-top:0">' + h(T("sh_tap")) + '</div>' : '') + '</div>' +
+    '<div class="card"><div class="row" style="min-height:42px"><span class="stp">2</span><div class="lbl b">' + h(T("sh_s2")) + '</div></div><label class="btn3 wide" style="line-height:normal" id="shlab">' + h(T("sh_photo")) + '<input type="file" accept="image/*" style="display:none" onchange="shopImg(this)"></label><div class="form" style="padding-top:0"><input id="shnote" maxlength="300" placeholder="' + h(T("sh_note")) + '"></div><span class="btn2 wide" id="shsend" onclick="shopSend(this)">' + h(T("sh_send")) + '</span></div>' +
+    (SH.d.help ? '<div class="shint" onclick="tgLink(\'https://t.me/' + h(SH.d.help) + '\')">' + h(T("sh_support")) + ' <bdi dir="ltr" style="color:var(--red2)">@' + h(SH.d.help) + '</bdi></div>' : '');
+  scrollTo(0, 0);
+}
+function shopImg(inp) {
+  const f = inp.files[0]; if (!f) return; const rd = new FileReader(), im = new Image();
+  rd.onload = () => { im.onload = () => { const c = document.createElement("canvas"), k = Math.min(1, 1600 / Math.max(im.width, im.height)); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); SH.img = c.toDataURL("image/jpeg", .85); const l = $("shlab"); if (l) { l.firstChild.textContent = T("sh_photo_ok"); l.style.cssText += ";background:#2fbf7122;color:#7ee2a8"; } haptic(); }; im.onerror = () => toast(T("err")); im.src = rd.result; }; rd.readAsDataURL(f);
+}
+async function shopSend(el) {
+  const note = $("shnote").value.trim(); if (!SH.img && !note) { toast(T("sh_need")); return; } if (el.classList.contains("busy")) return; el.classList.add("busy"); haptic("medium");
+  try { const r = await api("/wk/api/s/shop/receipt", {oid: SH.ord.oid, image: SH.img, note: note}); if (!r.ok) throw new Error("no"); SH.ord.done = true; SH.img = ""; drawOrder(); return; } catch (e) { toast(T("err")); }
+  el.classList.remove("busy");
 }
 function renderGames() {
   $("ttl").textContent = T("games"); $("sub").textContent = "";
@@ -890,8 +1039,7 @@ function startTab() {
   const q = new URLSearchParams(location.search), sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || "";
   if (/^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }
   if (sp) { location.replace("/wk/?old=1&tgWebAppStartParam=" + encodeURIComponent(sp) + location.hash); return "home"; }
-  return q.get("p") === "staff" && ME.staff ? "staff" : "home";
+  return q.get("p") === "staff" && ME.staff ? "staff" : q.get("p") === "plan" ? "sub" : "home";
 }
-$("topbtn").onclick = () => go("group");
 loadMe();
 </script></body></html>

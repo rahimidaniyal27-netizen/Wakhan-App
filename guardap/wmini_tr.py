@@ -357,6 +357,53 @@ app_name|واخان محافظ|Wakhan Guard
 hello|سلام {n} · {g} ګروپونه|Hi {n} · {g} groups
 err|تېروتنه|Error
 app_lang|د اپ ژبه|App language
+sh_folder|زما ګروپونه|My groups
+sh_count|{n} ګروپونه · ټک ووهه او وټاکه|{n} groups · tap to choose
+sh_pick|کوم ګروپ؟|Which group?
+sh_hint|لومړی خپل ګروپ وټاکه؛ بیا به بیې دلته راشي|Choose your group first; the prices then appear here
+sh_own|مالک|Owner
+sh_adm|اډمین|Admin
+sh_new|نوی ګروپ زیات کړه|Add a new group
+sh_new_h|بوټ خپل ګروپ ته ورزیات او اډمین یې کړه|Add the bot to your group and make it an admin
+sh_change|بدلول|Change
+sh_none|لا داسې ګروپ نشته چې مالک یا اډمین یې وې|There is no group yet where you are owner or admin
+sh_cur|د تادیې اسعار|Currency
+sh_dur|د ګډون موده|Duration
+sh_m|{n} میاشتې|{n} months
+sh_other|بله موده|Other duration
+sh_off|{n}% تخفیف|{n}% off
+sh_porn|د پورن ضد|Anti-porn
+sh_porn_h|+ {p} د هرې میاشتې لپاره|+ {p} per month
+sh_porn_on|تر {d} فعال دی|active until {d}
+sh_code|د تخفیف کوډ لرې؟|Have a discount code?
+sh_apply|پلي کړه|Apply
+sh_code_ok|کوډ {c}: {n}% تخفیف|Code {c}: {n}% off
+sh_code_bad|کوډ سم نه دی یا پای ته رسېدلی|The code is wrong or used up
+sh_total|ټول|Total
+sh_until|فعال تر {d}|Active until {d}
+sh_pay|تادیه|Pay
+sh_stars|د ټیلیګرام له لارې · {n} ستوري|Through Telegram · {n} Stars
+sh_paid|تادیه وشوه؛ ګډون فعالېږي|Paid; the plan is being activated
+sh_order|امر {n}|Order {n}
+sh_amount|اندازه|Amount
+sh_tap|پر شمېرې ټک ووهه چې کاپي شي|Tap a number to copy it
+sh_s1|پیسې ولېږه|Send the amount
+sh_s2|د رسید انځور کېږده|Add the receipt photo
+sh_photo|د رسید انځور وټاکه|Choose the receipt photo
+sh_photo_ok|انځور چمتو دی · بدلول|Photo ready · change
+sh_note|د لېږد شمېره یا یادښت (اختیاري)|Transaction number or note (optional)
+sh_send|رسید ولېږه|Send receipt
+sh_need|د رسید انځور یا یادښت پکار دی|A receipt photo or a note is needed
+sh_sent|رسید ورسېد|Receipt received
+sh_sent_h|له تایید وروسته ستا د ګروپ ګډون پخپله فعالېږي|After approval your group's plan is activated automatically
+sh_support|ملاتړ|Support
+sh_off_pay|تادیه اوس فعاله نه ده؛ ملاتړ ته پیغام ولېږه|Payment is not available right now; write to support
+cu_AFN|افغانۍ|AFN
+cu_USD|ډالر|USD
+cu_EUR|یورو|EUR
+cu_IRT|تومان|Toman
+cu_USDT|USDT|USDT
+cu_TON|TON|TON
 """
 
 _LAB = """
