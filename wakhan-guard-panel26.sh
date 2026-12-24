@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# WAKHAN Guard — mini app rev 3 (panel 26): the full help inside the app — a «راهنما» tab with search, popular commands, every panel help
-# line (8 sections, tappable commands that copy), and a «?» on each settings section that opens its help. Only wmini.py + mini.html change;
+# WAKHAN Guard — mini app rev 3 (panel 26): the full help inside the Home tab — search, 8 topic tiles, one row per command (tap: examples,
+# synonyms, needed right; copy icon), and a «?» on each settings section that opens its topic. Only wmini.py + mini.html change;
 # web.py/bot.py untouched. Backup first; automatic rollback.
 set -uo pipefail
 trap '' HUP
@@ -8,8 +8,8 @@ APP=/home/ubuntu/wakhan
 SVC=wakhan-guard
 PORT=10003
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
-CODE_COMMIT=16de6360fd52ae6bb613859cfb9fdf90ff7bbb34
-declare -A NEW=([wmini.py]=120eeaa03640d6bada45998ab7c4db370f7483d2055d0147986bfc5413bda3e9 [mini.html]=8de4784979b23a821b6039b7c3795bd843231a0a8d1792ba8c6980bafd840ffd)
+CODE_COMMIT=6d4eab08388952063527b93e499b3603709a0935
+declare -A NEW=([wmini.py]=224724c560160a4a958602906246677e784e8c7937d3fde842fb1d9a5d54963b [mini.html]=9203a370dc75086534fe74b6d5e569f3d7ba4cb3bf16a37dff89655f3e32c32d)
 declare -A OLD=([wmini.py]=dd10d3b210f95275352022c78c504ccefa0daa2db8250085a8e37294fcc3b72d [mini.html]=a6539e01b065fa3e5815a493ab9615ea538bf7f5b25e6aa47037e2868dbc51e1)
 declare -A OLD24=([wmini.py]=c89d366e6881dc726e0759906d5210b0e5b21a5edfcb7339e543341cbf7c9c8f [mini.html]=95e79270ac0e39798430573d825959ca450631670cabe6e80ddb55ffe6aa226b)
 FILES="wmini.py mini.html"
@@ -53,8 +53,8 @@ import os
 print("PF html=" + ("OK" if os.path.isfile(wmini.HTML) and "Wakhan Panel" in open(wmini.HTML, encoding="utf-8").read() else "FAIL"))
 import wreply, wlog
 print("PF modules=" + ("OK" if hasattr(wreply, "rows") and hasattr(wreply, "norm_key") and hasattr(wlog, "cats") and hasattr(wpanel, "_apply_preset") and hasattr(wpanel, "_listed") else "FAIL"))
-hp = wmini._help_raw()
-print("PF help=" + ("OK" if len(hp) == 8 and sum(len(x["lines"]) for x in hp) > 50 and all("\u27e8" not in l["html"] for x in hp for l in x["lines"]) and ("tg-emoji" in wpanel.E("mute", "x") or wpanel.E("mute", "x") == "x") else "FAIL"))
+hp = wmini._help_items()
+print("PF help=" + ("OK" if len(hp) == 8 and sum(1 for x in hp for it in x["items"] if it.get("c")) >= 60 else "FAIL"))
 print("PF url=" + wmini.app_url())
 PYF
 )
@@ -85,7 +85,7 @@ HP=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "https://sub.kabulcafe
 say "http: page=$H1 font=$H2 api_noauth=$H3 old_page=$HO public=$HP"
 if [ $ok = 1 ] && systemctl is-active --quiet "$SVC" && [ "$TB" = 0 ] && [ "$PW" = 0 ] && [ "$PR" = 1 ] && [ "$MR" = 1 ] && [ "$H1" = 200 ] && [ "$H2" = 200 ] && [ "$H3" = 401 ]; then
   say "${G}PANEL26_LIVE${N} backup=$BK"
-  say "${Y}NEXT: close and reopen the app (☰ or «پنل») → new «راهنما» tab: search a command, tap a command to copy it; «?» on a settings section${N}"
+  say "${Y}NEXT: close and reopen the app (☰ or «پنل») → Home, «راهنما» card: search a command or open a topic; «?» on a settings section${N}"
 else
   say "${R}START_FAIL -> ROLLBACK${N} (polling=$ok tracebacks=$TB module_errors=$PW ready=$PR mini=$MR)"
   grep -E "Error|Traceback|panel|wmini|mini app|web" <<< "$J" | tail -6 | sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{30,}/<redacted>/g' | cut -c1-160 | while IFS= read -r l; do say "  $l"; done
