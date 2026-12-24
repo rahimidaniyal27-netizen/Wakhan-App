@@ -218,7 +218,7 @@ function renderHome() {
   if (!ME.groups.length) x += '<div class="note">' + h(T("none")) + '</div>';
   for (const g of ME.groups) {
     const pill = g.health === "ok" ? '<span class="pill ok">' + h(T("ok")) + '</span>' : g.health === "renew" ? '<span class="pill bad">' + h(T("renew")) + '</span>' : '<span class="pill w">' + h(T("rights")) + '</span>';
-    const sub = g.sub && g.sub.active ? (T("sub_until") + " " + (g.sub.until_text || g.sub.until || "") + (g.sub.days != null ? " · " + g.sub.days + " " + T("days") : "")) : T("sub_off");
+    const sub = g.sub && g.sub.active ? (T("sub_until") + " " + (g.sub.until_text || g.sub.until || "") + (g.sub.days != null ? " · " + g.sub.days + " " + T("days") : "")) : T(g.sub && g.sub.wait ? "sub_wait" : "sub_off");
     x += '<div class="gp" onclick="openGroup(' + g.id + ')"><div class="av">' + h((g.title || "?").trim()[0]) + '</div><div class="gt"><b>' + h(g.title) + '</b><small>' + h(sub) + ' · ' + h(g.porn ? T("porn_on") : T("porn_off")) + (g.manual ? ' · ' + g.manual + ' ' + h(T("manual_l")) : '') + '</small></div>' + pill + '<span class="dot' + (g.health === "ok" ? "" : " w") + '"></span></div>';
   }
   x += '</div><div class="h2">' + h(T("shortcuts")) + '</div><div class="grid">' +
@@ -778,7 +778,7 @@ function oldApp(page) { location.href = "/wk/?old=1" + (page ? "&p=" + page : ""
 function renderSub() {
   const g = ME.groups.find(x => x.id === CID) || {}; const s = g.sub || {};
   $("ttl").textContent = T("sub"); $("sub").textContent = g.title || "";
-  $("s-sub").innerHTML = '<div class="hero"><b>' + h(s.active ? T("sub_until") + " " + (s.until_text || s.until || "") : T("sub_off")) + '</b><p>' + h(s.active && s.days != null ? s.days + " " + T("days") : "") + '</p><span class="btn" onclick="oldApp(\'plan\')">' + h(T("buy")) + '</span></div><div class="note">' + h(T("sub_hint")) + '</div>';
+  $("s-sub").innerHTML = '<div class="hero"><b>' + h(s.active ? T("sub_until") + " " + (s.until_text || s.until || "") : T(s.wait ? "sub_wait" : "sub_off")) + '</b><p>' + h(s.active && s.days != null ? s.days + " " + T("days") : "") + '</p><span class="btn" onclick="oldApp(\'plan\')">' + h(T("buy")) + '</span></div><div class="note">' + h(T("sub_hint")) + '</div>';
 }
 function renderGames() {
   $("ttl").textContent = T("games"); $("sub").textContent = "";

@@ -50,6 +50,8 @@ async def main():
         except Exception as e: print("tables",mod,e)
     t=asyncio.create_task(WEB.start(B)); await asyncio.sleep(2)
     if t.done() and t.exception(): raise t.exception()
+    import wstaff as _ws; _ws.approved=lambda c: c==CID
+    _oa=B.active; B.active=lambda g: g['id']==CID or _oa(g)
     U="http://127.0.0.1:8798"
     import aiohttp.web as W2
     async def prox(req):
@@ -73,8 +75,8 @@ async def main():
         await go("help","/wk/api/s/help",{"X-Init-Data":i},want=200)
         await go("group","/wk/api/s/g/%d"%CID,{"X-Init-Data":i},want=200)
         await go("group none","/wk/api/s/g/%d"%CID,want=401)
-        _,x=await go("SAVE a setting","/wk/api/s/g/%d/set"%CID,{"X-Init-Data":i},want=200,body={"k":"captcha","v":0}); print("     saved:",x[:60],"db:",B.group(CID)["s"].get("captcha"))
-        await go("SAVE stranger","/wk/api/s/g/%d/set"%CID,{"X-Init-Data":signed(4242)},want=403,body={"k":"captcha","v":1})
+        _,x=await go("SAVE a setting","/wk/api/s/g/%d/set"%CID,{"X-Init-Data":i},want=200,body={"key":"captcha","value":0}); print("     saved:",x[:60],"db:",B.group(CID)["s"].get("captcha"))
+        await go("SAVE stranger","/wk/api/s/g/%d/set"%CID,{"X-Init-Data":signed(4242)},want=403,body={"key":"captcha","value":1})
         await go("set none","/wk/api/s/g/%d/set"%CID,body={"k":"porn","v":0},want=401)
         for x in ("overview","groups","feed","health","black","orders","assistants","bcast"):
             await go("staff "+x,"/wk/api/s/staff/"+x,{"X-Init-Data":i},want=200); await go("staff "+x+" none","/wk/api/s/staff/"+x,want=401); 
@@ -91,6 +93,8 @@ async def br():
             cx=await b.new_context(viewport={"width":390,"height":844},device_scale_factor=2); pg=await cx.new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e))); pg.on("response",lambda r:errs.append((r.status,r.url)) if r.status>=400 else None)
             await pg.goto("http://127.0.0.1:8798"+path+"#"+urllib.parse.urlencode({"tgWebAppData":signed(uid),"tgWebAppVersion":"8.0","tgWebAppPlatform":"ios"})); await pg.wait_for_timeout(2500)
             got=await pg.evaluate("document.querySelector('.scr.on').id"); fail=await pg.evaluate("document.body.innerText.includes('ورود تأیید نشد')")
+            if name=="group link":
+                before=B.group(CID)["s"].get("raid"); await pg.evaluate("document.getElementById('k-raid').click()"); await pg.wait_for_timeout(900); print("TAP raid in the real page:",before,"->",B.group(CID)["s"].get("raid"))
             print("OK  " if got==want and not fail and not errs else "FAIL","browser",name,got,"authfail=",fail,errs); await pg.screenshot(path="/tmp/hvdbg/real_%s.png"%name.split()[0])
 _m=main
 async def both(): await _m(); await br()

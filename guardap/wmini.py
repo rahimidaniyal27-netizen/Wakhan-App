@@ -517,7 +517,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "today": "امروز {r} پیام پاک، {t} تبچی گرفته، {a} هشدار خیانت", "stats": "آمار 7 روز", "msgs": "پیام", "joins": "ورود", "del": "پاک‌شده",
       "safe_l": "امن", "manual_l": "دستی", "owner_l": "مالک", "senior_l": "ارشد", "manual_hint": "ادمین دستی را ربات نمی‌تواند هنگام خیانت عزل کند؛ از تلگرام ادمینی‌اش را بردار تا «ادمین امن کن» بیاید.",
       "promote_hint": "ادمین تازه: در گروپ روی پیامش ریپلای کن و بنویس «ترفیع»", "link": "لینک درخواستی", "copy": "کپی", "copied": "کپی شد",
-      "sub_until": "فعال تا", "sub_off": "اشتراک تمام شده", "days": "روز", "buy": "خرید و تمدید", "sub_hint": "خرید در صفحهٔ پرداخت واخان انجام می‌شود",
+      "sub_until": "فعال تا", "sub_off": "اشتراک تمام شده", "sub_wait": "در انتظار تأیید واخان", "days": "روز", "buy": "خرید و تمدید", "sub_hint": "خرید در صفحهٔ پرداخت واخان انجام می‌شود",
       "open_games": "باز کردن بازی‌ها", "old_more": "چت‌ها و پروفایل", "old_more_h": "چت‌های خصوصی، پروفایل و مدال‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
       "none": "هنوز گروپی زیر چتر تو نیست. ربات را به گروپت اضافه و ادمین کن.", "save_text": "ذخیره", "porn_on": "ضد پورن روشن", "porn_off": "ضد پورن خاموش",
       "all_calm": "آرام", "week": "7 روز گذشته", "locks": "قفل‌ها", "locks_hint": "22 قفل · 5 حالت", "admins": "ادمین‌ها", "attention": "امروز کار داشتیم",
@@ -2833,8 +2833,18 @@ def install(app, wglobals):
     global B, P, HTML
     W.update(wglobals)
     B = W["B"]
-    if not callable(W.get("sub_of")):
-        W["sub_of"] = _sub_fallback
+    raw_sub = W.get("sub_of") if callable(W.get("sub_of")) else None
+
+    def _sub(g):
+        """web.py gives {active, approved, until: unix seconds, left}; the page needs a readable date, the days and why it is off"""
+        out = _sub_fallback(g)
+        if raw_sub is not None:
+            b = raw_sub(g) or {}
+            out["active"] = bool(b.get("active"))
+            out["days"] = int(b["left"]) if b.get("left") is not None else int(b.get("days", out["days"]) or 0)
+            out["wait"] = b.get("approved") is False and out["days"] > 0
+        return out
+    W["sub_of"] = _sub
     import wpanel
     P = wpanel
     HTML = os.path.join(os.path.dirname(os.path.abspath(W.get("__file__", "web.py"))), "mini.html")
