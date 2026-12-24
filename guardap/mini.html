@@ -87,6 +87,24 @@ textarea{width:100%;background:#ffffff0a;border:1px solid var(--line);border-rad
 .ex{display:inline-block;border:1px solid #ffffff1f;color:var(--txt);border-radius:8px;padding:2px 9px;margin:2px 0 2px 4px;font-size:12px;cursor:pointer;background:#ffffff08}.ex:active{background:#e3323f33}
 .tg2{display:inline-block;font-size:11px;padding:3px 8px;border-radius:7px;background:#f2b13422;color:#ffd166;margin-left:6px;vertical-align:middle}.tg2.rp{background:#2fbf7122;color:#7ee2a8}
 .back{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12.5px;padding:2px 0 8px}
+.tools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+.tool{position:relative;background:linear-gradient(180deg,#1b1416,#140f11);border:1px solid var(--line);border-radius:14px;padding:10px 8px;text-align:center;cursor:pointer}
+.tool .ic{margin:0 auto 5px;width:30px;height:30px;border-radius:10px}.tool .ic svg{width:16px;height:16px}.tool b{font-size:12.5px;display:block}.tool small{font-size:10.5px;color:var(--mut)}
+.tool .bdg{position:absolute;top:8px;left:8px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.tl{display:flex;gap:10px;padding:9px 0;align-items:flex-start}.tl+.tl{border-top:1px solid var(--line)}
+.tl .tm{flex:none;width:40px;text-align:center;font-size:11.5px;color:var(--mut);padding-top:3px;font-variant-numeric:tabular-nums}
+.tl .hi{width:28px;height:28px;border-radius:9px;background:#ffffff0a;display:grid;place-items:center;color:var(--red2);flex:none}.tl .hi svg{width:14px;height:14px}
+.tl .tx{flex:1;min-width:0;font-size:13px;line-height:1.6}.tl .tx a{color:var(--txt);text-decoration:none;border-bottom:1px dotted #ffffff44}.tl .tx b{font-weight:700}
+.tl .un{flex:none;font-size:11.5px;color:#ffd166;background:#f2b13422;border-radius:8px;padding:4px 8px;cursor:pointer;align-self:center}
+.day{font-size:11.5px;color:var(--mut);padding:10px 2px 4px;display:flex;align-items:center;gap:8px}.day::after{content:"";flex:1;height:1px;background:var(--line)}
+.qi{padding:10px 0}.qi+.qi{border-top:1px solid var(--line)}.qi .r1{display:flex;align-items:center;gap:10px}.qi .r1 .gt{flex:1;min-width:0}.qi .r1 b{display:block;font-size:13.5px}.qi .r1 small{display:block;color:var(--mut);font-size:11.5px;line-height:1.5}
+.qi .bd2{background:#ffffff08;border-radius:10px;padding:7px 10px;font-size:12.5px;color:var(--txt);margin:7px 0 2px;line-height:1.6;max-height:72px;overflow:hidden}
+.acts{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px}.acts span{font-size:12px;padding:6px 11px;border-radius:9px;background:#ffffff0c;color:var(--txt);cursor:pointer;border:1px solid transparent}
+.acts span.ok{background:#2fbf7122;color:#7ee2a8}.acts span.bad{background:#e3323f22;color:#ff9a9a}.acts span.dis{opacity:.35;pointer-events:none}
+.mc{display:flex;align-items:center;gap:12px;padding:8px 0 4px}.mc .av{width:46px;height:46px;font-size:18px}.mc .gt{flex:1;min-width:0}.mc .gt b{font-size:15px;display:block}.mc .gt small{color:var(--mut);font-size:12px;display:block}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 0}.kv div{background:#ffffff08;border-radius:12px;padding:8px 6px;text-align:center}.kv b{display:block;font-size:15px}.kv small{font-size:10.5px;color:var(--mut)}
+.vl{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}.vl span{font-size:11.5px;padding:4px 9px;border-radius:8px;background:#ffffff0a;color:var(--mut)}.vl span b{color:var(--txt);margin-right:4px}
+.ml{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}.ml+.ml{border-top:1px solid var(--line)}.ml .av{width:32px;height:32px;font-size:13px}.ml b{font-size:13.5px;display:block}.ml small{color:var(--mut);font-size:11.5px}
 .sec .hd .q{width:26px;height:26px;border-radius:9px;background:#ffffff0a;display:grid;place-items:center;color:var(--mut);margin-left:4px}.sec .hd .q svg{width:14px;height:14px}
 mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .pre{display:flex;gap:8px;padding:6px 0}.pre span{flex:1;text-align:center;padding:12px 6px;border-radius:12px;background:#ffffff0c;font-size:13px;cursor:pointer;border:1px solid transparent}.pre span.on{background:var(--red);color:#fff;font-weight:700}
@@ -153,8 +171,8 @@ function go(tab) {
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
   $("s-" + tab).classList.add("on"); $("t-" + tab).classList.add("on");
   if (tab === "group") loadGroup(); if (tab === "sub") renderSub(); if (tab === "games") renderGames();
-  if (tab === "home") { HTOPIC = null; setBack(false); $("ttl").textContent = "واخان محافظ"; $("sub").textContent = ME ? ("سلام " + ME.name + " · " + ME.groups.length + " گروپ") : ""; if (ME && !$("help-card")) renderHome(); }
-  else { HTOPIC = null; setBack(false); }
+  if (tab === "home") { HTOPIC = null; SUB = null; setBack(false); $("ttl").textContent = "واخان محافظ"; $("sub").textContent = ME ? ("سلام " + ME.name + " · " + ME.groups.length + " گروپ") : ""; if (ME && !$("help-card")) renderHome(); }
+  else { HTOPIC = null; if (tab !== "group") SUB = null; setBack(false); }
   window.scrollTo(0, 0);
 }
 function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
@@ -183,14 +201,134 @@ function renderHome() {
   $("s-home").innerHTML = x;
   if (!HELP) ensureHelp().then(ok => { if (ok && !HTOPIC && $("help-card")) $("help-card").outerHTML = helpCard(); });
 }
-function openGroup(cid) { CID = cid; G = null; go("group"); }
+function openGroup(cid) { CID = cid; G = null; SUB = null; go("group"); }
+let SUB = null, TL = {items: [], cat: "", next: 0, uid: 0};
+function subHead(title, sub) { $("ttl").textContent = title; $("sub").textContent = sub || ""; setBack(true); window.scrollTo(0, 0); }
+function closeSub() { SUB = null; setBack(false); G && ($("ttl").textContent = G.title); loadGroup(); }
+function backRow(label) { return '<div class="back" onclick="closeSub()"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M15 5l-7 7 7 7"/></svg>' + h(label || (G ? G.title : "")) + '</div>'; }
+// ---- timeline ----
+async function openTimeline(uid) {
+  SUB = "tl"; TL = {items: [], cat: "", next: 0, uid: uid || 0}; subHead(T("timeline"), G.title);
+  $("s-group").innerHTML = backRow() + '<div class="chips" id="tlcats"></div><div class="card" id="tlbox"><div class="note">' + h(T("loading")) + '</div></div>';
+  await loadTimeline(true);
+}
+async function loadTimeline(reset) {
+  if (reset) { TL.items = []; TL.next = 0; }
+  let url = "/wk/api/s/g/" + CID + "/timeline?cat=" + encodeURIComponent(TL.cat) + (TL.next ? "&before=" + TL.next : "") + (TL.uid ? "&uid=" + TL.uid : "");
+  try { const r = await api(url); TL.items = TL.items.concat(r.items); TL.next = r.next; TL.cats = r.cats; } catch (e) { toast(T("fail")); return; }
+  if (SUB !== "tl") return;
+  $("tlcats").innerHTML = '<span class="chip ' + (TL.cat ? "" : "on") + '" onclick="tlCat(\'\')">' + h(T("tl_all")) + '</span>' + TL.cats.map(c => '<span class="chip ' + (TL.cat === c[0] ? "on" : "") + '" onclick="tlCat(\'' + c[0] + '\')">' + h(c[1]) + '</span>').join("");
+  let x = '', day = null;
+  for (const it of TL.items) {
+    if (it.day !== day) { day = it.day; x += '<div class="day">' + h(day) + '</div>'; }
+    x += '<div class="tl" data-id="' + it.id + '"><div class="tm">' + h(it.t) + '</div><div class="hi">' + I(it.ic || "log") + '</div><div class="tx">' + it.html + '</div>' + (it.undo ? '<span class="un" onclick="tlUndo(' + it.undo.uid + ',\'' + it.undo.kind + '\',this)">' + h(T("undo")) + '</span>' : '') + '</div>';
+  }
+  if (!TL.items.length) x = '<div class="note">' + h(T("tl_empty")) + '</div>';
+  if (TL.next) x += '<div class="chips" style="justify-content:center;padding:10px 0 6px"><span class="btn3" onclick="loadTimeline(false)">' + h(T("tl_more")) + '</span></div>';
+  $("tlbox").innerHTML = x;
+}
+function tlCat(c) { TL.cat = c; loadTimeline(true); }
+async function tlUndo(uid, kind, el) {
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/free", {uid: uid, kind: kind}); if (r.ok) { toast(T("undone")); el.remove(); return; } toast(r.error || T("fail")); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+// ---- review queue ----
+let Q = null;
+async function openQueue() {
+  SUB = "q"; subHead(T("queue"), G.title);
+  $("s-group").innerHTML = backRow() + '<div class="card" id="qbox"><div class="note">' + h(T("loading")) + '</div></div>';
+  await loadQueue();
+}
+async function loadQueue() {
+  try { Q = await api("/wk/api/s/g/" + CID + "/queue"); } catch (e) { toast(T("fail")); return; }
+  if (SUB !== "q") return;
+  $("sub").textContent = Q.n ? Q.n + " · " + G.title : G.title;
+  let x = '';
+  if (Q.joins.length) {
+    x += '<div class="note"><b>' + h(T("q_joins")) + '</b> · ' + Q.joins.length + '</div>';
+    for (const j of Q.joins) x += '<div class="qi" id="qj-' + j.uid + '"><div class="r1"><div class="av">' + h((j.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(j.name) + '</b><small>' + h(j.username ? "@" + j.username : T("no_user")) + ' · ' + j.uid + ' · ' + h(j.t) + ' ' + h(j.day) + (j.bio ? '<br>' + h(j.bio) : '') + '</small></div></div>' +
+      (j.can ? '<div class="acts"><span class="ok" onclick="qAct(this,{kind:\'join\',uid:' + j.uid + ',action:\'approve\'},\'qj-' + j.uid + '\')">' + h(T("approve")) + '</span><span onclick="qAct(this,{kind:\'join\',uid:' + j.uid + ',action:\'decline\'},\'qj-' + j.uid + '\')">' + h(T("decline")) + '</span><span class="bad" onclick="qAct(this,{kind:\'join\',uid:' + j.uid + ',action:\'ban\'},\'qj-' + j.uid + '\')">' + h(T("decline_ban")) + '</span></div>' : '') + '</div>';
+  }
+  if (Q.reports.length) {
+    x += '<div class="note" style="margin-top:6px"><b>' + h(T("q_reports")) + '</b> · ' + Q.reports.length + '</div>';
+    for (const r of Q.reports) {
+      const b = a => (r.can[a] ? '' : ' dis');
+      x += '<div class="qi" id="qr-' + r.id + '"><div class="r1"><div class="av m">' + h((r.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + h(T("reporters", {n: r.n})) + (r.reason ? ' · ' + h(r.reason) : '') + ' · ' + h(r.t) + ' ' + h(r.day) + '</small></div><a class="btn3" href="' + h(r.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a></div>' +
+        (r.body ? '<div class="bd2">' + h(r.body) + '</div>' : '') +
+        '<div class="acts"><span class="' + b("del").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'del\'},\'qr-' + r.id + '\')">' + h(T("r_del")) + '</span><span class="' + b("warn").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'warn\'},\'qr-' + r.id + '\')">' + h(T("r_warn")) + '</span><span class="' + b("mute").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'mute\'},\'qr-' + r.id + '\')">' + h(T("r_mute")) + '</span><span class="bad' + b("ban") + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'ban\'},\'qr-' + r.id + '\')">' + h(T("r_ban")) + '</span><span onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'ignore\'},\'qr-' + r.id + '\')">' + h(T("r_ignore")) + '</span><span onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'false\'},\'qr-' + r.id + '\')">' + h(T("r_false")) + '</span></div></div>';
+    }
+  }
+  if (Q.cases.length) {
+    x += '<div class="note" style="margin-top:6px"><b>' + h(T("q_cases")) + '</b> · ' + Q.cases.length + '</div>';
+    for (const c of Q.cases) {
+      const d = a => (c.done.includes(a) ? " dis" : "");
+      x += '<div class="qi" id="qc-' + c.id + '"><div class="r1"><div class="av o">' + h((c.actor_name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(c.actor_name) + '</b><small>' + h(T("c_kind_" + c.kind) || c.kind) + ' · ' + c.n + ' · ' + h(T(c.tier === "hard" ? "c_hard" : "c_soft")) + ' · ' + h(c.t) + ' ' + h(c.day) + '</small></div></div>' +
+        (c.can ? '<div class="acts"><span class="ok' + d("ok") + '" onclick="qAct(this,{kind:\'case\',id:' + c.id + ',action:\'ok\'},\'qc-' + c.id + '\')">' + h(T("c_ok")) + '</span><span class="bad' + d("dm") + '" onclick="if(confirm(\'' + h(T("sure")) + '\'))qAct(this,{kind:\'case\',id:' + c.id + ',action:\'dm\'},\'qc-' + c.id + '\')">' + h(T("c_dm")) + '</span><span class="' + d("un").trim() + '" onclick="qAct(this,{kind:\'case\',id:' + c.id + ',action:\'un\'},null)">' + h(c.kind === "mute" ? T("c_un_mute") : T("c_un")) + '</span></div>' : '') + '</div>';
+    }
+  }
+  if (!x) x = '<div class="center" style="padding:28px 0">' + I("ok").replace('class="i"', 'class="i" style="width:28px;height:28px;color:#7ee2a8"') + '<br><br>' + h(T("q_empty")) + '</div>';
+  $("qbox").innerHTML = x;
+}
+async function qAct(el, body, rowId) {
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/queue", body); if (r.ok) { toast(r.note || T("done")); if (rowId) { const row = $(rowId); if (row) row.remove(); } else el.classList.add("dis"); if (G) G.queue_n = Math.max(0, (G.queue_n || 1) - (rowId ? 1 : 0)); return; } toast(T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error)); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+// ---- member card ----
+let MEM = null;
+function openMember(uid) {
+  SUB = "mem"; subHead(T("member"), G.title);
+  $("s-group").innerHTML = backRow() + '<div class="card"><div class="hq"><input id="mq" placeholder="' + h(T("mem_search")) + '" autocomplete="off" onkeydown="if(event.key===\'Enter\')memSearch()">' + I("search").replace('class="i"', 'class="i mg"') + '</div><div class="chips" style="padding:0 0 6px"><span class="btn2" onclick="memSearch()">' + h(T("search")) + '</span></div></div><div id="mbox"></div>';
+  if (uid) memLoad(uid); else setTimeout(() => $("mq").focus(), 200);
+}
+async function memSearch() { const q = $("mq").value.trim(); if (!q) return; $("mbox").innerHTML = '<div class="note">' + h(T("loading")) + '</div>'; await memLoad(0, q); }
+async function memLoad(uid, q) {
+  try { MEM = await api("/wk/api/s/g/" + CID + "/member?" + (uid ? "uid=" + uid : "q=" + encodeURIComponent(q || ""))); } catch (e) { toast(T("fail")); return; }
+  if (SUB !== "mem") return;
+  if (MEM.matches) {
+    $("mbox").innerHTML = MEM.matches.length ? '<div class="card"><div class="note">' + h(T("mem_pick")) + '</div>' + MEM.matches.map(m => '<div class="ml" onclick="memLoad(' + m.uid + ')"><div class="av">' + h((m.name || "?").trim()[0]) + '</div><div><b>' + h(m.name) + '</b><small>' + (m.username ? "@" + h(m.username) + " · " : "") + m.uid + '</small></div></div>').join("") + '</div>' : '<div class="card"><div class="note">' + h(T("mem_none")) + '</div></div>';
+    return;
+  }
+  const m = MEM, st = T("st_" + m.status);
+  let x = '<div class="card"><div class="mc"><div class="av ' + (m.role === "owner" ? "o" : m.role === "admin" || m.role === "senior" ? "s" : "") + '">' + h((m.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(m.name) + '</b><small>' + (m.username ? "@" + h(m.username) + " · " : "") + m.uid + (m.joined ? ' · ' + h(T("mem_joined")) + ' ' + h(m.joined) : '') + '</small></div><span class="pill ' + (m.status === "member" || m.status === "administrator" || m.status === "creator" ? "ok" : m.status === "restricted" ? "w" : "bad") + '">' + h(st) + '</span></div>';
+  x += '<div class="kv"><div><b>' + m.m7 + ' / ' + m.m30 + '</b><small>' + h(T("mem_msgs")) + '</small></div><div><b>' + (m.warns == null ? "—" : m.warns + " / " + m.warn_max) + '</b><small>' + h(T("mem_warns")) + '</small></div><div><b>' + (m.xp == null ? "—" : m.xp) + '</b><small>' + h(T("mem_xp")) + '</small></div></div>';
+  const v = m.viol, keys = ["porn", "lock", "word", "flood", "warn", "mute", "ban"];
+  x += '<div class="note" style="padding-top:0">' + h(T("mem_viol")) + '</div><div class="vl">' + keys.map(k => '<span>' + h(T("v_" + k)) + '<b>' + v[k] + '</b></span>').join("") + '</div>';
+  const flags = [];
+  const sh = Object.values(m.shield || {}).reduce((a, b) => a + b, 0); if (sh) flags.push('<span class="pill w">' + h(T("shield_hits", {n: sh})) + '</span>');
+  if (m.gban) flags.push('<span class="pill bad">' + h(T("gban_on")) + '</span>');
+  if (flags.length) x += '<div class="chips" style="padding:0 0 8px">' + flags.join("") + '</div>';
+  if (m.protected) x += '<div class="note">' + h(T("protected_u")) + '</div>';
+  else {
+    const c = m.can, muted = m.status === "restricted", banned = m.status === "kicked";
+    x += '<div class="acts">';
+    if (c.mute) x += muted ? '<span class="ok" onclick="memAct(this,\'unmute\')">' + h(T("act_unmute")) + '</span>' : '<span onclick="memMute(this)">' + h(T("act_mute")) + '</span>';
+    if (c.warn) x += '<span onclick="memAct(this,\'warn\')">' + h(T("act_warn")) + '</span>' + (m.warns ? '<span onclick="memAct(this,\'unwarn\')">' + h(T("act_unwarn")) + '</span>' : '');
+    if (c.kick && !banned) x += '<span onclick="if(confirm(\'' + h(T("sure")) + '\'))memAct(this,\'kick\')">' + h(T("act_kick")) + '</span>';
+    if (c.ban) x += banned ? '<span class="ok" onclick="memAct(this,\'unban\')">' + h(T("act_unban")) + '</span>' : '<span class="bad" onclick="if(confirm(\'' + h(T("sure")) + '\'))memAct(this,\'ban\')">' + h(T("act_ban")) + '</span>';
+    x += '</div><div class="chips" id="mutefor" style="display:none;padding-top:6px"><span class="note" style="padding:4px 0">' + h(T("mute_for")) + ':</span>' + ["1h", "24h", "7d", "0"].map(k => '<span class="chip" onclick="memAct(this,\'mute\',\'' + k + '\')">' + h(T("m_" + k)) + '</span>').join("") + '</div>';
+  }
+  x += '</div><div class="chips" style="padding:0 2px 10px"><span class="btn3" onclick="openTimeline(' + m.uid + ')">' + h(T("timeline")) + ' · ' + h(m.name) + '</span></div>';
+  $("mbox").innerHTML = x;
+}
+function memMute(el) { const f = $("mutefor"); f.style.display = f.style.display === "none" ? "flex" : "none"; }
+async function memAct(el, action, dur) {
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/member", {uid: MEM.uid, action: action, for: dur || "24h"}); if (r.ok) { toast(r.note || T("done")); await memLoad(MEM.uid); return; } toast(T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error)); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
 let PENDING_SEC = null;
 function openSec(k) { PENDING_SEC = k; go("group"); }
 async function loadGroup() {
+  if (SUB) { SUB = null; setBack(false); }
   const box = $("s-group"); if (!G || G.id !== CID) { box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; try { G = await api("/wk/api/s/g/" + CID); } catch (e) { box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : "خطا") + ' <br><br><span class="btn3" onclick="G=null;loadGroup()">' + h(T("retry")) + '</span></div>'; return; } if (G.ui) UI = G.ui; LANG = G.lang; tabLabels(); }
   $("ttl").textContent = G.title; $("sub").textContent = T("role_" + G.role) + (G.can_edit ? "" : " · " + T("no_edit"));
   const t = G.today;
   let x = '<div class="stat"><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div><div><b>' + G.safe + '</b><small>' + h(T("safe")) + '</small></div></div>';
+  x += '<div class="tools"><div class="tool" onclick="openTimeline()"><div class="ic">' + I("time") + '</div><b>' + h(T("timeline")) + '</b><small>' + h(T("timeline_hint")) + '</small></div>' +
+    '<div class="tool" onclick="openQueue()"><div class="ic">' + I("report") + '</div><b>' + h(T("queue")) + '</b><small>' + h(T("queue_hint")) + '</small>' + (G.queue_n ? '<span class="bdg">' + G.queue_n + '</span>' : '') + '</div>' +
+    '<div class="tool" onclick="openMember()"><div class="ic">' + I("search") + '</div><b>' + h(T("member")) + '</b><small>' + h(T("member_hint")) + '</small></div></div>';
   if (ME && ME.groups.length > 1) { x += '<div class="card"><div class="row"><div class="ic">' + I("user") + '</div><div class="lbl">' + h(T("my_groups")) + '</div><div class="seg" style="max-width:65%;overflow:auto">' + ME.groups.map(g => '<span class="' + (g.id === CID ? "on" : "") + '" onclick="openGroup(' + g.id + ')">' + h(g.title.slice(0, 10)) + '</span>').join("") + '</div></div></div>'; }
   for (const s of G.sections) {
     x += '<div class="sec card" id="sec-' + s.key + '"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><div class="ic">' + I(s.icon) + '</div><div class="lbl">' + h(s.title) + '</div><span class="q" title="' + h(T("help_of")) + '" onclick="event.stopPropagation();openHelp(HELP_MAP[\'' + s.key + '\']||\'m\')">' + I("help") + '</span><span class="chev">›</span></div><div class="bd">';
@@ -199,7 +337,7 @@ async function loadGroup() {
   }
   x += '<div class="sec card" id="sec-stats"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><div class="ic">' + I("stats") + '</div><div class="lbl">' + h(T("stats")) + '</div><span class="chev">›</span></div><div class="bd">' + bars(G.days) + '</div></div>';
   box.innerHTML = x;
-  const first = PENDING_SEC || G.sections[0].key; PENDING_SEC = null; const el = $("sec-" + first); if (el) { el.classList.add("open"); setTimeout(() => el.scrollIntoView({behavior: "smooth", block: "start"}), 50); }
+  const want = PENDING_SEC; PENDING_SEC = null; const el = $("sec-" + (want || G.sections[0].key)); if (el) { el.classList.add("open"); if (want) setTimeout(() => el.scrollIntoView({behavior: "smooth", block: "start"}), 50); }
 }
 function bars(days) {
   const mx = Math.max(1, ...days.map(d => d.msgs));
@@ -296,7 +434,7 @@ async function logCat(k, el) {
 const HELP_MAP = {quick: "l", porn: "p", admins: "r", join: "p", spam: "l", warn: "m", modes: "l", xp: "f", replies: "w", lists: "m", report: "w", lang: "t"};
 const RIGHTS = [["ban"], ["mute"], ["warn"], ["purge"], ["settings"], ["special"], ["pin"], ["locks"], ["tag"]];
 let HELP = null, HQ = "", HTOPIC = null;
-function topBtn() { if (HTOPIC) { closeTopic(); } else { go("home"); const el = $("help-card"); if (el) { el.scrollIntoView({behavior: "smooth", block: "start"}); setTimeout(() => $("hq") && $("hq").focus(), 350); } } }
+function topBtn() { if (SUB) { closeSub(); return; } if (HTOPIC) { closeTopic(); } else { go("home"); const el = $("help-card"); if (el) { el.scrollIntoView({behavior: "smooth", block: "start"}); setTimeout(() => $("hq") && $("hq").focus(), 350); } } }
 function setBack(on) { $("topico").innerHTML = on ? '<path d="M15 5l-7 7 7 7"/>' : '<path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/>'; }
 async function ensureHelp() {
   if (HELP && HELP.lang === LANG) return true;

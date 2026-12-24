@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 3
+MINI_REV = 4
 import asyncio
 import html
 import json
@@ -362,7 +362,7 @@ async def api_group(req):
               "rights": sorted(rights), "can_grant": P.can_grant(role), "is_owner": role in ("developer", "owner", "assistant"),
               "sections": sections, "days": days, "today": {"removed": sum(v for k, v in today.items() if k in ("porn", "lockp", "word", "drug", "flood")),
                                                            "tabchi": today.get("tabchi", 0), "abm": today.get("abm", 0)},
-              "safe": sum(1 for a in adm if a["safe"]), "manual": sum(1 for a in adm if not a["safe"] and not a["owner"]),
+              "safe": sum(1 for a in adm if a["safe"]), "manual": sum(1 for a in adm if not a["safe"] and not a["owner"]), "queue_n": _queue_n(cid),
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
@@ -387,7 +387,17 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "help": "راهنما", "help_title": "راهنما", "help_sub": "{n} دستور", "help_search": "دستور را بنویس… مثلاً سکوت",
       "help_top": "پرکاربرد", "help_none": "دستوری پیدا نشد", "help_copied": "کپی شد — در گروپ بفرست", "help_open_locks": "تنظیمات قفل‌ها",
       "help_of": "راهنمای این بخش", "help_hint": "روی هر دستور بزن تا مثال‌ها و حق لازم را ببینی؛ آیکون کپی، دستور را کپی می‌کند", "help_ex": "مثال‌ها", "help_syn": "هم‌معنی",
-      "help_reply": "ریپلای", "help_all": "همه", "help_more": "همهٔ {t}", "help_results": "{n} نتیجه", "help_sub_tab": "تب اشتراک", "help_cmds": "{n} دستور", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
+      "help_reply": "ریپلای", "help_all": "همه", "help_more": "همهٔ {t}", "help_results": "{n} نتیجه", "help_sub_tab": "تب اشتراک", "help_cmds": "{n} دستور",
+      "timeline": "خط زمان", "timeline_hint": "هر کاری که ربات و مدیران کردند", "queue": "صف بررسی", "queue_hint": "منتظر تصمیم تو", "member": "عضو", "member_hint": "جستجو و کارت عضو",
+      "tl_all": "همه", "tl_more": "قدیمی‌تر", "tl_empty": "در این بازه چیزی ثبت نشده", "undo": "برگرداندن", "undone": "برگردانده شد",
+      "q_joins": "درخواست ورود", "q_reports": "گزارش اعضا", "q_cases": "ضد خیانت", "q_empty": "صف خالی است — چیزی منتظر تو نیست", "approve": "تأیید", "decline": "رد", "decline_ban": "رد و بن",
+      "r_del": "پاک", "r_warn": "اخطار", "r_mute": "سکوت 1 ساعت", "r_ban": "بن", "r_ignore": "نادیده", "r_false": "گزارش بیجا", "reporters": "{n} نفر گزارش دادند", "open_msg": "دیدن پیام",
+      "c_soft": "هشدار", "c_hard": "عزل خودکار", "c_kind_mute": "سکوت دسته‌جمعی", "c_kind_ban": "بن دسته‌جمعی", "c_kind_kick": "اخراج دسته‌جمعی", "c_ok": "کارش درست است", "c_dm": "عزلش کن", "c_un": "برگرداندن بن‌ها", "c_un_mute": "برگرداندن سکوت‌ها",
+      "no_user": "بی‌یوزرنیم", "mem_search": "آیدی عددی، @یوزرنیم یا نام", "mem_none": "کسی پیدا نشد", "mem_pick": "کدام؟", "mem_msgs": "پیام 7 / 30 روز", "mem_warns": "اخطار", "mem_xp": "امتیاز",
+      "mem_joined": "عضو از", "mem_viol": "30 روز گذشته", "v_porn": "پورن", "v_lock": "قفل", "v_word": "کلمه", "v_flood": "فلود", "v_warn": "اخطار", "v_mute": "سکوت", "v_ban": "بن",
+      "st_member": "عضو", "st_restricted": "در سکوت", "st_kicked": "بن", "st_left": "بیرون رفته", "st_administrator": "ادمین", "st_creator": "مالک", "st_unknown": "نامعلوم",
+      "shield_hits": "در {n} گروپ دیگر گرفته شده", "gban_on": "در لیست سیاه", "act_mute": "سکوت", "act_unmute": "حذف سکوت", "act_ban": "بن", "act_unban": "حذف بن", "act_kick": "اخراج", "act_warn": "اخطار", "act_unwarn": "حذف اخطار",
+      "mute_for": "مدت", "search": "جستجو", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
 
 
 async def _ui_strings(lang):
@@ -606,6 +616,581 @@ async def api_help(req):
     if lang not in ("fa", "ps", "en"):
         lang = "fa"
     return J(await _help(lang))
+
+
+# ---------------- time helpers ----------------
+def _g2j(gy, gm, gd):
+    g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+    gy2 = gy - 1600; gm2 = gm - 1; gd2 = gd - 1
+    g_day_no = 365 * gy2 + (gy2 + 3) // 4 - (gy2 + 99) // 100 + (gy2 + 399) // 400 + g_d_m[gm2] + gd2
+    if gm2 > 1 and ((gy % 4 == 0 and gy % 100 != 0) or gy % 400 == 0):
+        g_day_no += 1
+    j_day_no = g_day_no - 79
+    j_np = j_day_no // 12053; j_day_no %= 12053
+    jy = 979 + 33 * j_np + 4 * (j_day_no // 1461); j_day_no %= 1461
+    if j_day_no >= 366:
+        jy += (j_day_no - 1) // 365; j_day_no = (j_day_no - 1) % 365
+    if j_day_no < 186:
+        jm, jd = 1 + j_day_no // 31, 1 + j_day_no % 31
+    else:
+        jm, jd = 7 + (j_day_no - 186) // 30, 1 + (j_day_no - 186) % 30
+    return jy, jm, jd
+
+
+def _tz(cid):
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(P.APP["group"](cid)["s"].get("city_tz") or "Asia/Kabul")
+    except Exception:
+        return None
+
+
+def _when(cid, ts, now=None):
+    """'HH:MM' + day label (امروز / دیروز / jalali date) in the group's city time"""
+    import datetime
+    tz = _tz(cid)
+    d = datetime.datetime.fromtimestamp(ts, tz) if tz else datetime.datetime.utcfromtimestamp(ts + 16200)
+    n = datetime.datetime.fromtimestamp(now or time.time(), tz) if tz else datetime.datetime.utcfromtimestamp((now or time.time()) + 16200)
+    dd = (n.date() - d.date()).days
+    jy, jm, jd = _g2j(d.year, d.month, d.day)
+    day = "امروز" if dd == 0 else "دیروز" if dd == 1 else "%d/%02d/%02d" % (jy, jm, jd)
+    return d.strftime("%H:%M"), day, "%d-%02d-%02d" % (d.year, d.month, d.day)
+
+
+# ---------------- api: timeline ----------------
+CAT_FA = {"mod": "مدیریت", "prot": "محافظت", "lock": "قفل‌ها", "set": "تنظیمات", "join": "ورود"}
+_ICON_TOKEN = re.compile(r"\u27e8ic:([a-z_]+)\u27e9\s*")
+UNDO_KINDS = {"cmd:mute": "mute", "cmd:ban": "ban", "gban": "ban", "report:mute": "mute", "report:ban": "ban", "shield:ban": "ban", "shield:mute": "mute"}
+
+
+def _plainify(html_):
+    """our own log html → safe html for the app: tg-emoji dropped, icon token lifted out, links kept"""
+    m = _ICON_TOKEN.match(html_)
+    ic = m.group(1) if m else ""
+    body = _ICON_TOKEN.sub("", html_)
+    body = re.sub(r'<tg-emoji emoji-id="\d+">', "", body).replace("</tg-emoji>", "")
+    return ic, body
+
+
+def _log_entries(cid, before, limit=300, uid=0):
+    with B.db() as c:
+        if uid:
+            rows = c.execute("select id, ts, user_id, kind, detail from logs where chat_id=? and ts<? and (user_id=? or detail=?) order by ts desc limit ?",
+                             (cid, before, uid, str(uid), limit)).fetchall()
+        else:
+            rows = c.execute("select id, ts, user_id, kind, detail from logs where chat_id=? and ts<? order by ts desc limit ?", (cid, before, limit)).fetchall()
+    return rows
+
+
+async def api_timeline(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    now = int(time.time())
+    try:
+        before = int(req.query.get("before") or now + 1)
+        uid_f = int(req.query.get("uid") or 0)
+    except Exception:
+        raise web.HTTPBadRequest()
+    cat = req.query.get("cat") or ""
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    import wlog
+    oldE = P.E
+    P.E = lambda name, fb="": "\u27e8ic:%s\u27e9" % name
+    out = []
+    try:
+        for r in _log_entries(cid, before, 400, uid_f):
+            k = r["kind"] or ""
+            try:
+                res = wlog.line(cid, r["user_id"], k, r["detail"])
+            except Exception:
+                res = None
+            if not res:
+                continue
+            c_, html_ = res
+            if cat and c_ != cat:
+                continue
+            ic, body = _plainify(html_)
+            und = None
+            ukind = UNDO_KINDS.get(k) or ("ban" if k.startswith("tabchi") and "ban" in (k + (r["detail"] or "")) else "mute" if k.startswith("tabchi") and "mute" in (k + (r["detail"] or "")) else None)
+            if ukind and now - int(r["ts"]) < 86400:
+                tgt = r["user_id"] if not k.startswith("report:") else (int(r["detail"]) if (r["detail"] or "").isdigit() else 0)
+                if tgt and (ukind in rights or role in ("developer", "owner", "assistant")):
+                    und = {"kind": ukind, "uid": tgt}
+            hm, day, _iso = _when(cid, int(r["ts"]), now)
+            out.append({"id": r["id"], "ts": int(r["ts"]), "t": hm, "day": day, "cat": c_, "ic": ic, "html": body, "uid": r["user_id"], "undo": und})
+            if len(out) >= 40:
+                break
+    finally:
+        P.E = oldE
+    # manual admin actions seen by the betrayal watcher (not done through the bot)
+    if not cat or cat == "mod":
+        try:
+            with B.db() as c:
+                q = "select id, actor, victim, kind, ts from wk_abm_ev where chat_id=? and ts<? and ts>=? order by ts desc limit 60"
+                evs = c.execute(q, (cid, before, (out[-1]["ts"] if out else before - 7 * 86400))).fetchall()
+            fa = {"mute": "سکوت دستی", "ban": "بن دستی", "kick": "اخراج دستی", "promote": "ترفیع دستی", "demote": "تنزل دستی"}
+            for e in evs:
+                if uid_f and uid_f not in (e["actor"], e["victim"]):
+                    continue
+                hm, day, _iso = _when(cid, int(e["ts"]), now)
+                out.append({"id": -e["id"], "ts": int(e["ts"]), "t": hm, "day": day, "cat": "mod", "ic": {"mute": "mute", "ban": "ban", "kick": "kick"}.get(e["kind"], "crown"),
+                            "html": "<b>%s</b> — %s · توسط %s" % (fa.get(e["kind"], e["kind"]), wlog._who(cid, e["victim"]), wlog._who(cid, e["actor"])), "uid": e["victim"],
+                            "undo": ({"kind": e["kind"], "uid": e["victim"]} if e["kind"] in ("mute", "ban") and now - int(e["ts"]) < 86400 and (e["kind"] in rights or role in ("developer", "owner", "assistant")) else None)})
+        except Exception as ex:
+            _log("timeline abm: %s" % ex)
+    out.sort(key=lambda x: -x["ts"])
+    out = out[:40]
+    lang = _lang(cid)
+    if lang != "fa":
+        for it in out:
+            it["html"] = await _t(it["html"], lang)
+    return J({"items": out, "next": out[-1]["ts"] if len(out) >= 40 else 0, "cats": [[k, await _t(v, lang)] for k, v in CAT_FA.items()]})
+
+
+# ---------------- api: review queue ----------------
+async def _chat_name(uid):
+    ok, res = await P.api(_bot(), "getChat", chat_id=uid)
+    if ok and isinstance(res, dict):
+        n = ((res.get("first_name") or "") + " " + (res.get("last_name") or "")).strip()
+        return {"name": re.sub(r"[<>&]", "", n)[:30] or str(uid), "username": res.get("username") or "", "bio": re.sub(r"[<>&]", "", res.get("bio") or "")[:120]}
+    return {"name": str(uid), "username": "", "bio": ""}
+
+
+def _queue_n(cid):
+    now = int(time.time())
+    n = 0
+    with B.db() as c:
+        for q, args in (("select count(*) from wk_join where chat_id=? and state in ('manual','open') and ts>=?", (cid, now - 2 * 86400)),
+                        ("select count(*) from wk_report where chat_id=? and status='open'", (cid,)),
+                        ("select state from wk_abm_case where chat_id=? and ts>=?", (cid, now - 86400))):
+            try:
+                if q.startswith("select state"):
+                    for r in c.execute(q, args).fetchall():
+                        try:
+                            st = json.loads(r[0]) if r[0] else {}
+                        except Exception:
+                            st = {}
+                        if "ok" not in st and "dm" not in st:
+                            n += 1
+                else:
+                    n += c.execute(q, args).fetchone()[0]
+            except Exception:
+                pass
+    return n
+
+
+async def api_queue(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    now = int(time.time())
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    boss = role in ("developer", "owner", "assistant", "senior")
+    joins, reports, cases = [], [], []
+    try:
+        import wjoin
+        with B.db() as c:
+            rows = c.execute("select user_id, user_chat, ts, state from wk_join where chat_id=? and state in ('manual','open') and ts>=? order by ts desc limit 30",
+                             (cid, now - 2 * 86400)).fetchall()
+        for r in rows:
+            info = await _chat_name(r["user_chat"] or r["user_id"])
+            hm, day, _iso = _when(cid, int(r["ts"]), now)
+            joins.append({"uid": r["user_id"], "name": info["name"], "username": info["username"], "bio": info["bio"], "t": hm, "day": day,
+                          "mode": "manual" if r["state"] == "manual" else "captcha", "can": boss})
+    except Exception as e:
+        _log("queue joins: %s" % e)
+    try:
+        import wreport
+        with B.db() as c:
+            rows = c.execute("select id, msg_id, target_id, target_name, body, reason, reporters, ts from wk_report where chat_id=? and status='open' order by id desc limit 30", (cid,)).fetchall()
+        for r in rows:
+            try:
+                reps = json.loads(r["reporters"] or "[]")
+            except Exception:
+                reps = []
+            hm, day, _iso = _when(cid, int(r["ts"]), now)
+            reports.append({"id": r["id"], "uid": r["target_id"], "name": r["target_name"] or str(r["target_id"]), "body": (r["body"] or "")[:200],
+                            "reason": r["reason"] or "", "n": len(reps), "t": hm, "day": day, "link": wreport._link(cid, r["msg_id"]),
+                            "can": {a: (NEED_R.get(a) in rights or role in ("developer", "owner", "assistant")) if NEED_R.get(a) else bool(role) for a in ("del", "warn", "mute", "ban", "ignore", "false")}})
+    except Exception as e:
+        _log("queue reports: %s" % e)
+    try:
+        import wbetray
+        with B.db() as c:
+            rows = c.execute("select id, actor, kind, tier, n, ts, victim, state from wk_abm_case where chat_id=? and ts>=? order by id desc limit 20", (cid, now - 86400)).fetchall()
+        for r in rows:
+            try:
+                st = json.loads(r["state"]) if r["state"] else {}
+            except Exception:
+                st = {}
+            if "ok" in st or "dm" in st:
+                continue
+            hm, day, _iso = _when(cid, int(r["ts"]), now)
+            import wlog
+            cases.append({"id": r["id"], "actor": r["actor"], "actor_name": wlog._name(cid, r["actor"]), "kind": r["kind"], "tier": r["tier"], "n": r["n"], "t": hm, "day": day,
+                          "victim": r["victim"], "victim_name": wlog._name(cid, r["victim"]) if r["victim"] else "", "done": list(st.keys()),
+                          "can": role in ("developer", "owner")})
+    except Exception as e:
+        _log("queue cases: %s" % e)
+    return J({"joins": joins, "reports": reports, "cases": cases, "n": len(joins) + len(reports) + len(cases)})
+
+
+NEED_R = {"del": "purge", "warn": "warn", "mute": "mute", "ban": "ban", "ignore": "", "false": ""}
+
+
+async def api_queue_act(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    uid = u["id"]
+    try:
+        d = await req.json()
+        kind, act = str(d.get("kind")), str(d.get("action"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    bot = _bot()
+    rights, role = await P.rights_of(bot, cid, uid)
+    boss = role in ("developer", "owner", "assistant")
+    if kind == "join":
+        if role not in ("owner", "developer", "senior", "assistant"):
+            raise web.HTTPForbidden()
+        import wjoin
+        try:
+            target = int(d.get("uid"))
+        except Exception:
+            raise web.HTTPBadRequest()
+        row = wjoin._row(cid, target)
+        if row is None or row["state"] in ("approved", "declined", "banned"):
+            return J({"ok": False, "error": "done"}, 400)
+        if act == "approve":
+            ok, res = await wjoin._approve(bot, cid, target)
+            if ok:
+                wjoin._set(cid, target, state="approved")
+                B.logit(cid, target, "join:ok", str(uid))
+            return J({"ok": bool(ok), "error": None if ok else str(res)[:80]})
+        if act in ("decline", "ban"):
+            ok, res = await wjoin._decline(bot, cid, target)
+            if act == "ban":
+                try:
+                    await bot.ban_chat_member(cid, target)
+                except Exception as e:
+                    _log("queue ban: %s" % e)
+            wjoin._set(cid, target, state="banned" if act == "ban" else "declined")
+            B.logit(cid, target, "join:" + ("ban" if act == "ban" else "no"), str(uid))
+            return J({"ok": True})
+        return J({"ok": False, "error": "bad_action"}, 400)
+    if kind == "report":
+        import wreport
+        try:
+            rid = int(d.get("id"))
+        except Exception:
+            raise web.HTTPBadRequest()
+        r = wreport._row(rid)
+        if not r or r["chat_id"] != cid:
+            return J({"ok": False, "error": "gone"}, 400)
+        if act not in NEED_R:
+            return J({"ok": False, "error": "bad_action"}, 400)
+        if not role:
+            raise web.HTTPForbidden()
+        need = NEED_R[act]
+        if need and need not in rights and not boss:
+            raise web.HTTPForbidden()
+        if r["status"] != "open":
+            return J({"ok": False, "error": "done"}, 400)
+        try:
+            if act in ("mute", "ban", "warn", "del"):
+                if act == "mute":
+                    from aiogram.types import ChatPermissions
+                    await bot.restrict_chat_member(cid, r["target_id"], ChatPermissions(can_send_messages=False), until_date=int(time.time()) + wreport.MUTE_SECS)
+                    await P.APP["notice"](bot, cid, "%s <b>%s</b> به‌خاطر گزارش اعضا 1 ساعت سکوت شد." % (P.E("mute", "🔇"), html.escape(r["target_name"] or "")), 30)
+                elif act == "ban":
+                    await bot.ban_chat_member(cid, r["target_id"])
+                    await P.APP["notice"](bot, cid, "%s <b>%s</b> به‌خاطر گزارش اعضا بن شد." % (P.E("ban", "🚫"), html.escape(r["target_name"] or "")), 30)
+                elif act == "warn":
+                    from aiogram.types import User
+                    txt = await P.APP["_wmw"].warn(bot, g, User(id=r["target_id"], is_bot=False, first_name=r["target_name"] or "عضو"), uid)
+                    if txt:
+                        await P.APP["notice"](bot, cid, txt, 30)
+                await P.APP["_del"](bot, cid, r["msg_id"])
+        except Exception as e:
+            _log("queue report %s: %s" % (act, e))
+            return J({"ok": False, "error": "bot_rights"}, 400)
+        if act == "false":
+            until = int(time.time()) + 86400
+            with wreport._db() as c:
+                for rep in (r["reporters"] or []):
+                    try:
+                        c.execute("insert or replace into wk_report_block values(?,?,?)", (cid, rep[0], until))
+                    except Exception:
+                        pass
+        r.update(status="done", action=act, actor_id=uid, actor_name=u.get("first_name", "")[:24] or str(uid), done_ts=int(time.time()))
+        wreport._store(r)
+        B.logit(cid, uid, "report:" + act, str(r["target_id"]))
+        try:
+            await wreport.refresh(bot, r)
+        except Exception as e:
+            _log("queue report refresh: %s" % e)
+        return J({"ok": True})
+    if kind == "case":
+        import wbetray, wrank
+        try:
+            cid_ = int(d.get("id"))
+        except Exception:
+            raise web.HTTPBadRequest()
+        case = wbetray._case_get(cid_)
+        if case is None or case["chat_id"] != cid:
+            return J({"ok": False, "error": "gone"}, 400)
+        if role not in ("owner", "developer"):
+            raise web.HTTPForbidden()
+        if wbetray._case_done(case, act):
+            return J({"ok": False, "error": "done"}, 400)
+        actor = case["actor"]
+        if act == "ok":
+            wbetray._ALLOW[(cid, actor)] = time.time() + wbetray.ALLOW_MIN * 60
+            wbetray._case_state(case["id"], "ok")
+            return J({"ok": True})
+        if act == "dm":
+            okd, txt = await wrank._demote(bot, cid, actor, uid)
+            if okd:
+                wbetray._case_state(case["id"], "dm")
+            return J({"ok": bool(okd), "note": P._plain_text(re.sub(r"<[^>]+>", "", txt or ""))[:200]})
+        if act == "un":
+            kinds = ("mute",) if case["kind"] == "mute" else ("ban", "kick")
+            rows = wbetray._events(cid, actor, int(case["ts"]) - wbetray.WIN_15, kinds)
+            done, seen = 0, set()
+            for r in rows:
+                v = r["victim"]
+                if v in seen:
+                    continue
+                seen.add(v)
+                try:
+                    if r["kind"] == "mute":
+                        await P.APP["unrestrict"](bot, cid, v)
+                    else:
+                        await bot.unban_chat_member(cid, v, only_if_banned=True)
+                    done += 1
+                except Exception as e:
+                    _log("queue undo %s: %s" % (v, e))
+            wbetray._case_state(case["id"], "un", str(done))
+            B.logit(cid, uid, "abm:undo", "%s:%d" % (case["kind"], done))
+            return J({"ok": True, "n": done})
+        return J({"ok": False, "error": "bad_action"}, 400)
+    return J({"ok": False, "error": "bad_kind"}, 400)
+
+
+# ---------------- api: member card ----------------
+def _warns(cid, uid):
+    """warnings count, tolerant of the bot's own table layout; None when unknown"""
+    wmw = P.APP.get("_wmw")
+    for fn in ("count", "get", "warns"):
+        f = getattr(wmw, fn, None) if wmw else None
+        if callable(f):
+            try:
+                v = f(cid, uid)
+                return int(v["n"] if isinstance(v, dict) else v)
+            except Exception:
+                pass
+    with B.db() as c:
+        for q in ("select n from warns where chat_id=? and user_id=?", "select count from warns where chat_id=? and user_id=?",
+                  "select count(*) from warns where chat_id=? and user_id=?", "select n from wk_warn where chat_id=? and user_id=?"):
+            try:
+                r = c.execute(q, (cid, uid)).fetchone()
+                return int(r[0]) if r else 0
+            except Exception:
+                continue
+    return None
+
+
+async def _find_member(cid, q):
+    """numeric id, @username or a name part → [(uid, name, username)]"""
+    q = (q or "").strip()
+    if not q:
+        return []
+    if re.fullmatch(r"-?\d{5,15}", q):
+        return [(int(q), "", "")]
+    out = []
+    with B.db() as c:
+        if q.startswith("@"):
+            rows = c.execute("select user_id, name, username from wk_seen where username=? collate nocase order by ts desc limit 5", (q[1:],)).fetchall()
+        else:
+            like = "%" + q.replace("%", "") + "%"
+            rows = c.execute("select user_id, name, username from wk_seen where chat_id=? and (name like ? or username like ?) order by ts desc limit 8", (cid, like, like)).fetchall()
+            if not rows:
+                rows = c.execute("select user_id, max(name), '' from wk_stat_user where chat_id=? and name like ? group by user_id order by sum(n) desc limit 8", (cid, like)).fetchall()
+    for r in rows:
+        out.append((r[0], r[1] or "", r[2] or ""))
+    return out
+
+
+async def api_member(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    q = req.query.get("q") or ""
+    try:
+        uid = int(req.query.get("uid") or 0)
+    except Exception:
+        uid = 0
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    boss = role in ("developer", "owner", "assistant")
+    if not uid:
+        found = await _find_member(cid, q)
+        if len(found) != 1:
+            return J({"matches": [{"uid": a, "name": b or str(a), "username": c_} for a, b, c_ in found[:8]]})
+        uid = found[0][0]
+    bot = _bot()
+    cm = await P._member(bot, cid, uid, fresh=True)
+    import wlog
+    name = wlog._name(cid, uid)
+    username = ""
+    if cm is not None and cm.user:
+        name = P._uname(cm.user)
+        username = cm.user.username or ""
+    status = cm.status if cm is not None else "unknown"
+    status = getattr(status, "value", status)
+    until = int(getattr(cm, "until_date", 0).timestamp()) if cm is not None and getattr(cm, "until_date", None) else 0
+    trole = await _role(cid, uid)
+    now = int(time.time())
+    with B.db() as c:
+        day7 = time.strftime("%Y-%m-%d", time.gmtime(now - 7 * 86400 + 16200))
+        day30 = time.strftime("%Y-%m-%d", time.gmtime(now - 30 * 86400 + 16200))
+        try:
+            m7 = c.execute("select coalesce(sum(n),0) from wk_stat_user where chat_id=? and user_id=? and day>=?", (cid, uid, day7)).fetchone()[0]
+            m30 = c.execute("select coalesce(sum(n),0) from wk_stat_user where chat_id=? and user_id=? and day>=?", (cid, uid, day30)).fetchone()[0]
+        except Exception:
+            m7 = m30 = 0
+        try:
+            seen = c.execute("select ts, joined from wk_seen where chat_id=? and user_id=?", (cid, uid)).fetchone()
+        except Exception:
+            seen = None
+        try:
+            xp = c.execute("select xp from xp where chat_id=? and user_id=?", (cid, uid)).fetchone()
+            xp = int(xp[0]) if xp else 0
+        except Exception:
+            xp = None
+        try:
+            shield = c.execute("select kind, count(*) from wk_shield where user_id=? and chat_id<>? group by kind", (uid, cid)).fetchall()
+            shield = {r[0]: r[1] for r in shield}
+        except Exception:
+            shield = {}
+        try:
+            viol = c.execute("select kind, count(*) n from logs where chat_id=? and user_id=? and ts>=? group by kind", (cid, uid, now - 30 * 86400)).fetchall()
+        except Exception:
+            viol = []
+    cats_ = {"porn": 0, "lock": 0, "word": 0, "flood": 0, "warn": 0, "mute": 0, "ban": 0}
+    for r in viol:
+        k = r["kind"] or ""
+        if k.startswith("porn"):
+            cats_["porn"] += r["n"]
+        elif k.startswith("lock") or k.startswith("edit") or k.startswith("newbie:"):
+            cats_["lock"] += r["n"]
+        elif k.startswith("word") or k.startswith("drug"):
+            cats_["word"] += r["n"]
+        elif k == "flood":
+            cats_["flood"] += r["n"]
+        elif k == "cmd:warn":
+            cats_["warn"] += r["n"]
+        elif k == "cmd:mute":
+            cats_["mute"] += r["n"]
+        elif k == "cmd:ban":
+            cats_["ban"] += r["n"]
+    gb = False
+    try:
+        gb = bool(P.APP["gbanned"](uid))
+    except Exception:
+        pass
+    joined = ""
+    if seen and seen["joined"]:
+        _hm, _d, iso = _when(cid, int(seen["joined"]), now)
+        jy, jm, jd = _g2j(*[int(x) for x in iso.split("-")])
+        joined = "%d/%02d/%02d" % (jy, jm, jd)
+    can = {"mute": "mute" in rights or boss, "ban": "ban" in rights or boss, "warn": "warn" in rights or boss, "kick": "ban" in rights or boss}
+    protected = trole in ("owner", "developer", "assistant", "senior") or (trole == "admin" and not P.can_grant(role)) or uid == u["id"]
+    return J({"uid": uid, "name": name, "username": username, "status": status, "until": until, "role": trole or "member", "joined": joined,
+              "m7": m7, "m30": m30, "xp": xp, "warns": _warns(cid, uid), "warn_max": int(g["s"].get("warn_max", 3)), "shield": shield, "gban": gb,
+              "viol": cats_, "can": {k: (v and not protected) for k, v in can.items()}, "protected": protected, "is_bot": bool(cm is not None and cm.user and cm.user.is_bot)})
+
+
+MUTE_PRESETS = {"1h": 3600, "24h": 86400, "7d": 7 * 86400, "0": 0}
+
+
+async def api_member_act(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    uid = u["id"]
+    try:
+        d = await req.json()
+        target = int(d.get("uid"))
+        act = str(d.get("action"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    bot = _bot()
+    rights, role = await P.rights_of(bot, cid, uid)
+    boss = role in ("developer", "owner", "assistant")
+    trole = await _role(cid, target)
+    if target == uid or trole in ("owner", "developer", "assistant", "senior") or (trole == "admin" and not P.can_grant(role)):
+        return J({"ok": False, "error": "protected"}, 403)
+    need = {"mute": "mute", "unmute": "mute", "ban": "ban", "unban": "ban", "kick": "ban", "warn": "warn", "unwarn": "warn"}.get(act)
+    if need is None:
+        return J({"ok": False, "error": "bad_action"}, 400)
+    if need not in rights and not boss:
+        raise web.HTTPForbidden()
+    try:
+        if act == "mute":
+            secs = MUTE_PRESETS.get(str(d.get("for", "24h")), 86400)
+            from aiogram.types import ChatPermissions
+            await bot.restrict_chat_member(cid, target, ChatPermissions(can_send_messages=False), until_date=(int(time.time()) + secs) if secs else None)
+            try:
+                with B.db() as c:
+                    c.execute("insert or replace into wk_restrict(chat_id, user_id, kind, until, ts) values(?,?,?,?,?)", (cid, target, "mute", (int(time.time()) + secs) if secs else 0, int(time.time())))
+            except Exception:
+                pass
+            B.logit(cid, target, "cmd:mute", str(uid))
+        elif act == "unmute":
+            await P.APP["unrestrict"](bot, cid, target)
+            P._forget(cid, target, "mute")
+            B.logit(cid, target, "cmd:unmute", str(uid))
+        elif act == "ban":
+            await bot.ban_chat_member(cid, target)
+            try:
+                with B.db() as c:
+                    c.execute("insert or replace into wk_restrict(chat_id, user_id, kind, until, ts) values(?,?,?,?,?)", (cid, target, "ban", 0, int(time.time())))
+            except Exception:
+                pass
+            B.logit(cid, target, "cmd:ban", str(uid))
+        elif act == "unban":
+            await bot.unban_chat_member(cid, target, only_if_banned=True)
+            P._forget(cid, target, "ban")
+            B.logit(cid, target, "cmd:unban", str(uid))
+        elif act == "kick":
+            await bot.ban_chat_member(cid, target)
+            await bot.unban_chat_member(cid, target, only_if_banned=True)
+            B.logit(cid, target, "cmd:kick", str(uid))
+        elif act == "warn":
+            from aiogram.types import User
+            wmw = P.APP.get("_wmw")
+            if wmw is None:
+                return J({"ok": False, "error": "no_warn_module"}, 400)
+            cm = await P._member(bot, cid, target)
+            tu = cm.user if cm is not None and cm.user else User(id=target, is_bot=False, first_name=str(target))
+            txt = await wmw.warn(bot, g, tu, uid)
+            if txt:
+                try:
+                    await P.APP["notice"](bot, cid, txt, 30)
+                except Exception:
+                    pass
+            return J({"ok": True, "note": P._plain_text(re.sub(r"<[^>]+>", "", txt or ""))[:160], "warns": _warns(cid, target)})
+        elif act == "unwarn":
+            wmw = P.APP.get("_wmw")
+            f = getattr(wmw, "unwarn", None) if wmw else None
+            if not callable(f):
+                return J({"ok": False, "error": "unsupported"}, 400)
+            res = f(cid, target)
+            if asyncio.iscoroutine(res):
+                res = await res
+            B.logit(cid, target, "cmd:unwarn", str(uid))
+            return J({"ok": True, "warns": _warns(cid, target)})
+    except Exception as e:
+        return J({"ok": False, "error": str(e)[:100]}, 400)
+    P._member(bot, cid, target, fresh=False)
+    return J({"ok": True})
 
 
 # ---------------- api: set ----------------
@@ -939,4 +1524,9 @@ def install(app, wglobals):
     app.router.add_post("/wk/api/s/g/{cid}/admin", api_admin)
     app.router.add_post("/wk/api/s/g/{cid}/free", api_free)
     app.router.add_post("/wk/api/s/g/{cid}/reply", api_reply)
+    app.router.add_get("/wk/api/s/g/{cid}/timeline", api_timeline)
+    app.router.add_get("/wk/api/s/g/{cid}/queue", api_queue)
+    app.router.add_post("/wk/api/s/g/{cid}/queue", api_queue_act)
+    app.router.add_get("/wk/api/s/g/{cid}/member", api_member)
+    app.router.add_post("/wk/api/s/g/{cid}/member", api_member_act)
     B.log.info("mini app rev %d at /wk/s", MINI_REV)
