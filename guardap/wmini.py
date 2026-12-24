@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 2
+MINI_REV = 3
 import asyncio
 import html
 import json
@@ -384,7 +384,9 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "rp_need": "کلمه و جواب را بنویس", "deleted": "پاک شد", "e_short_key": "کلمه دست‌کم 2 حرف باشد", "e_is_command": "این کلمه دستور ربات است", "e_full": "سقف پاسخ‌ها پر است",
       "log_cats": "چه چیزهایی ثبت شود", "log_change": "عوض کردن کانال", "log_off": "قطع کانال", "log_off_q": "کانال لاگ قطع شود؟", "log_pick": "انتخاب کانال",
       "log_hint": "هر کاری که ربات و مدیران می‌کنند در کانال خصوصی تو ثبت می‌شود؛ دکمه را بزن و در پیوی ربات کانالت را انتخاب کن",
-      "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
+      "help": "راهنما", "help_title": "راهنمای واخان", "help_sub": "{n} دستور · روی هر «دستور» بزن تا کپی شود", "help_search": "جستجوی دستور… (مثلاً سکوت)",
+      "help_top": "پرکاربرد", "help_none": "دستوری پیدا نشد", "help_copied": "کپی شد — در گروپ بفرست", "help_open_locks": "باز کردن تنظیمات قفل‌ها",
+      "help_rights": "کنار هر دستور نوشته چه حقی می‌خواهد", "help_of": "راهنمای این بخش", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
 
 
 async def _ui_strings(lang):
@@ -448,6 +450,84 @@ async def _listed(cid, kind):
         left = int(r["until"] - now) if kind == "mute" and r.get("until") else 0
         out.append({"id": r["user_id"], "name": name, "left_h": max(0, left // 3600), "ts": r.get("ts")})
     return out
+
+
+# ---------------- api: help ----------------
+_HELP = {}
+HELP_TOP = ["سکوت", "بن", "اخطار", "قفل لینک", "ترفیع", "خوش‌آمد", "نجوا", "تگ", "آمار", "پشتیبان"]
+HELP_MAP = {"quick": "l", "porn": "p", "admins": "r", "join": "p", "spam": "l", "warn": "m", "modes": "l", "xp": "f", "replies": "w", "lists": "m",
+            "report": "w", "lang": "t"}
+_ICO_RX = re.compile(r"\u27e8ic:([a-z_]+)\u27e9\s*")
+_CMD_RX = re.compile(r"<b>«([^»<]{1,80})»</b>")
+
+
+def _help_raw():
+    """all help lines of the panel, with icon keys instead of emoji and tappable command chips"""
+    zz = ""
+    try:
+        import wnajwa
+        zz = "ZemZemaBot" if wnajwa.APP.get("zz") else ""
+    except Exception:
+        pass
+    oldE = P.E
+    P.E = lambda name, fb="": "\u27e8ic:%s\u27e9" % name
+    try:
+        secs = []
+        for key, title, icon in P.HELP_SECTIONS:
+            lines, foot = P.help_lines(key, zz)
+            items = []
+            for ln in lines:
+                m = _ICO_RX.match(ln)
+                ic = m.group(1) if m else ""
+                body = _ICO_RX.sub("", ln)
+                body = _CMD_RX.sub(lambda mm: '<span class="cmd">%s</span>' % mm.group(1), body).replace("\n", "<br>")
+                plain = re.sub(r"<[^>]+>", "", body)
+                cmds = _CMD_RX.findall(ln)
+                items.append({"ic": ic, "html": body, "q": P._norm(plain + " " + " ".join(cmds)).lower(), "cmds": cmds})
+            secs.append({"key": key, "title": title, "icon": icon, "lines": items, "foot": foot, "member": key in P.MEMBER_SECTIONS})
+        return secs
+    finally:
+        P.E = oldE
+
+
+async def _help(lang):
+    now = time.time()
+    c = _HELP.get(lang)
+    if c and now - c[0] < 600:
+        return c[1]
+    secs = _help_raw()
+    if lang != "fa":
+        texts = []
+        for sc in secs:
+            texts.append(sc["title"]); texts.append(sc["foot"])
+            for it in sc["lines"]:
+                texts.append(it["html"])
+
+        async def one(t):
+            try:
+                return await _t(t, lang)
+            except Exception:
+                return t
+        try:
+            outs = await asyncio.wait_for(asyncio.gather(*[one(t) for t in texts]), 9)
+        except Exception:
+            outs = texts
+        i = 0
+        for sc in secs:
+            sc["title"] = outs[i]; sc["foot"] = outs[i + 1]; i += 2
+            for it in sc["lines"]:
+                it["html"] = outs[i]; i += 1
+    data = {"sections": secs, "top": HELP_TOP, "map": HELP_MAP, "n": sum(len(it["cmds"]) for sc in secs for it in sc["lines"])}
+    _HELP[lang] = (now, data)
+    return data
+
+
+async def api_help(req):
+    await _user(req)
+    lang = req.query.get("lang") or "fa"
+    if lang not in ("fa", "ps", "en"):
+        lang = "fa"
+    return J(await _help(lang))
 
 
 # ---------------- api: set ----------------
@@ -775,6 +855,7 @@ def install(app, wglobals):
     app.router.add_get("/wk/font/{name}", font)
     app.router.add_get("/wk/api/s/me", api_me)
     app.router.add_get("/wk/api/s/ui", api_ui)
+    app.router.add_get("/wk/api/s/help", api_help)
     app.router.add_get("/wk/api/s/g/{cid}", api_group)
     app.router.add_post("/wk/api/s/g/{cid}/set", api_set)
     app.router.add_post("/wk/api/s/g/{cid}/admin", api_admin)
