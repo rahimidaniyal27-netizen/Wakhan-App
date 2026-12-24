@@ -617,10 +617,42 @@ def status():
     return {"rev": HYPER_REV, "ready": _S["ready"], **STATS}
 
 
+NEEDED = ("db", "group", "active", "porn_on", "logit", "punish", "notice", "name_of", "media_of", "unrestrict", "OWNER")
+
+
+def _fill_app():
+    """keys the bot did not put into its app dict are taken from the running bot module (bot.py runs as __main__)"""
+    import sys
+    main = sys.modules.get("__main__")
+    for k in NEEDED:
+        if k not in APP and main is not None and hasattr(main, k):
+            APP[k] = getattr(main, k)
+    if "name_of" not in APP:
+        APP["name_of"] = lambda u: (getattr(u, "first_name", "") or str(getattr(u, "id", "")))[:40]
+    if "media_of" not in APP:
+        def media_of(m):
+            if getattr(m, "photo", None):
+                p = m.photo[-1]; return p.file_id, p.file_unique_id, "photo"
+            for attr, kind in (("animation", "gif"), ("video", "video"), ("video_note", "video"), ("document", "pdf")):
+                v = getattr(m, attr, None)
+                if v:
+                    return v.file_id, v.file_unique_id, kind
+            st = getattr(m, "sticker", None)
+            if st:
+                return st.file_id, st.file_unique_id, "tgs" if st.is_animated else ("webm" if st.is_video else "photo")
+            return None
+        APP["media_of"] = media_of
+    missing = [k for k in NEEDED if k not in APP]
+    if missing:
+        log.warning("hyper: missing app keys: %s", ",".join(missing))
+    return missing
+
+
 def install(app, panel):
     global P
     P = panel
     APP.update(app)
+    _fill_app()
     try:
         _tables()
     except Exception as e:
