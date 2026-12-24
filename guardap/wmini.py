@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 5
+MINI_REV = 6
 import asyncio
 import html
 import json
@@ -415,7 +415,16 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "backup": "پشتیبان گروپ", "backup_hint": "نام، عکس، اجازه‌ها، ادمین‌ها، سنجاق", "bk_none": "پشتیبانی نیست", "bk_take": "پشتیبان تازه بگیر", "bk_taken": "پشتیبان گرفته شد", "bk_same": "همه چیز با پشتیبان یکی است",
       "bk_diff": "فرق با حالا", "bk_restore": "برگرداندن", "bk_all": "برگرداندن همه", "bk_auto": "هر روز خودکار تازه می‌شود؛ 3 نسخهٔ آخر نگه داشته می‌شود", "bk_with_photo": "با عکس", "bk_no_photo": "بی عکس", "bk_admins": "{n} ادمین",
       "wl_test": "آزمایش خوش‌آمد", "wl_default": "متن پیش‌فرض", "wl_photo_on": "عکس خوش‌آمد تنظیم است", "wl_photo_off": "بی عکس", "wl_photo_del": "حذف عکس", "wl_sent": "در گروپ فرستاده شد",
-      "health": "سلامت گروپ", "bk_age": "آخرین پشتیبان {h} ساعت پیش", "open": "باز کردن", "health_ok": "همه چیز سر جایش است", "health_bad": "{n} مورد نیاز به توجه", "fix": "درست کن", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
+      "health": "سلامت گروپ", "bk_age": "آخرین پشتیبان {h} ساعت پیش", "open": "باز کردن",
+      "staff": "ستاد", "st_title": "ستاد واخان", "st_groups": "گروپ‌ها", "st_active": "فعال", "st_exp7": "رو به پایان", "st_expired": "منقضی", "st_new7": "تازه (7 روز)",
+      "st_today": "امروز در همهٔ گروپ‌ها", "st_msgs": "پیام امروز", "st_queue": "در صف بررسی", "st_rev": "درآمد", "st_rev_today": "امروز", "st_rev_7": "7 روز", "st_rev_30": "30 روز", "st_rev_n": "{n} پرداخت",
+      "st_tool_groups": "گروپ‌ها", "st_tool_bcast": "پیام همگانی", "st_tool_feed": "فید زنده", "st_tool_user": "کاربر", "st_tool_health": "سلامت ربات",
+      "f_all": "همه", "f_live": "فعال", "f_exp7": "رو به پایان", "f_expired": "منقضی", "g_days": "{n} روز", "g_expired": "تمام شده", "g_msgs": "{n} پیام امروز", "g_last": "آخرین کار", "g_open": "تنظیمات", "g_credit": "کریدیت",
+      "g_leave": "خروج ربات", "g_leave_q": "ربات از این گروپ خارج شود؟", "credited": "تمدید شد", "dev_only": "فقط سازندهٔ ربات",
+      "bc_seg": "به چه کسانی", "bc_owners": "مالک‌ها (پیوی)", "bc_groups": "داخل گروپ‌ها", "bc_active": "فعال‌ها", "bc_all": "همه", "bc_expired": "منقضی‌ها", "bc_exp7": "رو به پایان", "bc_text": "متن پیام (b, i, a مجاز)",
+      "bc_count": "{n} مقصد", "bc_send": "بفرست", "bc_sure": "پیام به {n} مقصد فرستاده شود؟", "bc_cancel": "لغو", "bc_running": "در حال ارسال", "bc_done": "تمام شد", "bc_sent": "فرستاده", "bc_failed": "ناموفق", "bc_skipped": "ردشده", "bc_busy": "یک ارسال دیگر در جریان است",
+      "u_found_in": "در این گروپ‌ها دیده شده", "u_shield": "گرفته‌شده (سپر)", "u_acts": "تخلف‌های 30 روز", "u_none": "کاربری پیدا نشد",
+      "h_uptime": "روشن از", "h_hours": "{h} ساعت", "h_db": "دیتابیس", "h_ai": "کلید AI", "h_yes": "آماده", "h_no": "نیست", "h_acts": "کار 24 ساعت", "h_pending": "ورود منتظر", "h_reports": "گزارش باز", "h_stale": "پشتیبان کهنه", "h_rss": "حافظه", "h_i18n": "ترجمه‌های ذخیره", "health_ok": "همه چیز سر جایش است", "health_bad": "{n} مورد نیاز به توجه", "fix": "درست کن", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
 
 
 async def _ui_strings(lang):
@@ -1527,6 +1536,412 @@ async def _health(cid, g, s, role):
     return {"items": items, "bad": bad}
 
 
+# ---------------- staff panel (developer + assistants) ----------------
+_STARTED = time.time()
+_BCAST = {"task": None, "state": None}
+
+
+async def _staff_user(req):
+    u = await _user(req)
+    if not await _is_staff(u["id"]):
+        raise web.HTTPForbidden()
+    return u
+
+
+def _is_dev(uid):
+    return uid == P.APP.get("OWNER")
+
+
+def _pay_table():
+    """find a payments table by shape, so revenue shows only when the bot really records payments"""
+    try:
+        with B.db() as c:
+            names = [r[0] for r in c.execute("select name from sqlite_master where type='table'")]
+            for t in names:
+                tl = t.lower()
+                if not any(k in tl for k in ("pay", "order", "invoice", "purchase", "credit", "tx")):
+                    continue
+                cols = [r[1].lower() for r in c.execute("pragma table_info(%s)" % t)]
+                amt = next((x for x in cols if x in ("amount", "price", "sum", "total", "stars", "value")), None)
+                tsc = next((x for x in cols if x in ("ts", "created", "created_at", "time", "paid_at", "date")), None)
+                if amt and tsc:
+                    st = next((x for x in cols if x in ("status", "state", "ok", "paid")), None)
+                    return t, amt, tsc, st
+    except Exception:
+        pass
+    return None
+
+
+def _revenue():
+    pt = _pay_table()
+    if not pt:
+        return None
+    t, amt, tsc, st = pt
+    now = int(time.time())
+    out = {}
+    cond = (" and (%s in ('paid','done','ok','success','confirmed',1,'1',true))" % st) if st else ""
+    try:
+        with B.db() as c:
+            for key, since in (("today", now - 86400), ("d7", now - 7 * 86400), ("d30", now - 30 * 86400)):
+                r = c.execute("select coalesce(sum(%s),0), count(*) from %s where %s>=?%s" % (amt, t, tsc, cond), (since,)).fetchone()
+                out[key] = {"sum": float(r[0] or 0), "n": int(r[1] or 0)}
+    except Exception as e:
+        _log("revenue: %s" % e)
+        return None
+    out["table"] = t
+    return out
+
+
+def _all_groups():
+    with B.db() as c:
+        try:
+            rows = c.execute("select chat_id, title, paid_until, lang from groups order by paid_until desc").fetchall()
+        except Exception:
+            rows = c.execute("select chat_id, title, paid_until from groups order by paid_until desc").fetchall()
+    return rows
+
+
+async def api_staff_overview(req):
+    u = await _staff_user(req)
+    now = int(time.time())
+    rows = _all_groups()
+    tot = len(rows)
+    active = sum(1 for r in rows if (r["paid_until"] or 0) > now)
+    exp7 = sum(1 for r in rows if now < (r["paid_until"] or 0) <= now + 7 * 86400)
+    expired = tot - active
+    today0 = int((now + 16200) // 86400 * 86400 - 16200)
+    cnt = {"removed": 0, "tabchi": 0, "abm": 0, "panel": 0}
+    with B.db() as c:
+        for r in c.execute("select kind, count(*) n from logs where ts>=? group by kind", (today0,)):
+            k = r["kind"] or ""
+            if _is_removed(k):
+                cnt["removed"] += r["n"]
+            elif k.startswith("tabchi"):
+                cnt["tabchi"] += r["n"]
+            elif k.startswith("abm"):
+                cnt["abm"] += r["n"]
+            elif k == "panel":
+                cnt["panel"] += r["n"]
+        try:
+            new7 = c.execute("select count(*) from groups where rowid in (select rowid from groups) and chat_id in (select distinct chat_id from logs where ts>=?) and chat_id not in (select distinct chat_id from logs where ts<?)", (now - 7 * 86400, now - 7 * 86400)).fetchone()[0]
+        except Exception:
+            new7 = 0
+        msgs_today = 0
+        try:
+            day = time.strftime("%Y-%m-%d", time.gmtime(now + 16200))
+            msgs_today = c.execute("select coalesce(sum(msgs),0) from daily where day=?", (day,)).fetchone()[0]
+        except Exception:
+            pass
+    queue = 0
+    for r in rows:
+        if (r["paid_until"] or 0) > now:
+            try:
+                queue += _queue_n(r["chat_id"])
+            except Exception:
+                pass
+    return J({"groups": {"total": tot, "active": active, "exp7": exp7, "expired": expired, "new7": new7}, "today": cnt, "msgs_today": msgs_today,
+              "queue": queue, "revenue": _revenue(), "is_dev": _is_dev(u["id"]), "uptime_h": round((now - _STARTED) / 3600, 1)})
+
+
+async def api_staff_groups(req):
+    u = await _staff_user(req)
+    now = int(time.time())
+    q = (req.query.get("q") or "").strip().lower()
+    flt = req.query.get("f") or "all"
+    rows = _all_groups()
+    out = []
+    day = time.strftime("%Y-%m-%d", time.gmtime(now + 16200))
+    with B.db() as c:
+        try:
+            today_msgs = {r[0]: r[1] for r in c.execute("select chat_id, msgs from daily where day=?", (day,))}
+        except Exception:
+            today_msgs = {}
+        try:
+            last_seen = {r[0]: r[1] for r in c.execute("select chat_id, max(ts) from logs group by chat_id")}
+        except Exception:
+            last_seen = {}
+    for r in rows:
+        cid = r["chat_id"]
+        pu = int(r["paid_until"] or 0)
+        days_ = int((pu - now + 86399) // 86400) if pu > now else 0
+        status = "active" if pu > now + 7 * 86400 else "exp7" if pu > now else "expired"
+        if flt != "all" and flt != status and not (flt == "live" and pu > now):
+            continue
+        title = r["title"] or str(cid)
+        if q and q not in title.lower() and q not in str(cid):
+            continue
+        try:
+            lang = r["lang"]
+        except Exception:
+            lang = "fa"
+        out.append({"id": cid, "title": title, "days": days_, "status": status, "lang": lang or "fa", "msgs_today": int(today_msgs.get(cid, 0) or 0),
+                    "last": _when(cid, int(last_seen[cid]), now)[1] if last_seen.get(cid) else ""})
+        if len(out) >= 200:
+            break
+    return J({"groups": out, "is_dev": _is_dev(u["id"])})
+
+
+async def api_staff_group_act(req):
+    u = await _staff_user(req)
+    if not _is_dev(u["id"]):
+        raise web.HTTPForbidden()
+    try:
+        d = await req.json()
+        cid = int(d.get("cid"))
+        act = str(d.get("action"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    bot = _bot()
+    g = B.group(cid)
+    now = int(time.time())
+    if act == "credit":
+        try:
+            days_ = int(d.get("days", 30))
+        except Exception:
+            raise web.HTTPBadRequest()
+        if days_ not in (-30, -7, 1, 3, 7, 30, 90, 365):
+            return J({"ok": False, "error": "bad_value"}, 400)
+        base = max(now, int(g.get("paid_until") or 0))
+        new = base + days_ * 86400 if days_ > 0 else max(now - 1, int(g.get("paid_until") or 0) + days_ * 86400)
+        g["paid_until"] = new
+        if "porn_until" in g and days_ > 0:
+            g["porn_until"] = max(now, int(g.get("porn_until") or 0)) + days_ * 86400
+        try:
+            B.save(g)
+        except Exception as e:
+            _log("credit save: %s" % e)
+        try:
+            with B.db() as c:
+                c.execute("update groups set paid_until=? where chat_id=?", (new, cid))
+        except Exception:
+            pass
+        B.logit(cid, u["id"], "panel", "کریدیت %+d روز (ستاد)" % days_)
+        if days_ > 0:
+            try:
+                await P.APP["notice"](bot, cid, "%s اشتراک این گروپ <b>%d روز</b> تمدید شد." % (P.E("premium", "💎"), days_), 60)
+            except Exception:
+                pass
+        return J({"ok": True, "paid_until": new, "days": max(0, int((new - now) // 86400))})
+    if act == "leave":
+        ok, res = await P.api(bot, "leaveChat", chat_id=cid)
+        B.logit(cid, u["id"], "panel", "ربات از گروپ خارج شد (ستاد)")
+        return J({"ok": bool(ok), "error": None if ok else str(res)[:80]})
+    if act == "note":
+        txt = re.sub(r"[<>&]", "", str(d.get("text") or ""))[:300]
+        P._apply(cid, u["id"], "یادداشت ستاد", lambda s_: s_.__setitem__("staff_note", txt) if txt else s_.pop("staff_note", None))
+        return J({"ok": True})
+    return J({"ok": False, "error": "bad_action"}, 400)
+
+
+async def api_staff_feed(req):
+    u = await _staff_user(req)
+    now = int(time.time())
+    try:
+        before = int(req.query.get("before") or now + 1)
+    except Exception:
+        before = now + 1
+    import wlog
+    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups()}
+    with B.db() as c:
+        rows = c.execute("select id, ts, chat_id, user_id, kind, detail from logs where ts<? order by ts desc limit 250", (before,)).fetchall()
+    oldE = P.E
+    P.E = lambda name, fb="": "\u27e8ic:%s\u27e9" % name
+    out = []
+    try:
+        for r in rows:
+            k = r["kind"] or ""
+            if k == "panel" or k.startswith("cmd:set"):
+                continue
+            try:
+                res = wlog.line(r["chat_id"], r["user_id"], k, r["detail"])
+            except Exception:
+                res = None
+            if not res:
+                continue
+            c_, html_ = res
+            ic, body = _plainify(html_)
+            hm, day, _iso = _when(r["chat_id"], int(r["ts"]), now)
+            out.append({"id": r["id"], "ts": int(r["ts"]), "t": hm, "day": day, "cat": c_, "ic": ic, "html": body, "cid": r["chat_id"], "group": titles.get(r["chat_id"], str(r["chat_id"]))[:24]})
+            if len(out) >= 50:
+                break
+    finally:
+        P.E = oldE
+    return J({"items": out, "next": out[-1]["ts"] if len(out) >= 50 else 0})
+
+
+async def api_staff_user(req):
+    u = await _staff_user(req)
+    q = (req.query.get("q") or "").strip()
+    uid = 0
+    if re.fullmatch(r"\d{5,15}", q):
+        uid = int(q)
+    else:
+        with B.db() as c:
+            r = None
+            if q.startswith("@"):
+                r = c.execute("select user_id from wk_seen where username=? collate nocase order by ts desc limit 1", (q[1:],)).fetchone()
+            elif q:
+                r = c.execute("select user_id from wk_seen where name like ? order by ts desc limit 1", ("%" + q + "%",)).fetchone()
+            uid = int(r[0]) if r else 0
+    if not uid:
+        return J({"found": False})
+    import wlog
+    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups()}
+    now = int(time.time())
+    with B.db() as c:
+        seen = c.execute("select chat_id, ts, name, username from wk_seen where user_id=? order by ts desc limit 40", (uid,)).fetchall()
+        try:
+            shield = c.execute("select chat_id, kind, ts from wk_shield where user_id=? order by ts desc limit 20", (uid,)).fetchall()
+        except Exception:
+            shield = []
+        acts = c.execute("select chat_id, kind, ts from logs where user_id=? and ts>=? order by ts desc limit 30", (uid, now - 30 * 86400)).fetchall()
+    name = (seen[0]["name"] if seen else "") or str(uid)
+    username = (seen[0]["username"] if seen else "") or ""
+    gb = False
+    try:
+        gb = bool(P.APP["gbanned"](uid))
+    except Exception:
+        pass
+    return J({"found": True, "uid": uid, "name": re.sub(r"[<>&]", "", name)[:30], "username": username, "gban": gb,
+              "groups": [{"id": r["chat_id"], "title": titles.get(r["chat_id"], str(r["chat_id"]))[:24], "day": _when(r["chat_id"], int(r["ts"] or now), now)[1]} for r in seen if r["chat_id"] in titles][:20],
+              "shield": [{"group": titles.get(r["chat_id"], str(r["chat_id"]))[:24], "kind": r["kind"], "day": _when(r["chat_id"], int(r["ts"]), now)[1]} for r in shield],
+              "acts": [{"group": titles.get(r["chat_id"], str(r["chat_id"]))[:24], "kind": r["kind"], "day": _when(r["chat_id"], int(r["ts"]), now)[1]} for r in acts if _viol_cat(r["kind"])][:20]})
+
+
+async def api_staff_health(req):
+    u = await _staff_user(req)
+    now = int(time.time())
+    info = {"uptime_h": round((now - _STARTED) / 3600, 1), "groups": len(_all_groups())}
+    try:
+        import os as _os
+        dbp = None
+        with B.db() as c:
+            r = c.execute("pragma database_list").fetchone()
+            dbp = r[2] if r else None
+        info["db_mb"] = round(_os.path.getsize(dbp) / 1048576, 1) if dbp and _os.path.isfile(dbp) else None
+    except Exception:
+        info["db_mb"] = None
+    try:
+        import wai
+        info["ai"] = bool(wai.ready())
+    except Exception:
+        info["ai"] = None
+    with B.db() as c:
+        info["actions_24h"] = c.execute("select count(*) from logs where ts>=?", (now - 86400,)).fetchone()[0]
+        try:
+            info["pending_joins"] = c.execute("select count(*) from wk_join where state in ('manual','open') and ts>=?", (now - 2 * 86400,)).fetchone()[0]
+            info["open_reports"] = c.execute("select count(*) from wk_report where status='open'").fetchone()[0]
+        except Exception:
+            info["pending_joins"] = info["open_reports"] = None
+        try:
+            act_ids = [r["chat_id"] for r in _all_groups() if (r["paid_until"] or 0) > now]
+            stale = 0
+            for cid in act_ids:
+                r = c.execute("select max(ts) from wk_gbackup where chat_id=?", (cid,)).fetchone()
+                if not r or not r[0] or now - int(r[0]) > 48 * 3600:
+                    stale += 1
+            info["stale_backups"] = stale
+        except Exception:
+            info["stale_backups"] = None
+        try:
+            info["i18n_cache"] = c.execute("select count(*) from wk_i18n").fetchone()[0]
+        except Exception:
+            info["i18n_cache"] = None
+    try:
+        import resource
+        info["rss_mb"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+    except Exception:
+        info["rss_mb"] = None
+    info["bcast"] = _BCAST["state"]
+    return J(info)
+
+
+# --- broadcast to group owners / groups ---
+async def _bcast_run(by, seg, where, text):
+    st = _BCAST["state"]
+    bot = _bot()
+    now = int(time.time())
+    rows = _all_groups()
+    targets = []
+    for r in rows:
+        pu = int(r["paid_until"] or 0)
+        if seg == "active" and pu <= now:
+            continue
+        if seg == "expired" and pu > now:
+            continue
+        if seg == "exp7" and not (now < pu <= now + 7 * 86400):
+            continue
+        targets.append(r["chat_id"])
+    st["total"] = len(targets)
+    seen_owner = set()
+    for cid in targets:
+        if st.get("cancel"):
+            break
+        try:
+            if where == "group":
+                ok, res = await P.api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML")
+            else:
+                mp = await P.admin_map(bot, cid)
+                owner = next((uid for uid, cm in mp.items() if cm.status == "creator"), None)
+                if not owner or owner in seen_owner:
+                    st["skipped"] += 1
+                    continue
+                seen_owner.add(owner)
+                g = B.group(cid)
+                ok, res = await P.api(bot, "sendMessage", chat_id=owner, text="%s <b>%s</b>\n\n%s" % (P.E("megaphone", "📣"), html.escape(g.get("title") or str(cid)), text), parse_mode="HTML")
+            if ok:
+                st["sent"] += 1
+            else:
+                st["failed"] += 1
+        except Exception as e:
+            st["failed"] += 1
+            _log("bcast %s: %s" % (cid, e))
+        st["done"] += 1
+        await asyncio.sleep(0.12)
+    st["finished"] = int(time.time())
+    try:
+        B.logit(0, by, "panel", "پیام همگانی %s/%s: %d فرستاده، %d ناموفق" % (seg, where, st["sent"], st["failed"]))
+    except Exception:
+        pass
+
+
+async def api_staff_bcast(req):
+    u = await _staff_user(req)
+    if req.method == "GET":
+        return J({"state": _BCAST["state"]})
+    if not _is_dev(u["id"]):
+        raise web.HTTPForbidden()
+    try:
+        d = await req.json()
+        act = str(d.get("action", "start"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    if act == "cancel":
+        if _BCAST["state"]:
+            _BCAST["state"]["cancel"] = True
+        return J({"ok": True})
+    if act == "count":
+        seg = str(d.get("seg", "active"))
+        now = int(time.time())
+        n = 0
+        for r in _all_groups():
+            pu = int(r["paid_until"] or 0)
+            if seg == "all" or (seg == "active" and pu > now) or (seg == "expired" and pu <= now) or (seg == "exp7" and now < pu <= now + 7 * 86400):
+                n += 1
+        return J({"ok": True, "n": n})
+    seg = str(d.get("seg", "active"))
+    where = "group" if d.get("where") == "group" else "owner"
+    text = re.sub(r"<(?!/?(b|i|u|s|code|a|br)\b)[^>]*>", "", str(d.get("text") or ""))[:3000].strip()
+    if seg not in ("all", "active", "expired", "exp7") or not text:
+        return J({"ok": False, "error": "bad_value"}, 400)
+    t = _BCAST["task"]
+    if t is not None and not t.done():
+        return J({"ok": False, "error": "busy"}, 409)
+    _BCAST["state"] = {"seg": seg, "where": where, "text": text[:80], "total": 0, "done": 0, "sent": 0, "failed": 0, "skipped": 0, "started": int(time.time()), "finished": 0, "cancel": False, "by": u["id"]}
+    _BCAST["task"] = asyncio.get_running_loop().create_task(_bcast_run(u["id"], seg, where, text))
+    return J({"ok": True})
+
+
 # ---------------- api: set ----------------
 TEXT_KEYS = {"welcome_text": 500, "words": 2000}
 
@@ -1867,4 +2282,12 @@ def install(app, wglobals):
     app.router.add_get("/wk/api/s/g/{cid}/backup", api_backup)
     app.router.add_post("/wk/api/s/g/{cid}/backup", api_backup_act)
     app.router.add_post("/wk/api/s/g/{cid}/welcome", api_welcome)
+    app.router.add_get("/wk/api/s/staff/overview", api_staff_overview)
+    app.router.add_get("/wk/api/s/staff/groups", api_staff_groups)
+    app.router.add_post("/wk/api/s/staff/group", api_staff_group_act)
+    app.router.add_get("/wk/api/s/staff/feed", api_staff_feed)
+    app.router.add_get("/wk/api/s/staff/user", api_staff_user)
+    app.router.add_get("/wk/api/s/staff/health", api_staff_health)
+    app.router.add_get("/wk/api/s/staff/bcast", api_staff_bcast)
+    app.router.add_post("/wk/api/s/staff/bcast", api_staff_bcast)
     B.log.info("mini app rev %d at /wk/s", MINI_REV)

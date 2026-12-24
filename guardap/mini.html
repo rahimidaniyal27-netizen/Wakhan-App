@@ -115,6 +115,11 @@ textarea{width:100%;background:#ffffff0a;border:1px solid var(--line);border-rad
 .bars2{display:flex;align-items:flex-end;gap:2px;height:84px;padding:8px 2px 0}.bars2 i{flex:1;display:block;border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,#ff6b6b,#8f1e28);min-height:2px}.bars2 i.hi{background:linear-gradient(180deg,#ffd166,#b8862a)}
 .axis{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);padding:3px 2px 6px}
 .hb2{display:flex;align-items:center;gap:8px;padding:5px 0}.hb2 small{width:92px;flex:none;font-size:12px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb2 .tr{flex:1;height:8px;background:#ffffff0c;border-radius:4px;overflow:hidden}.hb2 .tr i{display:block;height:100%;background:linear-gradient(90deg,#8f1e28,#ff6b6b);border-radius:4px}.hb2 b{width:34px;text-align:left;font-size:12px;font-variant-numeric:tabular-nums}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:10px}.kpi div{background:linear-gradient(180deg,#1b1416,#140f11);border:1px solid var(--line);border-radius:14px;padding:9px 4px;text-align:center}.kpi b{display:block;font-size:17px}.kpi small{font-size:10.5px;color:var(--mut)}
+.kpi div.w b{color:#ffd166}.kpi div.r b{color:#ff9a9a}.kpi div.g b{color:#7ee2a8}
+.gl{display:flex;align-items:center;gap:10px;padding:9px 0;cursor:pointer}.gl+.gl{border-top:1px solid var(--line)}.gl .av{width:34px;height:34px;font-size:14px}.gl .gt{flex:1;min-width:0}.gl b{font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gl small{color:var(--mut);font-size:11.5px}
+.gl .acts2{display:none;width:100%;padding:6px 0 2px}.gl.open{flex-wrap:wrap}.gl.open .acts2{display:flex;gap:6px;flex-wrap:wrap}
+.prog{height:8px;background:#ffffff0c;border-radius:4px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;background:linear-gradient(90deg,#8f1e28,#ff6b6b)}
 .ml{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}.ml+.ml{border-top:1px solid var(--line)}.ml .av{width:32px;height:32px;font-size:13px}.ml b{font-size:13.5px;display:block}.ml small{color:var(--mut);font-size:11.5px}
 .sec .hd .q{width:26px;height:26px;border-radius:9px;background:#ffffff0a;display:grid;place-items:center;color:var(--mut);margin-left:4px}.sec .hd .q svg{width:14px;height:14px}
 mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
@@ -127,11 +132,13 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 <div class="top"><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div>
 <div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
 <div class="scr" id="s-group"></div>
+<div class="scr" id="s-staff"></div>
 <div class="scr" id="s-sub"></div>
 <div class="scr" id="s-games"></div>
 <div class="tab">
  <div id="t-home" class="on" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10H3z"/></svg><span>خانه</span></div>
  <div id="t-group" onclick="go('group')"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/></svg><span>محافظت</span></div>
+ <div id="t-staff" onclick="go('staff')" style="display:none"><svg class="i" viewBox="0 0 24 24"><path d="M3 18h18l1-10-5 4-5-7-5 7-5-4z"/></svg><span>ستاد</span></div>
  <div id="t-sub" onclick="go('sub')"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9.5 3L8 9l4 12 4-12-1.5-6"/></svg><span>اشتراک</span></div>
  <div id="t-games" onclick="go('games')"><svg class="i" viewBox="0 0 24 24"><path d="M6 8h12a4 4 0 014 4l-.8 4.6A2.4 2.4 0 0117 18.4L15 16H9l-2 2.4a2.4 2.4 0 01-4.2-1.8L2 12a4 4 0 014-4z"/><path d="M7 11v3M5.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/></svg><span>بازی</span></div>
 </div>
@@ -179,21 +186,24 @@ function T(k, kw) { let s = (UI && UI[k]) || k; if (kw) for (const x in kw) s = 
 function go(tab) {
   if (tab !== "home" && !CID && ME && ME.groups.length) CID = ME.groups[0].id;
   if (tab === "group" || tab === "sub") { if (!CID) { toast(T("none")); return; } }
+  if (tab === "staff" && !(ME && ME.staff)) return;
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
   $("s-" + tab).classList.add("on"); $("t-" + tab).classList.add("on");
-  if (tab === "group") loadGroup(); if (tab === "sub") renderSub(); if (tab === "games") renderGames();
+  if (tab === "group") loadGroup(); if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "staff") loadStaff();
   if (tab === "home") { HTOPIC = null; SUB = null; setBack(false); $("ttl").textContent = "واخان محافظ"; $("sub").textContent = ME ? ("سلام " + ME.name + " · " + ME.groups.length + " گروپ") : ""; if (ME && !$("help-card")) renderHome(); }
-  else { HTOPIC = null; if (tab !== "group") SUB = null; setBack(false); }
+  else { HTOPIC = null; if (tab !== "group") SUB = null; if (tab !== "staff") SSUB = null; setBack(false); }
   window.scrollTo(0, 0);
 }
-function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
+function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games"), staff: T("staff")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
 async function loadMe() {
   try { ME = await api("/wk/api/s/me"); } catch (e) { $("home-loading").textContent = e.message === "auth" ? "این صفحه فقط از داخل تلگرام باز می‌شود" : "خطا در اتصال"; return; }
   const g0 = ME.groups[0]; LANG = g0 ? g0.lang : "fa";
   try { UI = await api("/wk/api/s/ui?lang=" + LANG); } catch (e) {}
   tabLabels(); renderHome(); go("home");
 }
+function showStaffTab() { if (ME && ME.staff) $("t-staff").style.display = ""; }
 function renderHome() {
+  showStaffTab();
   const t = ME.today, calm = (t.removed + t.tabchi + t.abm) === 0;
   let x = '<div class="hero"><b>' + h(calm ? T("calm") : T("attention")) + '</b><p>' + h(T("today", {r: t.removed, t: t.tabchi, a: t.abm})) + '</p></div>';
   x += '<div class="h2">' + h(T("my_groups")) + '</div><div class="card">';
@@ -384,6 +394,104 @@ async function loadBackup() {
 async function bkTake(el) { haptic(); el.classList.add("busy"); try { const r = await api("/wk/api/s/g/" + CID + "/backup", {action: "snapshot"}); if (r.ok) { toast(T("bk_taken")); await loadBackup(); return; } toast(r.error || T("fail")); } catch (e) { toast(T("fail")); } el.classList.remove("busy"); }
 async function bkRestore(el, what) { haptic(); el.classList.add("busy"); try { const r = await api("/wk/api/s/g/" + CID + "/backup", {action: "restore", what: what}); toast(r.ok ? T("done") : (Object.values(r.items || {}).map(i => i.note).filter(Boolean)[0] || r.error || T("fail"))); await loadBackup(); return; } catch (e) { toast(T("fail")); } el.classList.remove("busy"); }
 let PENDING_SUB = null;
+// ================= staff panel =================
+let SF = null, SSUB = null;
+async function loadStaff() {
+  SSUB = null; setBack(false); $("ttl").textContent = T("st_title"); $("sub").textContent = "";
+  const box = $("s-staff"); box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>';
+  try { SF = await api("/wk/api/s/staff/overview"); } catch (e) { box.innerHTML = '<div class="center">خطا</div>'; return; }
+  const g = SF.groups, t = SF.today;
+  let x = '<div class="kpi"><div><b>' + g.total + '</b><small>' + h(T("st_groups")) + '</small></div><div class="g"><b>' + g.active + '</b><small>' + h(T("st_active")) + '</small></div><div class="w"><b>' + g.exp7 + '</b><small>' + h(T("st_exp7")) + '</small></div><div class="r"><b>' + g.expired + '</b><small>' + h(T("st_expired")) + '</small></div></div>';
+  x += '<div class="card"><div class="note"><b>' + h(T("st_today")) + '</b></div><div class="stat" style="margin:0 0 6px"><div><b>' + SF.msgs_today + '</b><small>' + h(T("st_msgs")) + '</small></div><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div></div>' + (SF.queue ? '<div class="note" style="padding-top:0">' + h(T("st_queue")) + ': <b>' + SF.queue + '</b></div>' : '') + '</div>';
+  if (SF.revenue) { const r = SF.revenue; x += '<div class="card"><div class="note"><b>' + h(T("st_rev")) + '</b></div><div class="stat" style="margin:0 0 6px;grid-template-columns:repeat(3,1fr)"><div><b>' + r.today.sum + '</b><small>' + h(T("st_rev_today")) + ' · ' + h(T("st_rev_n", {n: r.today.n})) + '</small></div><div><b>' + r.d7.sum + '</b><small>' + h(T("st_rev_7")) + ' · ' + h(T("st_rev_n", {n: r.d7.n})) + '</small></div><div><b>' + r.d30.sum + '</b><small>' + h(T("st_rev_30")) + ' · ' + h(T("st_rev_n", {n: r.d30.n})) + '</small></div></div></div>'; }
+  x += '<div class="grid"><div class="tile" onclick="stGroups()"><div class="ic">' + I("group") + '</div><div><b>' + h(T("st_tool_groups")) + '</b><small>' + g.total + '</small></div></div>' +
+    '<div class="tile" onclick="stBcast()"><div class="ic">' + I("megaphone") + '</div><div><b>' + h(T("st_tool_bcast")) + '</b><small>' + h(SF.is_dev ? T("bc_owners") + " · " + T("bc_groups") : T("dev_only")) + '</small></div></div>' +
+    '<div class="tile" onclick="stFeed()"><div class="ic">' + I("time") + '</div><div><b>' + h(T("st_tool_feed")) + '</b><small>' + h(T("timeline_hint")) + '</small></div></div>' +
+    '<div class="tile" onclick="stUser()"><div class="ic">' + I("search") + '</div><div><b>' + h(T("st_tool_user")) + '</b><small>' + h(T("member_hint")) + '</small></div></div></div>';
+  x += '<div class="hb ok" onclick="stHealth()"><div class="ic">' + I("ok") + '</div><div class="gt"><b>' + h(T("st_tool_health")) + '</b><small>' + h(T("h_uptime")) + ' ' + h(T("h_hours", {h: SF.uptime_h})) + '</small></div><span class="chev">›</span></div>';
+  box.innerHTML = x;
+}
+function stHead(title, sub) { SSUB = title; $("ttl").textContent = title; $("sub").textContent = sub || T("st_title"); setBack(true); window.scrollTo(0, 0); }
+function stBack() { return '<div class="back" onclick="loadStaff()"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M15 5l-7 7 7 7"/></svg>' + h(T("st_title")) + '</div>'; }
+let SGF = "all", SGQ = "";
+async function stGroups(f) {
+  if (f !== undefined) SGF = f; stHead(T("st_tool_groups"));
+  $("s-staff").innerHTML = stBack() + '<div class="hq"><input id="sgq" placeholder="' + h(T("search")) + '" value="' + h(SGQ) + '" oninput="SGQ=this.value;clearTimeout(window._sgt);window._sgt=setTimeout(()=>stGroups(),350)" autocomplete="off">' + I("search").replace('class="i"', 'class="i mg"') + '</div><div class="chips">' + [["all", "f_all"], ["live", "f_live"], ["exp7", "f_exp7"], ["expired", "f_expired"]].map(([k, l]) => '<span class="chip ' + (SGF === k ? "on" : "") + '" onclick="stGroups(\'' + k + '\')">' + h(T(l)) + '</span>').join("") + '</div><div class="card" id="sgbox"><div class="note">' + h(T("loading")) + '</div></div>';
+  let r; try { r = await api("/wk/api/s/staff/groups?f=" + SGF + "&q=" + encodeURIComponent(SGQ)); } catch (e) { toast(T("fail")); return; }
+  if (SSUB !== T("st_tool_groups")) return;
+  if (!r.groups.length) { $("sgbox").innerHTML = '<div class="note">' + h(T("none")) + '</div>'; return; }
+  $("sgbox").innerHTML = r.groups.map(g => '<div class="gl" id="sg-' + g.id + '" onclick="this.classList.toggle(\'open\')"><div class="av ' + (g.status === "active" ? "s" : g.status === "exp7" ? "m" : "") + '">' + h((g.title || "?").trim()[0]) + '</div><div class="gt"><b>' + h(g.title) + '</b><small>' + (g.days ? h(T("g_days", {n: g.days})) : h(T("g_expired"))) + ' · ' + h(T("g_msgs", {n: g.msgs_today})) + (g.last ? ' · ' + h(T("g_last")) + ' ' + h(g.last) : '') + ' · ' + g.id + '</small></div><span class="pill ' + (g.status === "active" ? "ok" : g.status === "exp7" ? "w" : "bad") + '">' + h(g.status === "active" ? T("st_active") : g.status === "exp7" ? T("st_exp7") : T("st_expired")) + '</span>' +
+    '<div class="acts2"><span class="btn3" onclick="event.stopPropagation();openGroup(' + g.id + ')">' + h(T("g_open")) + '</span>' + (r.is_dev ? [7, 30, 90].map(n => '<span class="chip" onclick="event.stopPropagation();stCredit(' + g.id + ',' + n + ',this)">' + h(T("g_credit")) + ' +' + n + '</span>').join("") + '<span class="chip danger" onclick="event.stopPropagation();if(confirm(\'' + h(T("g_leave_q")) + '\'))stGroupAct(' + g.id + ',{action:\'leave\'},this)">' + h(T("g_leave")) + '</span>' : '') + '</div></div>').join("");
+}
+async function stCredit(cid, n, el) { await stGroupAct(cid, {action: "credit", days: n}, el); }
+async function stGroupAct(cid, body, el) {
+  haptic(); el.classList.add("busy"); body.cid = cid;
+  try { const r = await api("/wk/api/s/staff/group", body); if (r.ok) { toast(body.action === "credit" ? T("credited") + " · " + T("g_days", {n: r.days}) : T("done")); if (body.action === "leave") { const row = $("sg-" + cid); if (row) row.remove(); } else await stGroups(); return; } toast(r.error || T("fail")); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+let BC = {seg: "active", where: "owner"};
+async function stBcast() {
+  stHead(T("st_tool_bcast"));
+  const segs = [["active", "bc_active"], ["exp7", "bc_exp7"], ["expired", "bc_expired"], ["all", "bc_all"]];
+  $("s-staff").innerHTML = stBack() + '<div class="card"><div class="note"><b>' + h(T("bc_seg")) + '</b></div><div class="chips" id="bcseg">' + segs.map(([k, l]) => '<span class="chip ' + (BC.seg === k ? "on" : "") + '" onclick="BC.seg=\'' + k + '\';stBcast()">' + h(T(l)) + '</span>').join("") + '</div><div class="chips" id="bcwhere"><span class="chip ' + (BC.where === "owner" ? "on" : "") + '" onclick="BC.where=\'owner\';stBcast()">' + h(T("bc_owners")) + '</span><span class="chip ' + (BC.where === "group" ? "on" : "") + '" onclick="BC.where=\'group\';stBcast()">' + h(T("bc_groups")) + '</span></div>' +
+    '<div class="form"><textarea id="bctext" rows="5" placeholder="' + h(T("bc_text")) + '">' + h(BC.text || "") + '</textarea><div class="act"><span class="note" id="bccount">…</span>' + (SF && SF.is_dev ? '<span class="btn2" onclick="bcSend(this)">' + h(T("bc_send")) + '</span>' : '<span class="note">' + h(T("dev_only")) + '</span>') + '</div></div></div><div class="card" id="bcstate"></div>';
+  try { const r = await api("/wk/api/s/staff/bcast", {action: "count", seg: BC.seg}); $("bccount").textContent = T("bc_count", {n: r.n}); } catch (e) {}
+  bcPoll();
+}
+async function bcSend(el) {
+  const text = $("bctext").value.trim(); if (!text) return; BC.text = text;
+  const n = ($("bccount").textContent.match(/\d+/) || [0])[0];
+  if (!confirm(T("bc_sure", {n: n}))) return;
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/staff/bcast", {action: "start", seg: BC.seg, where: BC.where, text: text}); if (!r.ok) toast(r.error === "busy" ? T("bc_busy") : (r.error || T("fail"))); else BC.text = ""; } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy"); bcPoll();
+}
+async function bcPoll() {
+  if (SSUB !== T("st_tool_bcast")) return;
+  let r; try { r = await api("/wk/api/s/staff/bcast"); } catch (e) { return; }
+  const st = r.state, box = $("bcstate"); if (!box) return;
+  if (!st) { box.style.display = "none"; return; }
+  box.style.display = "";
+  const pct = st.total ? Math.round(100 * st.done / st.total) : 0, running = !st.finished;
+  box.innerHTML = '<div class="note"><b>' + h(running ? T("bc_running") : T("bc_done")) + '</b> · ' + h(st.text) + '</div><div class="prog"><i style="width:' + pct + '%"></i></div><div class="note" style="padding-top:0">' + st.done + ' / ' + st.total + ' · ' + h(T("bc_sent")) + ' ' + st.sent + ' · ' + h(T("bc_failed")) + ' ' + st.failed + ' · ' + h(T("bc_skipped")) + ' ' + st.skipped + '</div>' + (running && SF && SF.is_dev ? '<div class="chips"><span class="chip danger" onclick="api(\'/wk/api/s/staff/bcast\',{action:\'cancel\'}).then(bcPoll)">' + h(T("bc_cancel")) + '</span></div>' : '');
+  if (running) setTimeout(bcPoll, 1500);
+}
+let SFEED = {items: [], next: 0};
+async function stFeed(more) {
+  if (!more) { stHead(T("st_tool_feed")); SFEED = {items: [], next: 0}; $("s-staff").innerHTML = stBack() + '<div class="card" id="sfbox"><div class="note">' + h(T("loading")) + '</div></div>'; }
+  let r; try { r = await api("/wk/api/s/staff/feed" + (SFEED.next ? "?before=" + SFEED.next : "")); } catch (e) { toast(T("fail")); return; }
+  if (SSUB !== T("st_tool_feed")) return;
+  SFEED.items = SFEED.items.concat(r.items); SFEED.next = r.next;
+  let x = '', day = null;
+  for (const it of SFEED.items) { if (it.day !== day) { day = it.day; x += '<div class="day">' + h(day) + '</div>'; } x += '<div class="tl"><div class="tm">' + h(it.t) + '</div><div class="hi">' + I(it.ic || "log") + '</div><div class="tx"><span class="tg2" style="background:#ffffff0c;color:var(--mut);margin:0 0 0 6px;cursor:pointer" onclick="openGroup(' + it.cid + ')">' + h(it.group) + '</span>' + it.html + '</div></div>'; }
+  if (!SFEED.items.length) x = '<div class="note">' + h(T("tl_empty")) + '</div>';
+  if (SFEED.next) x += '<div class="chips" style="justify-content:center;padding:10px 0 6px"><span class="btn3" onclick="stFeed(true)">' + h(T("tl_more")) + '</span></div>';
+  $("sfbox").innerHTML = x;
+}
+function stUser() {
+  stHead(T("st_tool_user"));
+  $("s-staff").innerHTML = stBack() + '<div class="card"><div class="hq"><input id="suq" placeholder="' + h(T("mem_search")) + '" autocomplete="off" onkeydown="if(event.key===\'Enter\')stUserGo()">' + I("search").replace('class="i"', 'class="i mg"') + '</div><div class="chips" style="padding:0 0 6px"><span class="btn2" onclick="stUserGo()">' + h(T("search")) + '</span></div></div><div id="subox"></div>';
+  setTimeout(() => $("suq").focus(), 200);
+}
+async function stUserGo() {
+  const q = $("suq").value.trim(); if (!q) return; $("subox").innerHTML = '<div class="note">' + h(T("loading")) + '</div>';
+  let r; try { r = await api("/wk/api/s/staff/user?q=" + encodeURIComponent(q)); } catch (e) { toast(T("fail")); return; }
+  if (!r.found) { $("subox").innerHTML = '<div class="card"><div class="note">' + h(T("u_none")) + '</div></div>'; return; }
+  let x = '<div class="card"><div class="mc"><div class="av">' + h((r.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + (r.username ? "@" + h(r.username) + " · " : "") + r.uid + '</small></div>' + (r.gban ? '<span class="pill bad">' + h(T("gban_on")) + '</span>' : '') + '</div>';
+  x += '<div class="note"><b>' + h(T("u_found_in")) + '</b> · ' + r.groups.length + '</div>' + r.groups.map(g => '<div class="ml" onclick="CID=' + g.id + ';G=null;go(\'group\');setTimeout(()=>openMember(' + r.uid + '),600)"><div class="av s" style="width:28px;height:28px;font-size:12px">' + h((g.title || "?").trim()[0]) + '</div><div><b>' + h(g.title) + '</b><small>' + h(g.day) + '</small></div></div>').join("");
+  if (r.shield.length) x += '<div class="note" style="margin-top:6px"><b>' + h(T("u_shield")) + '</b></div><div class="vl">' + r.shield.map(s_ => '<span>' + h(s_.group) + '<b>' + h(s_.kind) + '</b></span>').join("") + '</div>';
+  if (r.acts.length) x += '<div class="note"><b>' + h(T("u_acts")) + '</b></div><div class="vl">' + r.acts.map(a => '<span>' + h(a.group) + '<b>' + h(a.kind) + '</b></span>').join("") + '</div>';
+  $("subox").innerHTML = x + '</div>';
+}
+async function stHealth() {
+  stHead(T("st_tool_health"));
+  $("s-staff").innerHTML = stBack() + '<div class="card" id="shbox"><div class="note">' + h(T("loading")) + '</div></div>';
+  let r; try { r = await api("/wk/api/s/staff/health"); } catch (e) { toast(T("fail")); return; }
+  const row = (k, v, bad) => '<div class="hl2"><span class="dot2' + (bad ? " bad" : "") + '"></span><div class="gt"><b>' + h(k) + '</b></div><span class="pill ' + (bad ? "w" : "ok") + '">' + h(v) + '</span></div>';
+  $("shbox").innerHTML = row(T("h_uptime"), T("h_hours", {h: r.uptime_h})) + row(T("st_groups"), r.groups) + row(T("h_db"), r.db_mb != null ? r.db_mb + " MB" : "—") + row(T("h_rss"), r.rss_mb != null ? r.rss_mb + " MB" : "—") +
+    row(T("h_ai"), r.ai == null ? "—" : r.ai ? T("h_yes") : T("h_no"), r.ai === false) + row(T("h_acts"), r.actions_24h) + row(T("h_pending"), r.pending_joins == null ? "—" : r.pending_joins, r.pending_joins > 0) + row(T("h_reports"), r.open_reports == null ? "—" : r.open_reports, r.open_reports > 0) +
+    row(T("h_stale"), r.stale_backups == null ? "—" : r.stale_backups, r.stale_backups > 0) + row(T("h_i18n"), r.i18n_cache == null ? "—" : r.i18n_cache);
+}
 function memMute(el) { const f = $("mutefor"); f.style.display = f.style.display === "none" ? "flex" : "none"; }
 async function memAct(el, action, dur) {
   haptic(); el.classList.add("busy");
@@ -510,7 +618,7 @@ async function logCat(k, el) {
 const HELP_MAP = {quick: "l", porn: "p", admins: "r", join: "p", spam: "l", warn: "m", modes: "l", xp: "f", replies: "w", lists: "m", report: "w", lang: "t"};
 const RIGHTS = [["ban"], ["mute"], ["warn"], ["purge"], ["settings"], ["special"], ["pin"], ["locks"], ["tag"]];
 let HELP = null, HQ = "", HTOPIC = null;
-function topBtn() { if (SUB) { closeSub(); return; } if (HTOPIC) { closeTopic(); } else { go("home"); const el = $("help-card"); if (el) { el.scrollIntoView({behavior: "smooth", block: "start"}); setTimeout(() => $("hq") && $("hq").focus(), 350); } } }
+function topBtn() { if (SSUB) { loadStaff(); return; } if (SUB) { closeSub(); return; } if (HTOPIC) { closeTopic(); } else { go("home"); const el = $("help-card"); if (el) { el.scrollIntoView({behavior: "smooth", block: "start"}); setTimeout(() => $("hq") && $("hq").focus(), 350); } } }
 function setBack(on) { $("topico").innerHTML = on ? '<path d="M15 5l-7 7 7 7"/>' : '<path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/>'; }
 async function ensureHelp() {
   if (HELP && HELP.lang === LANG) return true;
