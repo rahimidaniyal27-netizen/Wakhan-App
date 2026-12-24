@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 23
+PANEL_REV = 24
 import asyncio
 import copy
 import html
@@ -2008,6 +2008,11 @@ def install(dp, app):
                         return None
                 except Exception as e:
                     _log("log pm: %s" % e)
+            try:
+                import wmini
+                wmini.ensure_menu(data.get("bot") or APP.get("BOT"))
+            except Exception as e:
+                _log("mini menu: %s" % e)
             if m is not None and m.chat.type == "private" and m.text and m.from_user:
                 try:
                     import wowner
@@ -2015,6 +2020,12 @@ def install(dp, app):
                         return None
                 except Exception as e:
                     _log("owner pm: %s" % e)
+                try:
+                    import wmini
+                    if await wmini.handle_private(m):
+                        return None
+                except Exception as e:
+                    _log("mini pm: %s" % e)
             if q is not None and (q.data or "").startswith("wp:V:"):
                 try:
                     import wreview

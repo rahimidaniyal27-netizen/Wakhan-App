@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Wakhan Panel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@font-face{font-family:Vz;src:url(/wk/font/Vazirmatn-Regular.ttf);font-weight:300}
+@font-face{font-family:Vz;src:url(/wk/font/Vazirmatn-Bold.ttf);font-weight:700}
+:root{--bg:#0b0809;--card:#17121380;--line:#ffffff14;--red:#e3323f;--red2:#ff6b6b;--txt:#f4eeee;--mut:#9a8f91;--ok:#2fbf71;--warn:#f2b134}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:radial-gradient(120% 50% at 50% -10%,#3a0f15 0%,#120a0c 45%,#0b0809 100%) fixed;font-family:Vz,-apple-system,sans-serif;color:var(--txt);font-weight:300;font-size:14px;padding-bottom:84px}
+b,h1,.b{font-weight:700}
+.top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}
+.top h1{font-size:17px}.top small{display:block;font-size:11.5px;color:var(--mut)}
+.ib{width:34px;height:34px;border-radius:12px;background:#ffffff0f;display:grid;place-items:center;color:var(--red2)}
+.ib svg{width:18px;height:18px}
+svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.scr{padding:0 14px 20px;display:none}.scr.on{display:block}
+.card{background:linear-gradient(180deg,#1b1416,#140f11);border:1px solid var(--line);border-radius:18px;padding:4px 14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:11px;min-height:50px;padding:6px 0}
+.row+.row{border-top:1px solid var(--line)}
+.ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#e3323f1c;color:var(--red2);flex:none}
+.ic svg{width:19px;height:19px}
+.lbl{flex:1;font-size:14px;line-height:1.3;min-width:0}.lbl small{display:block;color:var(--mut);font-size:11.5px}
+.tg{width:44px;height:26px;border-radius:13px;background:#3a2a2d;position:relative;flex:none;transition:.2s;cursor:pointer}
+.tg::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#bfb2b4;transition:.2s}
+.tg.on{background:var(--red)}.tg.on::after{right:21px;background:#fff;box-shadow:0 1px 4px #0006}
+.tg.busy{opacity:.5}
+.seg{display:flex;background:#ffffff0c;border-radius:11px;padding:3px;gap:3px;flex:none;max-width:60%}
+.seg span{flex:1;text-align:center;font-size:12px;padding:6px 8px;border-radius:9px;color:var(--mut);white-space:nowrap;cursor:pointer}
+.seg span.on{background:var(--red);color:#fff;font-weight:700}
+.chev{color:var(--mut);font-size:20px;transform:scaleX(-1)}
+.pill{font-size:11px;padding:3px 9px;border-radius:999px;background:#ffffff10;color:var(--mut);white-space:nowrap}
+.pill.ok{background:#2fbf7122;color:var(--ok)}.pill.bad{background:#e3323f22;color:var(--red2)}.pill.w{background:#f2b13422;color:var(--warn)}
+.gp{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
+.gp+.gp{border-top:1px solid var(--line)}
+.av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#e3323f,#7a1b24);display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+.gt{flex:1;min-width:0}.gt b{font-size:14.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gt small{color:var(--mut);font-size:11.5px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);flex:none}.dot.w{background:var(--warn);box-shadow:0 0 10px var(--warn)}
+.hero{border-radius:20px;padding:16px;background:linear-gradient(135deg,#e3323f 0%,#8f1e28 60%,#4a1016 100%);margin-bottom:12px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:#ffffff14}
+.hero b{font-size:16px}.hero p{font-size:12px;opacity:.9;margin-top:4px}
+.hero .btn{display:inline-block;margin-top:10px;background:#fff;color:#8f1e28;font-weight:700;font-size:12.5px;padding:7px 14px;border-radius:10px}
+.h2{font-size:12px;color:var(--mut);margin:10px 4px 6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+.tile{background:linear-gradient(180deg,#1b1416,#140f11);border:1px solid var(--line);border-radius:16px;padding:11px 12px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.tile .ic{width:30px;height:30px;border-radius:9px}.tile .ic svg{width:17px;height:17px}
+.tile b{font-size:13px;display:block}.tile small{font-size:10.5px;color:var(--mut)}
+.tab{position:fixed;bottom:0;left:0;right:0;height:72px;background:#0b0809e6;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:12px;backdrop-filter:blur(10px);z-index:5}
+.tab div{text-align:center;font-size:10.5px;color:var(--mut);cursor:pointer}.tab div.on{color:var(--red2)}
+.tab svg{width:22px;height:22px;display:block;margin:0 auto 3px}
+.stat{display:flex;gap:8px;margin-bottom:10px}.stat div{flex:1;background:#17121380;border:1px solid var(--line);border-radius:14px;padding:9px 4px;text-align:center}
+.stat b{font-size:17px;display:block}.stat small{font-size:10.5px;color:var(--mut)}
+.stepper{display:flex;align-items:center;gap:6px;background:#ffffff0c;border-radius:10px;padding:2px 6px;flex:none}
+.stepper span{width:26px;text-align:center;color:var(--red2);font-weight:700;font-size:18px;cursor:pointer}.stepper b{font-size:13px;min-width:28px;text-align:center}
+.sec{margin-bottom:10px}.sec .hd{display:flex;align-items:center;gap:10px;padding:10px 4px;cursor:pointer}.sec .hd .lbl{font-weight:700;font-size:14px}
+.sec .bd{display:none}.sec.open .bd{display:block}
+textarea{width:100%;background:#ffffff0a;border:1px solid var(--line);border-radius:10px;color:var(--txt);font:inherit;padding:8px;min-height:60px;resize:vertical}
+.btn2{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:12.5px;padding:8px 14px;border-radius:10px;cursor:pointer;border:0}
+.btn3{display:inline-block;background:#ffffff10;color:var(--txt);font-size:12.5px;padding:8px 14px;border-radius:10px;cursor:pointer;border:0}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#1d1416;border:1px solid var(--line);color:#fff;padding:9px 16px;border-radius:12px;font-size:13px;opacity:0;transition:.25s;z-index:9;white-space:nowrap}
+.toast.on{opacity:1}
+.bars{display:flex;align-items:flex-end;gap:6px;height:90px;padding:6px 2px 0}.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--mut)}
+.bars i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#ff6b6b,#8f1e28)}
+.ad{display:flex;align-items:center;gap:10px;padding:8px 0}.ad+.ad{border-top:1px solid var(--line)}
+.ad .av{width:34px;height:34px;font-size:14px}
+.ad .av.s{background:linear-gradient(135deg,#2fbf71,#0f5a35)}.ad .av.m{background:linear-gradient(135deg,#f2b134,#7a5210)}.ad .av.o{background:linear-gradient(135deg,#ffd166,#9a6700)}
+.note{font-size:12px;color:var(--mut);padding:6px 4px}
+.lk{display:flex;align-items:center;gap:8px;padding:7px 0}.lk+.lk{border-top:1px solid var(--line)}.lk .lbl{font-size:13px}
+.lk .seg{max-width:70%}.lk .seg span{padding:5px 6px;font-size:11px}
+.center{text-align:center;padding:40px 10px;color:var(--mut)}
+.link{word-break:break-all;font-size:12px;color:var(--red2)}
+</style></head><body>
+<div class="top"><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div><div class="ib" id="topbtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div>
+<div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
+<div class="scr" id="s-group"></div>
+<div class="scr" id="s-sub"></div>
+<div class="scr" id="s-games"></div>
+<div class="tab">
+ <div id="t-home" class="on" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10H3z"/></svg><span>خانه</span></div>
+ <div id="t-group" onclick="go('group')"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/></svg><span>محافظت</span></div>
+ <div id="t-sub" onclick="go('sub')"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9.5 3L8 9l4 12 4-12-1.5-6"/></svg><span>اشتراک</span></div>
+ <div id="t-games" onclick="go('games')"><svg class="i" viewBox="0 0 24 24"><path d="M6 8h12a4 4 0 014 4l-.8 4.6A2.4 2.4 0 0117 18.4L15 16H9l-2 2.4a2.4 2.4 0 01-4.2-1.8L2 12a4 4 0 014-4z"/><path d="M7 11v3M5.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/></svg><span>بازی</span></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const TG = window.Telegram && window.Telegram.WebApp; const INIT = (TG && TG.initData) || new URLSearchParams(location.search).get("init") || "";
+if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor("#120a0c"); TG.setBackgroundColor("#0b0809"); } catch (e) {} }
+const ICONS = {eyeoff:'<path d="M3 3l18 18M10.6 10.6a3 3 0 004.2 4.2M9.9 5.2A10 10 0 0121 12a10 10 0 01-1.6 2.6M6.6 6.6A10 10 0 003 12a10 10 0 0013.4 5.4"/>',
+ shield:'<path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/>', login:'<path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
+ lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>', warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17h.01"/>',
+ night:'<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>', report:'<path d="M4 21V4h12l-1.5 4L16 12H4"/>', lang:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>', stats:'<path d="M3 12h4l3-8 4 16 3-8h4"/>', link:'<path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/>'};
+const I = n => '<svg class="i" viewBox="0 0 24 24">' + (ICONS[n] || ICONS.shield) + '</svg>';
+let ME = null, G = null, CID = null, UI = null, LANG = "fa";
+const $ = id => document.getElementById(id);
+const h = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), 1600); }
+function haptic(k) { try { TG.HapticFeedback.impactOccurred(k || "light"); } catch (e) {} }
+async function api(path, body) {
+  const r = await fetch(path, {method: body ? "POST" : "GET", headers: {"X-Init": INIT, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  if (r.status === 401) throw new Error("auth");
+  return r.json();
+}
+function T(k, kw) { let s = (UI && UI[k]) || k; if (kw) for (const x in kw) s = s.replace("{" + x + "}", kw[x]); return s; }
+function go(tab) {
+  if (tab !== "home" && !CID && ME && ME.groups.length) CID = ME.groups[0].id;
+  if (tab === "group" || tab === "sub") { if (!CID) { toast(T("none")); return; } }
+  document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
+  $("s-" + tab).classList.add("on"); $("t-" + tab).classList.add("on");
+  if (tab === "group") loadGroup(); if (tab === "sub") renderSub(); if (tab === "games") renderGames();
+  if (tab === "home") { $("ttl").textContent = "واخان محافظ"; $("sub").textContent = ME ? ("سلام " + ME.name + " · " + ME.groups.length + " گروپ") : ""; }
+  window.scrollTo(0, 0);
+}
+function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
+async function loadMe() {
+  try { ME = await api("/wk/api/s/me"); } catch (e) { $("home-loading").textContent = e.message === "auth" ? "این صفحه فقط از داخل تلگرام باز می‌شود" : "خطا در اتصال"; return; }
+  const g0 = ME.groups[0]; LANG = g0 ? g0.lang : "fa";
+  try { UI = await api("/wk/api/s/ui?lang=" + LANG); } catch (e) {}
+  tabLabels(); renderHome(); go("home");
+}
+function renderHome() {
+  const t = ME.today, calm = (t.removed + t.tabchi + t.abm) === 0;
+  let x = '<div class="hero"><b>' + h(calm ? T("calm") : T("attention")) + '</b><p>' + h(T("today", {r: t.removed, t: t.tabchi, a: t.abm})) + '</p></div>';
+  x += '<div class="h2">' + h(T("my_groups")) + '</div><div class="card">';
+  if (!ME.groups.length) x += '<div class="note">' + h(T("none")) + '</div>';
+  for (const g of ME.groups) {
+    const pill = g.health === "ok" ? '<span class="pill ok">' + h(T("ok")) + '</span>' : g.health === "renew" ? '<span class="pill bad">' + h(T("renew")) + '</span>' : '<span class="pill w">' + h(T("rights")) + '</span>';
+    const sub = g.sub && g.sub.active ? (T("sub_until") + " " + (g.sub.until_text || g.sub.until || "") + (g.sub.days != null ? " · " + g.sub.days + " " + T("days") : "")) : T("sub_off");
+    x += '<div class="gp" onclick="openGroup(' + g.id + ')"><div class="av">' + h((g.title || "?").trim()[0]) + '</div><div class="gt"><b>' + h(g.title) + '</b><small>' + h(sub) + ' · ' + h(g.porn ? T("porn_on") : T("porn_off")) + (g.manual ? ' · ' + g.manual + ' ' + h(T("manual_l")) : '') + '</small></div>' + pill + '<span class="dot' + (g.health === "ok" ? "" : " w") + '"></span></div>';
+  }
+  x += '</div><div class="h2">' + h(T("shortcuts")) + '</div><div class="grid">' +
+    '<div class="tile" onclick="go(\'group\')"><div class="ic">' + I("shield") + '</div><div><b>' + h(T("protect")) + '</b><small>' + h(T("abm")) + '</small></div></div>' +
+    '<div class="tile" onclick="openSec(\'spam\')"><div class="ic">' + I("lock") + '</div><div><b>' + h(T("locks")) + '</b><small>' + h(T("locks_hint")) + '</small></div></div>' +
+    '<div class="tile" onclick="openSec(\'admins\')"><div class="ic">' + I("user") + '</div><div><b>' + h(T("admins")) + '</b><small>' + h(T("safe_l")) + ' · ' + h(T("manual_l")) + '</small></div></div>' +
+    '<div class="tile" onclick="openSec(\'stats\')"><div class="ic">' + I("stats") + '</div><div><b>' + h(T("stats")) + '</b><small>' + h(T("week")) + '</small></div></div></div>';
+  $("s-home").innerHTML = x;
+}
+function openGroup(cid) { CID = cid; G = null; go("group"); }
+let PENDING_SEC = null;
+function openSec(k) { PENDING_SEC = k; go("group"); }
+async function loadGroup() {
+  const box = $("s-group"); if (!G || G.id !== CID) { box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; try { G = await api("/wk/api/s/g/" + CID); } catch (e) { box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : "خطا") + ' <br><br><span class="btn3" onclick="G=null;loadGroup()">' + h(T("retry")) + '</span></div>'; return; } if (G.ui) UI = G.ui; LANG = G.lang; tabLabels(); }
+  $("ttl").textContent = G.title; $("sub").textContent = T("protect") + (G.can_edit ? "" : " · " + T("no_edit"));
+  const t = G.today;
+  let x = '<div class="stat"><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div><div><b>' + G.safe + '</b><small>' + h(T("safe")) + '</small></div></div>';
+  if (ME && ME.groups.length > 1) { x += '<div class="card"><div class="row"><div class="ic">' + I("user") + '</div><div class="lbl">' + h(T("my_groups")) + '</div><div class="seg" style="max-width:65%;overflow:auto">' + ME.groups.map(g => '<span class="' + (g.id === CID ? "on" : "") + '" onclick="openGroup(' + g.id + ')">' + h(g.title.slice(0, 10)) + '</span>').join("") + '</div></div></div>'; }
+  for (const s of G.sections) {
+    x += '<div class="sec card" id="sec-' + s.key + '"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><div class="ic">' + I(s.icon) + '</div><div class="lbl">' + h(s.title) + '</div><span class="chev">›</span></div><div class="bd">';
+    for (const it of s.items) x += item(it);
+    x += '</div></div>';
+  }
+  x += '<div class="sec card" id="sec-stats"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><div class="ic">' + I("stats") + '</div><div class="lbl">' + h(T("stats")) + '</div><span class="chev">›</span></div><div class="bd">' + bars(G.days) + '</div></div>';
+  box.innerHTML = x;
+  const first = PENDING_SEC || G.sections[0].key; PENDING_SEC = null; const el = $("sec-" + first); if (el) { el.classList.add("open"); setTimeout(() => el.scrollIntoView({behavior: "smooth", block: "start"}), 50); }
+}
+function bars(days) {
+  const mx = Math.max(1, ...days.map(d => d.msgs));
+  return '<div class="bars">' + days.map(d => '<div><i style="height:' + Math.max(4, Math.round(70 * d.msgs / mx)) + 'px" title="' + d.msgs + '"></i><span>' + h(d.day.slice(3)) + '</span></div>').join("") + '</div>' +
+    '<div class="note">' + h(T("msgs")) + ': ' + days.reduce((a, d) => a + d.msgs, 0) + ' · ' + h(T("joins")) + ': ' + days.reduce((a, d) => a + d.joins, 0) + ' · ' + h(T("del")) + ': ' + days.reduce((a, d) => a + d.removed, 0) + '</div>';
+}
+function item(it) {
+  const lbl = '<div class="lbl">' + h(it.label) + (it.hint ? '<small>' + h(it.hint) + '</small>' : '') + '</div>';
+  const dis = G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"';
+  if (it.t === "t") return '<div class="row">' + lbl + '<div class="tg ' + (it.v ? "on" : "") + '" id="k-' + it.k + '" onclick="setv(\'' + it.k + '\', this.classList.contains(\'on\') ? 0 : 1, this)"' + dis + '></div></div>';
+  if (it.t === "c") {
+    let x = '<div class="row">' + lbl + '<div class="seg" id="k-' + it.k + '"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'' + it.k + '\', ' + JSON.stringify(o[0]).replace(/"/g, "&quot;") + ', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div></div>';
+    if (it.k === "join_mode" && it.link) x += '<div class="row" id="joinlink"><div class="lbl">' + h(T("link")) + '<small class="link">' + h(it.link) + '</small></div><span class="btn3" onclick="copyText(' + JSON.stringify(it.link).replace(/"/g, "&quot;") + ')">' + h(T("copy")) + '</span></div>';
+    return x;
+  }
+  if (it.t === "r") return '<div class="row">' + lbl + '<div class="stepper" id="k-' + it.k + '" data-min="' + it.min + '" data-max="' + it.max + '"' + dis + '><span onclick="step(\'' + it.k + '\',-1)">−</span><b>' + it.v + '</b><span onclick="step(\'' + it.k + '\',1)">+</span></div></div>';
+  if (it.t === "x") return '<div class="row" style="flex-wrap:wrap">' + lbl + '<textarea id="k-' + it.k + '"' + (G.can_edit ? "" : " disabled") + '>' + h(it.v) + '</textarea>' + (G.can_edit ? '<span class="btn2" onclick="setv(\'' + it.k + '\', $(\'k-' + it.k + '\').value, null)">' + h(T("save_text")) + '</span>' : '') + '</div>';
+  if (it.t === "L") return '<div class="note">' + h(it.hint) + '</div>' + it.locks.map(l => '<div class="lk"><div class="lbl">' + h(l.label) + '</div><div class="seg" id="k-locks.' + l.k + '"' + dis + '>' + it.states.map(s => '<span class="' + (s[0] === l.v ? "on" : "") + '" onclick="setv(\'locks.' + l.k + '\', \'' + s[0] + '\', this.parentNode)">' + h(s[1]) + '</span>').join("") + '</div></div>').join("");
+  if (it.t === "A") return it.admins.map(a => '<div class="ad"><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"))) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + '</div>').join("") + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
+  if (it.t === "S") return '<div class="row">' + lbl + '<span class="pill ' + (it.v ? "ok" : "w") + '">' + h(it.text) + '</span></div>';
+  return "";
+}
+function copyText(t) { try { navigator.clipboard.writeText(t); toast(T("copied")); } catch (e) { prompt("", t); } }
+async function step(k, d) {
+  const el = $("k-" + k), b = el.querySelector("b"); const v = Math.max(+el.dataset.min, Math.min(+el.dataset.max, (+b.textContent) + d)); if (v === +b.textContent) return; b.textContent = v; await setv(k, v, el);
+}
+async function setv(k, v, el) {
+  if (!G || !G.can_edit) { toast(T("no_edit")); return; }
+  haptic(); if (el) el.classList.add("busy");
+  try {
+    const r = await api("/wk/api/s/g/" + CID + "/set", {key: k, value: v});
+    if (!r.ok) { toast(r.note || T("fail")); if (el) el.classList.remove("busy"); if (k === "join_mode") { G = null; loadGroup(); } return; }
+    toast(r.note ? r.note.slice(0, 80) : T("saved"));
+    if (el && el.classList.contains("tg")) el.classList.toggle("on", !!r.v);
+    else if (el && el.classList.contains("seg")) { el.querySelectorAll("span").forEach(s => s.classList.remove("on")); [...el.querySelectorAll("span")].forEach(s => { if (s.textContent === optLabel(k, r.v)) s.classList.add("on"); }); }
+    if (k === "lang" || k === "join_mode") { G = null; await loadGroup(); if (k === "lang") { try { UI = await api("/wk/api/s/ui?lang=" + r.v); } catch (e) {} tabLabels(); } }
+  } catch (e) { toast(T("fail")); }
+  if (el) el.classList.remove("busy");
+}
+function optLabel(k, v) { for (const s of G.sections) for (const it of s.items) { if (it.k === k && it.opts) for (const o of it.opts) if (String(o[0]) === String(v)) return o[1]; if (it.t === "L" && k.startsWith("locks.")) for (const o of it.states) if (o[0] === v) return o[1]; } return null; }
+function renderSub() {
+  const g = ME.groups.find(x => x.id === CID) || {}; const s = g.sub || {};
+  $("ttl").textContent = T("sub"); $("sub").textContent = g.title || "";
+  const old = (ME.old || "/wk/").replace(/\/?$/, "/");
+  $("s-sub").innerHTML = '<div class="hero"><b>' + h(s.active ? T("sub_until") + " " + (s.until_text || s.until || "") : T("sub_off")) + '</b><p>' + h(s.active && s.days != null ? s.days + " " + T("days") : "") + '</p><span class="btn" onclick="location.href=\'' + old + '?g=' + CID + '\'">' + h(T("buy")) + '</span></div><div class="note">' + h(T("sub_hint")) + '</div>';
+}
+function renderGames() { $("ttl").textContent = T("games"); $("sub").textContent = ""; const old = (ME.old || "/wk/").replace(/\/?$/, "/"); $("s-games").innerHTML = '<div class="card"><div class="row"><div class="ic">' + I("stats") + '</div><div class="lbl">' + h(T("games")) + '</div><span class="btn2" onclick="location.href=\'' + old + '\'">' + h(T("open_games")) + '</span></div></div>'; }
+$("topbtn").onclick = () => go("group");
+loadMe();
+</script></body></html>
