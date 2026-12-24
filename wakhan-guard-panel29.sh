@@ -64,8 +64,7 @@ _pt = wmini._pay_table()
 print("PF pay_table=" + (",".join(str(x) for x in _pt) if _pt else "none"))
 _cand = [t for t in _t if any(k in t.lower() for k in ("pay", "order", "invoice", "purchase", "credit", "tx", "star"))]
 print("PF pay_like=" + ";".join("%s(%s)" % (t, ",".join(r[1] for r in _c.execute("pragma table_info(%s)" % t))) for t in sorted(_cand)[:6]) if _cand else "PF pay_like=none")
-_sl = [l.strip()[:150] for l in _src.split("
-") if ('"sched"' in l or "'sched'" in l or "schedls" in l or "unsched" in l)][:10]
+_sl = [l.strip()[:150] for l in _src.splitlines() if ('"sched"' in l or "'sched'" in l or "schedls" in l or "unsched" in l)][:10]
 for _i, _l in enumerate(_sl):
     print("PF sched%d=%s" % (_i, _l))
 try:
