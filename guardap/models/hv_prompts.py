@@ -32,6 +32,12 @@ POS = {
         "heroin powder with a syringe and a spoon", "a person injecting drugs into their arm with a syringe",
         "lines of cocaine powder on a table", "crystal meth shards in a bag", "a glass meth pipe", "opium paste",
         "a cannabis plant", "a bag of white drug powder", "ecstasy pills", "hashish",
+        # cartoons / memes / drawings of drug use (a cartoon frog snorting lines was scored as "a man lighting a cigarette" before)
+        "a cartoon character snorting cocaine through a straw", "a cartoon frog snorting lines of powder", "a meme about doing cocaine",
+        "a drawing of a person snorting a line of white powder", "a person snorting cocaine with a rolled banknote",
+        "snorting a line of powder through a straw", "a cartoon character smoking a marijuana joint",
+        "a cartoon of someone injecting heroin with a syringe", "an illustration of drug use", "small plastic baggies of drugs on a table",
+        "lines of powder cut with a credit card", "a cartoon of a drug dealer with bags of cocaine",
     ],
     "weapon": [
         "a handgun", "a pistol in a hand", "an assault rifle", "an AK-47 rifle", "a person holding a gun", "a machine gun",
@@ -61,6 +67,7 @@ NEG = {
         "an ashtray with cigarette butts", "a lighter and cigarettes", "a hand-rolled cigarette", "rolling tobacco and papers",
         "a cigarette between two fingers", "a cigarette in the mouth", "a man lighting a cigarette", "a woman smoking a cigarette",
         "smoke from a cigarette", "a shisha lounge", "a pipe tobacco smoker", "a carton of cigarettes in a shop",
+        "a cartoon character smoking a cigarette",
     ],
     "kitchen": [
         "a chef cutting vegetables with a kitchen knife", "a kitchen knife on a cutting board", "raw meat at a butcher shop",
@@ -73,6 +80,8 @@ NEG = {
     ],
     "everyday": [
         "a selfie of a smiling person", "a landscape with mountains", "a car on a road", "a mosque", "a wedding celebration",
+        "a cartoon frog", "a cartoon character eating food", "a funny meme with a cartoon character", "a cartoon character drinking coffee",
+        "a cartoon character sleeping", "a cartoon animal waving",
         "a football match", "a screenshot of a chat conversation", "a document with text", "a cartoon", "a group of friends posing",
         "a city street", "a cup of tea", "a plate of rice", "a flower", "a sunset", "a market", "a classroom", "a birthday cake",
         "a man in traditional clothes", "a shopping product photo", "a building", "a poster with text", "a music concert",
