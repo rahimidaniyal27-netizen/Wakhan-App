@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 15
+MINI_REV = 16
 import asyncio
 import html
 import json
@@ -2740,6 +2740,31 @@ async def set_menu(bot):
 
 
 _S = {"menu": False}
+_MENU_CHAT = {}            # chat_id -> last time the per-chat menu button was pointed at the new app
+
+
+async def _menu_for_chat(bot, chat_id):
+    """bot.py's /start sets a per-chat menu button to the old web app; a per-chat button beats the default one, so after a /start
+    the «پنل» button must be pointed at the new mini app again (for that chat), a moment after bot.py's handler ran"""
+    import wpanel as _P
+    await asyncio.sleep(3)
+    ok, res = await _P.api(bot, "setChatMenuButton", chat_id=chat_id, menu_button={"type": "web_app", "text": "پنل", "web_app": {"url": app_url()}})
+    if not ok:
+        _P._log("mini menu (chat %s): %s" % (chat_id, res))
+
+
+def menu_for_chat(bot, chat_id):
+    now = time.time()
+    if bot is None or now - _MENU_CHAT.get(chat_id, 0) < 30:
+        return
+    _MENU_CHAT[chat_id] = now
+    if len(_MENU_CHAT) > 5000:
+        for k in list(_MENU_CHAT)[:1000]:
+            _MENU_CHAT.pop(k, None)
+    try:
+        asyncio.get_running_loop().create_task(_menu_for_chat(bot, chat_id))
+    except Exception:
+        pass
 
 
 def ensure_menu(bot):
