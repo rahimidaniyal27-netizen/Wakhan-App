@@ -9,8 +9,8 @@ APP=/home/ubuntu/wakhan
 SVC=wakhan-guard
 PORT=10003
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
-CODE_COMMIT=cb167b3f487d7a36f073262053e4c80cab8d35f6
-declare -A NEW=([wmini.py]=c4652258116132a90b02446d50f8ea11f40e6797083972138637a87edfa813cf [mini.html]=c29d3cbfcb234c618882e13acc13e54e0bc2a0009e576be23ac9f902f1d2b8bc)
+CODE_COMMIT=9d0ef46989693539cfd8f6f61c30f4ef9075a1f9
+declare -A NEW=([wmini.py]=034cfb652eedc0de64feee5bc940c3084820ca44f44d874830c93dc083c50183 [mini.html]=fd94c513375c9462819e126492eb6b59eb6761405975db1e0323fb41ac33ab7e)
 declare -A OLD=([wmini.py]=718b81f4989bfe29a7da80800a9cfe28690b1a3beccc08e96b3a3a532cf39c20 [mini.html]=630efa939f8d5e632e2b7a5dfe8bd6722670e45c13643685cf20f36ecec25d4f)
 CODE="wmini.py mini.html"
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
