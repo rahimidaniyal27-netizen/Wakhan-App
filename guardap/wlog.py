@@ -28,7 +28,8 @@ CMD_FA = {"ban": ("ban", "بن"), "unban": ("ok", "رفع بن"), "mute": ("mute
           "promote": ("crown", "مدیر شد"), "demote": ("crown", "از مدیری برداشته شد"), "vban": ("ban", "با رای اعضا بن شد"),
           "special": ("star", "ویژه شد"), "unspecial": ("star", "از ویژه برداشته شد"), "pin": ("pin", "پین شد"), "unpin": ("pin", "پین برداشته شد"),
           "lockall": ("lock", "گروپ قفل شد"), "unlockall": ("unlock", "گروپ باز شد"), "lock": ("lock", "قفل روشن شد"), "unlock": ("unlock", "قفل باز شد"),
-          "title": ("crown", "لقب گرفت"), "clear": ("trash", "پاکسازی لیست")}
+          "title": ("crown", "لقب گرفت"), "clear": ("trash", "پاکسازی لیست"), "backup": ("ok", "پشتیبان گروپ گرفته شد"),
+          "restore": ("crown", "بازگردانی گروپ")}
 
 
 def _h(x):
@@ -130,7 +131,15 @@ def line(cid, uid, kind, detail):
     if k == "raid":
         return "prot", "%s <b>ضد حمله: %s نفر بیرون شدند</b>" % (E("shield", "🛡"), _h(det))
     if k == "abm":
-        return "prot", "%s <b>ضد خیانت: ادمین %s گرفته شد</b>" % (E("shield", "🛡"), who)
+        return "prot", "%s <b>ضد خیانت: ادمین %s گرفته شد</b>%s" % (E("shield", "🛡"), who, " · عزل شد" if "demoted" in det else "")
+    if k.startswith("abm:"):
+        a = k[4:]
+        fa = {"soft": "ضد خیانت: هشدار به مالک", "promote": "ادمینِ تازه ساخت", "demote": "ادمینی را برداشت", "info": "نام یا عکس گروپ را عوض کرد",
+              "bot": "واخان را از ادمینی برداشت", "undo": "ضد خیانت: برگردانده شد"}.get(a)
+        if not fa:
+            return None
+        tgt = _who(cid, int(det)) if det.isdigit() else ""
+        return "prot", "%s <b>%s</b>%s%s" % (E("shield", "🛡"), fa, (" — " + tgt) if tgt else "", (" · توسط %s" % who) if who else "")
     if k.startswith("lock:") or k.startswith("edit:"):
         x = k.split(":", 1)[1]
         return "lock", "%s <b>قفل %s</b> — %s" % (E("lock", "🔒"), LOCK_FA.get(x, x), who)

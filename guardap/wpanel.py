@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 19
+PANEL_REV = 20
 import asyncio
 import copy
 import html
@@ -679,6 +679,7 @@ def help_lines(sec, zz=""):
         L = ["%s %s · %s %s" % (E("antiporn", "🔞"), _c("ضد پورن روشن"), _c("ضد پورن خاموش"), _r("settings")),
              "%s %s" % (E("shield", "🛡"), " · ".join(_c(x + " روشن") for x in tg[1:])),
              "%s %s — <i>وضعیت امنیت</i>" % (E("fingerprint", "🧬"), _c("امنیت")),
+             "%s %s · %s — <i>نام، توضیح، عکس، اجازه‌ها، ادمین‌ها و سنجاق؛ هر روز خودکار</i> — <i>مالک</i>" % (E("undo", "↩️"), _c("پشتیبان گروپ"), _c("بازگردانی")),
              "%s %s (ریپلای) — <i>همه؛ به مدیران می‌رسد</i> · %s (ریپلای) — <i>رای‌گیری بن</i>" % (E("report", "📣"), _c("گزارش"), _c("رای بن")),
              "%s %s · %s · %s %s" % (E("channel", "📢"), _c("کانال اجباری @id"), _c("حذف کانال اجباری"), _c("اد اجباری 3"), _r("settings"))]
         foot = "سطح و مجازات ضد پورن و فلود را از «تنظیمات ← محافظت» با دکمه عوض کن."
@@ -956,6 +957,7 @@ async def page_protect(bot, cid, uid):
              B("−", "wp:s:v:flood_n:%d" % max(2, int(s.get("flood_n", 6)) - 1))],
             [_tg("ضد تبچی", s, "tabchi", "spam"), _tg("ضد حمله", s, "raid", "alert")],
             [_tg("کپچای ورود", s, "captcha", "captcha"), _tg("ضد خیانت", s, "abm", "fingerprint")],
+            [_tg("قفل نام و عکس گروپ", s, "lock_info", "lock", 0)],
             [_tg("ضد فحش", s, "ai", "filter"), _tg("ضد مواد", s, "drugs", "no")],
             [_tg("لیست سیاه", s, "gban", "ban"), _tg("فیلتر متن پورن", s, "porn_text", "text")],
             [B(("● " if int(1 if s.get("report") is None else s.get("report")) == v else "") + fa, "wp:s:v:report:%d" % v,
@@ -968,7 +970,7 @@ async def page_protect(bot, cid, uid):
         rows.append([B("%s: %s" % (fa, "بسته" if s.get(k, 1) else "آزاد"), "wp:s:t:" + k, "success" if s.get(k, 1) else "danger", ic)
                      for k, fa, ic in (("nb_link", "لینک", "link"), ("nb_fwd", "فوروارد", "forward"), ("nb_media", "رسانه", "photo"))])
     rows += _nav(home="s", back="wp:s", undo=bool((SESS.get((cid, uid)) or {}).get("undo")))
-    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی اخراج می‌کند\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد\n<b>تازه‌واردها:</b> عضو تازه چند ساعت اول لینک، فوروارد و رسانه نمی‌فرستد" % (
+    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی بیرون یا سکوت می‌کند، به مالک خبر می‌رود و از حد که گذشت عزل می‌شود\n<b>قفل نام و عکس:</b> اگر ادمینی نام یا عکس گروپ را عوض کرد، ربات خودش از پشتیبان برمی‌گرداند\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد\n<b>تازه‌واردها:</b> عضو تازه چند ساعت اول لینک، فوروارد و رسانه نمی‌فرستد" % (
         _crumb("تنظیمات", "محافظت"), E("shield", "🛡"))
     return txt, KB(rows)
 
@@ -1580,6 +1582,12 @@ async def handle_text(m):
     except Exception as e:
         _log("rank text: %s" % e)
     try:
+        import wbetray                                 # rev 20: «پشتیبان گروپ» / «بازگردانی»
+        if wbetray.matches(tx) and await wbetray.handle_text(m, tx):
+            return True
+    except Exception as e:
+        _log("betray text: %s" % e)
+    try:
         import wstats
         if (wstats.STATS_RX.match(tx) or wstats.MONTH_RX.match(tx) or wstats.ME_RX.match(tx)) and await wstats.handle_text(m, tx):
             return True
@@ -1693,6 +1701,12 @@ async def handle_text(m):
             if role not in (None, "developer", "assistant", "owner") and right not in rights:
                 await _deny(m, right)
                 return True
+        if cmd in ("ban", "kick", "mute"):
+            try:
+                import wbetray
+                await wbetray.note_cmd(m, cmd)             # «ضد خیانت» counts bans typed through the bot too
+            except Exception as e:
+                _log("betray note: %s" % e)
     else:
         try:
             import wreply
@@ -1787,6 +1801,11 @@ def install(dp, app):
         wrank.install(app, sys.modules[__name__])
     except Exception as e:
         _log("rank install: %s" % e)
+    try:
+        import wbetray, sys
+        wbetray.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("betray install: %s" % e)
     if _S["task"] is None:
         try:
             _S["task"] = asyncio.get_running_loop().create_task(_sweeper())
@@ -1841,6 +1860,11 @@ def install(dp, app):
                 except Exception as e:
                     _log("newbie cmu: %s" % e)
                 try:
+                    import wbetray                                 # rev 20: «ضد خیانت» — what admins do to members / admins
+                    await wbetray.on_member(data.get("bot") or APP.get("BOT"), cmu)
+                except Exception as e:
+                    _log("betray cmu: %s" % e)
+                try:
                     if (old.status == "administrator") != (new.status == "administrator"):
                         import wrank
                         await wrank.on_member(data.get("bot") or APP.get("BOT"), cmu)
@@ -1860,6 +1884,17 @@ def install(dp, app):
                         asyncio.get_running_loop().create_task(wowner.on_promoted(data.get("bot") or APP.get("BOT"), mcm))
                 except Exception as e:
                     _log("owner mcm: %s" % e)
+                try:
+                    import wbetray
+                    await wbetray.on_my_member(data.get("bot") or APP.get("BOT"), mcm)
+                except Exception as e:
+                    _log("betray mcm: %s" % e)
+            if m is not None and m.chat.type in ("group", "supergroup") and (m.new_chat_title or m.new_chat_photo or getattr(m, "delete_chat_photo", False)):
+                try:
+                    import wbetray
+                    await wbetray.on_message(m)
+                except Exception as e:
+                    _log("betray msg: %s" % e)
             if m is not None and m.chat.type == "private" and m.from_user and (getattr(m, "chat_shared", None) is not None or (m.text or "").startswith("/start log_")):
                 try:
                     import wlog
@@ -1944,6 +1979,17 @@ def install(dp, app):
                     await wremind.on_public_cb(q)
                 except Exception as e:
                     _log("remind cb: %s" % e)
+                return None
+            if q is not None and (q.data or "").startswith("wp:X:"):
+                try:
+                    import wbetray
+                    await wbetray.on_callback(q)
+                except Exception as e:
+                    _log("betray cb: %s" % e)
+                    try:
+                        await q.answer("خطا؛ دوباره امتحان کن.")
+                    except Exception:
+                        pass
                 return None
             if q is not None and (q.data or "").startswith("wp:K:"):
                 try:
