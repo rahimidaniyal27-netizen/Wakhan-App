@@ -29,6 +29,7 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .seg{display:flex;background:#ffffff0c;border-radius:11px;padding:3px;gap:3px;flex:none;max-width:60%}
 .seg span{flex:1;text-align:center;font-size:12px;padding:6px 8px;border-radius:9px;color:var(--mut);white-space:nowrap;cursor:pointer}
 .seg span.on{background:var(--red);color:#fff;font-weight:700}
+.seg.hv{max-width:68%}.seg.hv span{font-size:11px;padding:5px 5px;letter-spacing:-.1px}
 .chev{color:var(--mut);font-size:20px;transform:scaleX(-1)}
 .pill{font-size:11px;padding:3px 9px;border-radius:999px;background:#ffffff10;color:var(--mut);white-space:nowrap}
 .pill.ok{background:#2fbf7122;color:var(--ok)}.pill.bad{background:#e3323f22;color:var(--red2)}.pill.w{background:#f2b13422;color:var(--warn)}
@@ -602,7 +603,7 @@ function item(it) {
   if (it.t === "t") return '<div class="row">' + lbl + '<div class="tg ' + (it.v ? "on" : "") + '" id="k-' + it.k + '" onclick="setv(\'' + it.k + '\', this.classList.contains(\'on\') ? 0 : 1, this)"' + dis + '></div></div>';
   if (it.t === "c" && it.k === "preset") return '<div class="pre" id="k-preset"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div><div class="note">' + h(it.hint) + (it.v ? '' : ' · ' + h(T("custom"))) + '</div>';
   if (it.t === "c") {
-    let x = '<div class="row">' + lbl + '<div class="seg" id="k-' + it.k + '"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'' + it.k + '\', ' + JSON.stringify(o[0]).replace(/"/g, "&quot;") + ', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div></div>';
+    let x = '<div class="row">' + lbl + '<div class="seg' + (it.k.startsWith("hv_") ? " hv" : "") + '" id="k-' + it.k + '"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'' + it.k + '\', ' + JSON.stringify(o[0]).replace(/"/g, "&quot;") + ', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div></div>';
     if (it.k === "join_mode" && it.link) x += '<div class="row" id="joinlink"><div class="lbl">' + h(T("link")) + '<small class="link">' + h(it.link) + '</small></div><span class="btn3" onclick="copyText(' + JSON.stringify(it.link).replace(/"/g, "&quot;") + ')">' + h(T("copy")) + '</span></div>';
     return x;
   }
