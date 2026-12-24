@@ -140,7 +140,7 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .link{word-break:break-all;font-size:12px;color:var(--red2)}
 /* ---- shop ---- */
 .gpick{min-height:58px;cursor:pointer}.gpick:active{opacity:.65}
-.sgrp{display:flex;align-items:center;gap:12px;padding:9px 0}.sgrp .btn3{line-height:normal;display:flex;align-items:center;gap:7px;padding:8px 11px;flex:none}.sgrp .btn3 .i{stroke:var(--red2)}
+.sgrp{cursor:pointer;display:flex;align-items:center;gap:12px;padding:9px 0}.sgrp .btn3{line-height:normal;display:flex;align-items:center;gap:7px;padding:8px 11px;flex:none}.sgrp .btn3 .i{stroke:var(--red2)}
 .shint{text-align:center;color:var(--mut);font-size:13px;line-height:1.8;padding:10px 24px}
 .cur{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0 10px}.cur span{flex:1 1 auto;text-align:center;font-size:12.5px;padding:8px 9px;border-radius:10px;background:#ffffff0c;color:var(--mut);cursor:pointer}.cur span.on{background:var(--red);color:#fff;font-weight:700}
 .pl{display:flex;align-items:center;gap:11px;min-height:50px;padding:6px 12px;margin:0 -8px 6px;border-radius:14px;border:1.5px solid transparent;background:#ffffff08;cursor:pointer;transition:background .16s,border-color .16s}
@@ -939,10 +939,15 @@ async function renderSub() {
   catch (e) { if (!SH.d) $("s-sub").innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + '<br><br><span class="btn3" onclick="renderSub()">' + h(T("retry")) + '</span></div>'; return; }
   if (curTab() === "sub" && !SH.ord && document.activeElement.id !== "shcode") drawShop();
 }
+/* the group shown first: the one chosen last time, else my own group whose credit ends first */
+function firstGroup() {
+  const gs = SH.d.groups; if (!gs.length) return null; const last = LS.get("wk_shg_" + UID0); if (gs.some(g => g.id === last)) return last;
+  const own = gs.filter(g => g.own); return (own.length ? own : gs).slice().sort((a, b) => a.until - b.until)[0].id;
+}
 function subLine(g) { const u = g.sub || {}; return u.active ? '<i>' + h(T("sub_until")) + ' <bdi dir="ltr">' + h(u.until || "") + '</bdi></i>' + (u.days != null ? ' · <i>' + u.days + ' ' + h(T("days")) + '</i>' : '') : '<i>' + h(T(u.wait ? "sub_wait" : "sub_off")) + '</i>'; }
 function drawShop() {
   if (SH.ord) { drawOrder(); return; }
-  setBack(false); const d = SH.d, box = $("s-sub"); if (SH.cid && !shopGroup()) SH.cid = null; if (!SH.cid && d.groups.length === 1) SH.cid = d.groups[0].id;
+  setBack(false); const d = SH.d, box = $("s-sub"); if (SH.cid && !shopGroup()) SH.cid = null; if (!SH.cid) SH.cid = firstGroup();
   if (!d.cur.includes(SH.cur)) { const c = LS.get(CUR0); SH.cur = d.cur.includes(c) ? c : d.cur[0]; }
   const g = shopGroup(); $("sub").textContent = ""; box.classList.toggle("haspay", !!g && d.cur.length > 0);
   let x = "";
@@ -950,7 +955,7 @@ function drawShop() {
     x += '<div class="card"><div class="row gpick" id="shgrp" role="button" onclick="pickGroup()"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T("sh_folder")) + '<small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
     box.innerHTML = x; payBar(); return;
   }
-  x += '<div class="card"><div class="sgrp">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + subLine(g) + '</small></div><span class="btn3" onclick="pickGroup()">' + h(T("sh_change")) + '</span></div></div>';
+  x += '<div class="card"><div class="sgrp" onclick="pickGroup()">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + subLine(g) + '</small></div><span class="btn3">' + h(T("sh_change")) + '</span></div></div>';
   if (!d.cur.length) { box.innerHTML = x + '<div class="shint">' + h(T("sh_off_pay")) + '</div>' + (d.help ? '<span class="btn2 wide" onclick="tgLink(\'https://t.me/' + h(d.help) + '\')">' + h(T("sh_support")) + '</span>' : ''); payBar(); return; }
   const tb = d.table[SH.cur];
   x += '<div class="card"><div class="shd"><span>' + h(T("sh_cur")) + '</span></div><div class="cur">' + d.cur.map(c => '<span class="' + (c === SH.cur ? "on" : "") + '" onclick="shopSet({cur:\'' + c + '\'})">' + h(T("cu_" + c)) + '</span>').join("") + '</div></div>';
@@ -988,7 +993,7 @@ function pickGroup() {
   x += '<div class="k"></div><div class="sr" onclick="addGroup()"><div class="add">' + I("plus") + '</div><div class="gt"><b>' + h(T("sh_new")) + '</b><small>' + h(T("sh_new_h")) + '</small></div></div>';
   openSheet(T("sh_pick"), x);
 }
-function shopPick(id) { haptic("medium"); SH.cid = id; closeSheet(); drawShop(); scrollTo(0, 0); }
+function shopPick(id) { haptic("medium"); SH.cid = id; LS.set("wk_shg_" + UID0, id); closeSheet(); drawShop(); scrollTo(0, 0); }
 function tgLink(u) { try { TG.openTelegramLink(u); } catch (e) { location.href = u; } }
 function addGroup() { closeSheet(); tgLink("https://t.me/" + SH.d.bot + "?startgroup=wakhan&admin=change_info+delete_messages+restrict_members+ban_users+invite_users+pin_messages+manage_video_chats+promote_members+manage_topics+manage_chat"); }
 async function promoGo(el) {
