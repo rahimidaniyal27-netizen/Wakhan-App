@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 4
+MINI_REV = 5
 import asyncio
 import html
 import json
@@ -36,6 +36,7 @@ MODEL = [
         ("abm_hard", "r", "حد عزل", "نفر در 3 دقیقه", 6, (3, 30)),
         ("lock_info", "t", "قفل نام و عکس گروپ", "ادمینی عوض کند، ربات خودش از پشتیبان برمی‌گرداند", 0),
         ("admins", "A", "ادمین‌های گروپ", "", None),
+        ("backup_tools", "K", "پشتیبان گروپ", "نام، عکس، اجازه‌ها، ادمین‌ها، سنجاق — هر روز خودکار", None),
     ]),
     ("join", "ورود اعضا", "login", [
         ("join_mode", "c", "ورود با تأیید", "لینک گروپ درخواستی می‌شود", 0, [(1, "کپچا"), (2, "دستی"), (0, "خاموش")]),
@@ -50,6 +51,7 @@ MODEL = [
         ("nb_media", "t", "تازه‌وارد: رسانه بسته", "", 1),
         ("welcome", "t", "خوش‌آمد", "", 1),
         ("welcome_text", "x", "متن خوش‌آمد", "{name} و {group} جای نام می‌نشینند", ""),
+        ("welcome_tools", "W", "عکس و آزمایش خوش‌آمد", "عکس: در گروپ روی عکس ریپلای کن و بنویس «تنظیم عکس خوش‌آمد»", None),
     ]),
     ("spam", "ضد اسپم و قفل‌ها", "lock", [
         ("flood", "t", "ضد فلود", "", 1),
@@ -336,6 +338,15 @@ async def api_group(req):
             elif typ == "R":
                 d["rows"] = _replies(cid)
                 d["max"] = _reply_max()
+            elif typ == "W":
+                d["photo"] = bool(_welcome_photo_key(s))
+            elif typ == "K":
+                try:
+                    import wbetray
+                    bk = wbetray._last_backup(cid)
+                    d["age_h"] = int((time.time() - int(bk["ts"])) / 3600) if bk else None
+                except Exception:
+                    d["age_h"] = None
             elif typ == "M":
                 d["rows"] = await _listed(cid, "mute" if k == "list_mute" else "ban")
                 d["kind"] = "mute" if k == "list_mute" else "ban"
@@ -363,6 +374,7 @@ async def api_group(req):
               "sections": sections, "days": days, "today": {"removed": sum(v for k, v in today.items() if k in ("porn", "lockp", "word", "drug", "flood")),
                                                            "tabchi": today.get("tabchi", 0), "abm": today.get("abm", 0)},
               "safe": sum(1 for a in adm if a["safe"]), "manual": sum(1 for a in adm if not a["safe"] and not a["owner"]), "queue_n": _queue_n(cid),
+              "health": await _health(cid, g, s, role), "welcome_photo": bool(_welcome_photo_key(s)),
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
@@ -397,7 +409,13 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "mem_joined": "عضو از", "mem_viol": "30 روز گذشته", "v_porn": "پورن", "v_lock": "قفل", "v_word": "کلمه", "v_flood": "فلود", "v_warn": "اخطار", "v_mute": "سکوت", "v_ban": "بن",
       "st_member": "عضو", "st_restricted": "در سکوت", "st_kicked": "بن", "st_left": "بیرون رفته", "st_administrator": "ادمین", "st_creator": "مالک", "st_unknown": "نامعلوم",
       "shield_hits": "در {n} گروپ دیگر گرفته شده", "gban_on": "در لیست سیاه", "act_mute": "سکوت", "act_unmute": "حذف سکوت", "act_ban": "بن", "act_unban": "حذف بن", "act_kick": "اخراج", "act_warn": "اخطار", "act_unwarn": "حذف اخطار",
-      "mute_for": "مدت", "search": "جستجو", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
+      "mute_for": "مدت", "search": "جستجو",
+      "stats30": "آمار", "stats_hint": "30 روز · روند و فعال‌ها", "vs_prev": "نسبت به {d} روز قبل", "best_hour": "شلوغ‌ترین ساعت", "best_day": "شلوغ‌ترین روز", "rate": "پاک‌شده در هر 1000 پیام",
+      "hours": "ساعت‌های فعالیت", "top": "فعال‌ترین‌ها", "viol": "تخلف‌ها به تفکیک", "v_tabchi": "تبچی", "d7": "7 روز", "d30": "30 روز", "d90": "90 روز", "no_data": "هنوز داده‌ای نیست",
+      "backup": "پشتیبان گروپ", "backup_hint": "نام، عکس، اجازه‌ها، ادمین‌ها، سنجاق", "bk_none": "پشتیبانی نیست", "bk_take": "پشتیبان تازه بگیر", "bk_taken": "پشتیبان گرفته شد", "bk_same": "همه چیز با پشتیبان یکی است",
+      "bk_diff": "فرق با حالا", "bk_restore": "برگرداندن", "bk_all": "برگرداندن همه", "bk_auto": "هر روز خودکار تازه می‌شود؛ 3 نسخهٔ آخر نگه داشته می‌شود", "bk_with_photo": "با عکس", "bk_no_photo": "بی عکس", "bk_admins": "{n} ادمین",
+      "wl_test": "آزمایش خوش‌آمد", "wl_default": "متن پیش‌فرض", "wl_photo_on": "عکس خوش‌آمد تنظیم است", "wl_photo_off": "بی عکس", "wl_photo_del": "حذف عکس", "wl_sent": "در گروپ فرستاده شد",
+      "health": "سلامت گروپ", "bk_age": "آخرین پشتیبان {h} ساعت پیش", "open": "باز کردن", "health_ok": "همه چیز سر جایش است", "health_bad": "{n} مورد نیاز به توجه", "fix": "درست کن", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
 
 
 async def _ui_strings(lang):
@@ -977,20 +995,46 @@ async def api_queue_act(req):
 
 
 # ---------------- api: member card ----------------
-def _warns(cid, uid):
-    """warnings count, tolerant of the bot's own table layout; None when unknown"""
+async def _call_wmw(fn, **ctx):
+    """call a function of the bot's warn module whatever its parameter names are (cid/chat_id, uid/user_id/target, bot, g/group, user, actor)"""
+    import inspect
+    try:
+        params = inspect.signature(fn).parameters
+    except Exception:
+        params = {}
+    alias = {"cid": "cid", "chat_id": "cid", "chat": "cid", "uid": "uid", "user_id": "uid", "target": "uid", "target_id": "uid", "bot": "bot", "g": "g", "group": "g",
+             "user": "user", "u": "user", "actor": "actor", "actor_id": "actor", "by": "actor", "admin": "actor", "admin_id": "actor"}
+    args = []
+    for name, prm in params.items():
+        if prm.kind in (prm.VAR_POSITIONAL, prm.VAR_KEYWORD):
+            continue
+        key = alias.get(name)
+        if key is not None and key in ctx:
+            args.append(ctx[key])
+        elif prm.default is not prm.empty:
+            break
+        else:
+            raise TypeError("cannot fill %s" % name)
+    res = fn(*args)
+    if asyncio.iscoroutine(res):
+        res = await res
+    return res
+
+
+async def _warns(cid, uid):
+    """manual warnings count (the bot's «اخطار» module); None when unknown"""
     wmw = P.APP.get("_wmw")
-    for fn in ("count", "get", "warns"):
-        f = getattr(wmw, fn, None) if wmw else None
-        if callable(f):
-            try:
-                v = f(cid, uid)
-                return int(v["n"] if isinstance(v, dict) else v)
-            except Exception:
-                pass
+    f = getattr(wmw, "count", None) if wmw else None
+    if callable(f):
+        try:
+            v = await _call_wmw(f, cid=cid, uid=uid, bot=_bot(), g=P.APP["group"](cid))
+            if isinstance(v, dict):
+                v = v.get("n", 0)
+            return int(v or 0)
+        except Exception as e:
+            _log("warn count: %s" % e)
     with B.db() as c:
-        for q in ("select n from warns where chat_id=? and user_id=?", "select count from warns where chat_id=? and user_id=?",
-                  "select count(*) from warns where chat_id=? and user_id=?", "select n from wk_warn where chat_id=? and user_id=?"):
+        for q in ("select n from wakhan_manual_warns where chat_id=? and user_id=?", "select n from warns where chat_id=? and user_id=?"):
             try:
                 r = c.execute(q, (cid, uid)).fetchone()
                 return int(r[0]) if r else 0
@@ -1104,7 +1148,7 @@ async def api_member(req):
     can = {"mute": "mute" in rights or boss, "ban": "ban" in rights or boss, "warn": "warn" in rights or boss, "kick": "ban" in rights or boss}
     protected = trole in ("owner", "developer", "assistant", "senior") or (trole == "admin" and not P.can_grant(role)) or uid == u["id"]
     return J({"uid": uid, "name": name, "username": username, "status": status, "until": until, "role": trole or "member", "joined": joined,
-              "m7": m7, "m30": m30, "xp": xp, "warns": _warns(cid, uid), "warn_max": int(g["s"].get("warn_max", 3)), "shield": shield, "gban": gb,
+              "m7": m7, "m30": m30, "xp": xp, "warns": await _warns(cid, uid), "warn_max": int(g["s"].get("warn_max", 3)), "shield": shield, "gban": gb,
               "viol": cats_, "can": {k: (v and not protected) for k, v in can.items()}, "protected": protected, "is_bot": bool(cm is not None and cm.user and cm.user.is_bot)})
 
 
@@ -1176,21 +1220,311 @@ async def api_member_act(req):
                     await P.APP["notice"](bot, cid, txt, 30)
                 except Exception:
                     pass
-            return J({"ok": True, "note": P._plain_text(re.sub(r"<[^>]+>", "", txt or ""))[:160], "warns": _warns(cid, target)})
+            return J({"ok": True, "note": P._plain_text(re.sub(r"<[^>]+>", "", txt or ""))[:160], "warns": await _warns(cid, target)})
         elif act == "unwarn":
             wmw = P.APP.get("_wmw")
-            f = getattr(wmw, "unwarn", None) if wmw else None
+            f = getattr(wmw, "clear", None) or getattr(wmw, "unwarn", None) if wmw else None
             if not callable(f):
                 return J({"ok": False, "error": "unsupported"}, 400)
-            res = f(cid, target)
-            if asyncio.iscoroutine(res):
-                res = await res
+            cm = await P._member(bot, cid, target)
+            from aiogram.types import User
+            tu = cm.user if cm is not None and cm.user else User(id=target, is_bot=False, first_name=str(target))
+            await _call_wmw(f, cid=cid, uid=target, bot=bot, g=g, user=tu, actor=uid)
             B.logit(cid, target, "cmd:unwarn", str(uid))
-            return J({"ok": True, "warns": _warns(cid, target)})
+            return J({"ok": True, "warns": await _warns(cid, target)})
     except Exception as e:
         return J({"ok": False, "error": str(e)[:100]}, 400)
     P._member(bot, cid, target, fresh=False)
     return J({"ok": True})
+
+
+# ---------------- api: 30-day analytics ----------------
+PROT_KINDS = ("porn", "lockp", "lock:", "edit:", "word", "drug", "flood", "tabchi", "gban", "raid", "newbie:")
+
+
+def _is_removed(k):
+    k = k or ""
+    return any(k.startswith(x) for x in PROT_KINDS) and k != "porn:pfp"
+
+
+def _viol_cat(k):
+    k = k or ""
+    if k.startswith("porn"):
+        return "porn"
+    if k.startswith("lock") or k.startswith("edit:") or k.startswith("newbie:"):
+        return "lock"
+    if k.startswith("word") or k.startswith("drug"):
+        return "word"
+    if k == "flood":
+        return "flood"
+    if k.startswith("tabchi") or k == "gban" or k == "raid":
+        return "tabchi"
+    if k == "cmd:warn":
+        return "warn"
+    if k == "cmd:mute":
+        return "mute"
+    if k in ("cmd:ban", "cmd:kick"):
+        return "ban"
+    return None
+
+
+async def api_stats(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    try:
+        days = max(7, min(90, int(req.query.get("days") or 30)))
+    except Exception:
+        days = 30
+    now = int(time.time())
+    off = 0
+    try:
+        import datetime
+        tz = _tz(cid)
+        off = int(datetime.datetime.now(tz).utcoffset().total_seconds()) if tz else 16200
+    except Exception:
+        off = 16200
+    today0 = (now + off) // 86400 * 86400 - off           # local midnight, as unix ts
+    start = today0 - (days - 1) * 86400
+    pstart = start - days * 86400
+    keys = [time.strftime("%Y-%m-%d", time.gmtime(start + i * 86400 + off)) for i in range(days)]
+    pkeys = [time.strftime("%Y-%m-%d", time.gmtime(pstart + i * 86400 + off)) for i in range(days)]
+    ser = {k: {"day": k, "msgs": 0, "joins": 0, "left": 0, "removed": 0} for k in keys}
+    prev = {"msgs": 0, "joins": 0, "left": 0, "removed": 0}
+    hours = [0] * 24
+    top, viol = [], {}
+    with B.db() as c:
+        try:
+            for r in c.execute("select day, msgs, joins from daily where chat_id=? and day>=?", (cid, pkeys[0])):
+                if r["day"] in ser:
+                    ser[r["day"]]["msgs"] = int(r["msgs"] or 0); ser[r["day"]]["joins"] = int(r["joins"] or 0)
+                elif r["day"] < keys[0]:
+                    prev["msgs"] += int(r["msgs"] or 0); prev["joins"] += int(r["joins"] or 0)
+        except Exception as e:
+            _log("stats daily: %s" % e)
+        try:
+            for r in c.execute("select day, n from wk_stat_ev where chat_id=? and day>=? and kind='left'", (cid, pkeys[0])):
+                if r["day"] in ser:
+                    ser[r["day"]]["left"] = int(r["n"] or 0)
+                elif r["day"] < keys[0]:
+                    prev["left"] += int(r["n"] or 0)
+        except Exception:
+            pass
+        try:
+            for r in c.execute("select hour, sum(n) s from wk_stat_hour where chat_id=? and day>=? group by hour", (cid, keys[0])):
+                if 0 <= int(r["hour"]) < 24:
+                    hours[int(r["hour"])] = int(r["s"] or 0)
+        except Exception:
+            pass
+        try:
+            for r in c.execute("select user_id, max(name) nm, sum(n) s from wk_stat_user where chat_id=? and day>=? group by user_id order by s desc limit 10", (cid, keys[0])):
+                top.append({"uid": r["user_id"], "name": re.sub(r"[<>&]", "", r["nm"] or "")[:28] or str(r["user_id"]), "n": int(r["s"] or 0)})
+        except Exception:
+            pass
+        try:
+            for r in c.execute("select ts, kind from logs where chat_id=? and ts>=?", (cid, pstart)):
+                k = r["kind"]
+                ts = int(r["ts"])
+                if _is_removed(k):
+                    if ts >= start:
+                        d = time.strftime("%Y-%m-%d", time.gmtime(ts + off))
+                        if d in ser:
+                            ser[d]["removed"] += 1
+                    else:
+                        prev["removed"] += 1
+                if ts >= start:
+                    cat = _viol_cat(k)
+                    if cat:
+                        viol[cat] = viol.get(cat, 0) + 1
+        except Exception as e:
+            _log("stats logs: %s" % e)
+    cur = {k: sum(d[k] for d in ser.values()) for k in ("msgs", "joins", "left", "removed")}
+
+    def pct(a, b):
+        if not b:
+            return None
+        return int(round((a - b) * 100.0 / b))
+    cmp_ = {k: {"now": cur[k], "prev": prev[k], "pct": pct(cur[k], prev[k])} for k in cur}
+    cmp_["net"] = {"now": cur["joins"] - cur["left"], "prev": prev["joins"] - prev["left"], "pct": None}
+    rate = round(cur["removed"] * 1000.0 / cur["msgs"], 1) if cur["msgs"] else 0
+    best_hour = max(range(24), key=lambda i: hours[i]) if any(hours) else None
+    best_day = max(ser.values(), key=lambda d: d["msgs"]) if cur["msgs"] else None
+    lang = _lang(cid)
+    return J({"days": days, "series": [ser[k] for k in keys], "cmp": cmp_, "hours": hours, "best_hour": best_hour,
+              "best_day": (best_day["day"] if best_day else None), "top": top, "viol": viol, "rate": rate,
+              "labels": {k: await _t(v, lang) for k, v in {"msgs": "پیام", "joins": "ورود", "left": "خروج", "net": "خالص", "removed": "پاک‌شده"}.items()}})
+
+
+# ---------------- api: backup / restore ----------------
+BK_FA = {"title": "نام", "desc": "توضیح", "photo": "عکس", "perms": "اجازه‌ها", "admins": "ادمین‌ها", "pin": "سنجاق"}
+
+
+async def api_backup(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    boss = role in ("developer", "owner", "assistant")
+    import wbetray
+    now = int(time.time())
+    with B.db() as c:
+        try:
+            rows = c.execute("select id, ts, data, photo from wk_gbackup where chat_id=? order by ts desc limit 3", (cid,)).fetchall()
+        except Exception:
+            rows = []
+    out = []
+    for r in rows:
+        try:
+            data = json.loads(r["data"])
+        except Exception:
+            data = {}
+        hm, day, _iso = _when(cid, int(r["ts"]), now)
+        out.append({"id": r["id"], "t": hm, "day": day, "title": data.get("title", ""), "admins": len([a for a in data.get("admins", []) if a.get("status") == "administrator"]),
+                    "photo": bool(r["photo"]), "pinned": bool(data.get("pinned")), "desc": bool(data.get("description"))})
+    diff, err = [], ""
+    if rows:
+        try:
+            d_, _data, _m, _x = await wbetray._diff(_bot(), cid, rows[0])
+            diff = [{"k": k, "fa": BK_FA.get(k, k), "text": re.sub(r"<[^>]+>", "", t)} for k, t in d_]
+        except Exception as e:
+            err = str(e)[:80]
+    return J({"backups": out, "diff": diff, "err": err, "can": boss, "auto": True})
+
+
+async def api_backup_act(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    if role not in ("developer", "owner", "assistant"):
+        raise web.HTTPForbidden()
+    try:
+        d = await req.json()
+        act = str(d.get("action"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    import wbetray
+    bot = _bot()
+    if act == "snapshot":
+        try:
+            data, photo = await wbetray.snapshot(bot, cid)
+            B.logit(cid, u["id"], "panel", "پشتیبان گروپ گرفته شد")
+            return J({"ok": True, "admins": len([a for a in data.get("admins", []) if a.get("status") == "administrator"]), "photo": bool(photo)})
+        except Exception as e:
+            return J({"ok": False, "error": str(e)[:100]}, 400)
+    if act == "restore":
+        what = str(d.get("what", ""))
+        bk = wbetray._last_backup(cid)
+        if bk is None:
+            return J({"ok": False, "error": "no_backup"}, 400)
+        keys = list(BK_FA) if what == "all" else [what]
+        if any(k not in BK_FA for k in keys):
+            return J({"ok": False, "error": "bad_value"}, 400)
+        if what == "all":
+            try:
+                d_, _data, _m, _x = await wbetray._diff(bot, cid, bk)
+                keys = [k for k, _t_ in d_] or []
+            except Exception as e:
+                return J({"ok": False, "error": str(e)[:80]}, 400)
+        res = {}
+        for k in keys:
+            ok, note = await wbetray._restore_item(bot, cid, bk, k)
+            res[k] = {"ok": bool(ok), "note": re.sub(r"<[^>]+>", "", note or "")[:120]}
+        B.logit(cid, u["id"], "panel", "بازگردانی: " + "، ".join(BK_FA[k] for k in keys))
+        return J({"ok": all(v["ok"] for v in res.values()) if res else True, "items": res})
+    return J({"ok": False, "error": "bad_action"}, 400)
+
+
+# ---------------- api: welcome tools ----------------
+WELCOME_PHOTO_KEYS = ("welcome_photo", "welcome_pic", "w_photo", "welcome_img", "welcome_media")
+
+
+def _welcome_photo_key(s):
+    for k in WELCOME_PHOTO_KEYS:
+        v = s.get(k)
+        if isinstance(v, str) and len(v) > 10:
+            return k
+        if isinstance(v, dict) and v.get("file_id"):
+            return k
+    return ""
+
+
+async def api_welcome(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    boss = role in ("developer", "owner", "assistant")
+    if "settings" not in rights and not boss:
+        raise web.HTTPForbidden()
+    try:
+        d = await req.json()
+        act = str(d.get("action"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    bot = _bot()
+    s = g["s"]
+    if act == "test":
+        try:
+            cm = await P._member(bot, cid, u["id"])
+            from aiogram.types import User
+            tu = cm.user if cm is not None and cm.user else User(id=u["id"], is_bot=False, first_name=u.get("first_name") or "عضو")
+            await P.APP["welcome"](bot, g, tu, force=True)
+            return J({"ok": True})
+        except Exception as e:
+            return J({"ok": False, "error": str(e)[:100]}, 400)
+    if act == "photo_off":
+        k = _welcome_photo_key(s)
+        if not k:
+            return J({"ok": False, "error": "no_photo"}, 400)
+        P._apply(cid, u["id"], "عکس خوش‌آمد برداشته شد", lambda s_: s_.pop(k, None))
+        return J({"ok": True})
+    if act == "default":
+        P._apply(cid, u["id"], "متن خوش‌آمد: پیش‌فرض", lambda s_: s_.pop("welcome_text", None))
+        return J({"ok": True})
+    return J({"ok": False, "error": "bad_action"}, 400)
+
+
+# ---------------- health checklist ----------------
+async def _health(cid, g, s, role):
+    bot = _bot()
+    items = []
+
+    def add(key, ok, label, hint="", fix=""):
+        items.append({"k": key, "ok": bool(ok), "label": label, "hint": hint, "fix": fix})
+    me = None
+    try:
+        me = await P._me(bot, cid)
+    except Exception:
+        pass
+    if me is None or getattr(me, "status", "") != "administrator":
+        add("admin", False, "واخان ادمین نیست", "هیچ محافظتی کار نمی‌کند؛ در تلگرام ربات را ادمین کن")
+    else:
+        miss = []
+        for attr, fa in (("can_delete_messages", "حذف پیام"), ("can_restrict_members", "بن و سکوت"), ("can_invite_users", "دعوت با لینک"),
+                         ("can_pin_messages", "سنجاق"), ("can_promote_members", "افزودن ادمین")):
+            if not getattr(me, attr, False):
+                miss.append(fa)
+        add("rights", not miss, "حق‌های ربات کامل است" if not miss else "ربات حق «%s» ندارد" % "» و «".join(miss), "" if not miss else "در تلگرام: ادمین‌ها ← واخان ← حق‌ها")
+    try:
+        mp = await P.admin_map(bot, cid)
+        manual = [a for a in mp.values() if a.status == "administrator" and not a.user.is_bot and not getattr(a, "can_be_edited", False)]
+    except Exception:
+        manual = []
+    add("manual", not manual, "همهٔ ادمین‌ها امن‌اند" if not manual else "%d ادمین دستی" % len(manual), "" if not manual else "ربات نمی‌تواند هنگام خیانت عزلشان کند؛ از تلگرام ادمینی‌شان را بردار تا «ادمین امن کن» بیاید", "" if not manual else "admins")
+    sub = W["sub_of"](g)
+    days_ = int(sub.get("days") or 0)
+    add("sub", bool(sub.get("active")) and days_ > 3, "اشتراک فعال · %d روز" % days_ if sub.get("active") else "اشتراک تمام شده", "" if days_ > 3 else "زودتر تمدید کن تا محافظت قطع نشود", "" if days_ > 3 else "sub")
+    add("porn", bool(s.get("porn", 1)), "ضد پورن روشن" if s.get("porn", 1) else "ضد پورن خاموش است", "", "" if s.get("porn", 1) else "porn")
+    add("abm", bool(s.get("abm", 1)), "ضد خیانت روشن" if s.get("abm", 1) else "ضد خیانت خاموش است", "", "" if s.get("abm", 1) else "admins")
+    add("log", bool(s.get("log_chat")), "کانال لاگ وصل است" if s.get("log_chat") else "کانال لاگ وصل نیست", "" if s.get("log_chat") else "کارهای ربات و مدیران جایی ثبت نمی‌شود", "" if s.get("log_chat") else "report")
+    try:
+        import wbetray
+        bk = wbetray._last_backup(cid)
+        age = (time.time() - int(bk["ts"])) / 3600 if bk else None
+    except Exception:
+        age = None
+    add("backup", age is not None and age < 48, "پشتیبان گروپ تازه است" if age is not None and age < 48 else ("پشتیبان گروپ نیست" if age is None else "پشتیبان کهنه است"), "" if age is not None and age < 48 else "نام، عکس، ادمین‌ها و سنجاق را نگه می‌دارد", "" if age is not None and age < 48 else "backup")
+    jm = int(s.get("join_mode", 0) or 0)
+    add("join", bool(jm) or bool(s.get("captcha", 1)), "ورود کنترل می‌شود" if (jm or s.get("captcha", 1)) else "ورود بدون کپچا و بدون تأیید", "", "" if (jm or s.get("captcha", 1)) else "join")
+    bad = sum(1 for it in items if not it["ok"])
+    return {"items": items, "bad": bad}
 
 
 # ---------------- api: set ----------------
@@ -1246,7 +1580,7 @@ async def api_set(req):
             return J({"ok": False, "error": "bad_value"}, 400)
         P._apply(cid, uid, "قفل %s: %s" % (P.LK_FA[lk], P.ST_FA[st]), lambda s_: P.set_lock(s_, lk, st))
         return J({"ok": True, "v": st})
-    if spec is None or spec[1] in ("A", "S", "R", "M"):
+    if spec is None or spec[1] in ("A", "S", "R", "M", "W", "K"):
         return J({"ok": False, "error": "bad_key"}, 400)
     typ, label, default = spec[1], spec[2], spec[4]
     if k == "join_mode":
@@ -1529,4 +1863,8 @@ def install(app, wglobals):
     app.router.add_post("/wk/api/s/g/{cid}/queue", api_queue_act)
     app.router.add_get("/wk/api/s/g/{cid}/member", api_member)
     app.router.add_post("/wk/api/s/g/{cid}/member", api_member_act)
+    app.router.add_get("/wk/api/s/g/{cid}/stats", api_stats)
+    app.router.add_get("/wk/api/s/g/{cid}/backup", api_backup)
+    app.router.add_post("/wk/api/s/g/{cid}/backup", api_backup_act)
+    app.router.add_post("/wk/api/s/g/{cid}/welcome", api_welcome)
     B.log.info("mini app rev %d at /wk/s", MINI_REV)

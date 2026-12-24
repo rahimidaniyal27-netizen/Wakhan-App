@@ -104,6 +104,17 @@ textarea{width:100%;background:#ffffff0a;border:1px solid var(--line);border-rad
 .mc{display:flex;align-items:center;gap:12px;padding:8px 0 4px}.mc .av{width:46px;height:46px;font-size:18px}.mc .gt{flex:1;min-width:0}.mc .gt b{font-size:15px;display:block}.mc .gt small{color:var(--mut);font-size:12px;display:block}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 0}.kv div{background:#ffffff08;border-radius:12px;padding:8px 6px;text-align:center}.kv b{display:block;font-size:15px}.kv small{font-size:10.5px;color:var(--mut)}
 .vl{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}.vl span{font-size:11.5px;padding:4px 9px;border-radius:8px;background:#ffffff0a;color:var(--mut)}.vl span b{color:var(--txt);margin-right:4px}
+.tools{grid-template-columns:repeat(4,1fr)}.tool{padding:9px 4px}.tool b{font-size:11.5px}.tool small{display:none}
+.hb{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#1b1416,#140f11);border:1px solid var(--line);border-radius:14px;padding:9px 12px;margin-bottom:10px;cursor:pointer}
+.hb .ic{width:30px;height:30px;border-radius:10px;flex:none}.hb .ic svg{width:16px;height:16px}.hb .gt{flex:1;min-width:0}.hb b{font-size:13px;display:block}.hb small{color:var(--mut);font-size:11.5px}
+.hb.ok .ic{background:#2fbf7122;color:#7ee2a8}.hb.bad .ic{background:#f2b13422;color:#ffd166}
+.hl2{display:flex;align-items:center;gap:10px;padding:8px 0}.hl2+.hl2{border-top:1px solid var(--line)}.hl2 .dot2{width:9px;height:9px;border-radius:50%;flex:none;background:#2fbf71}.hl2 .dot2.bad{background:#f2b134}
+.hl2 .gt{flex:1;min-width:0}.hl2 b{font-size:13px;display:block;font-weight:400}.hl2 small{color:var(--mut);font-size:11.5px}
+.cmpg{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:6px 0}.cmpg div{background:#ffffff08;border-radius:12px;padding:8px 4px;text-align:center}.cmpg b{display:block;font-size:15px}.cmpg small{font-size:10.5px;color:var(--mut);display:block}.cmpg i{font-style:normal;font-size:11px;display:block;margin-top:2px}
+.up{color:#7ee2a8}.dn{color:#ff9a9a}.fl{color:var(--mut)}
+.bars2{display:flex;align-items:flex-end;gap:2px;height:84px;padding:8px 2px 0}.bars2 i{flex:1;display:block;border-radius:3px 3px 1px 1px;background:linear-gradient(180deg,#ff6b6b,#8f1e28);min-height:2px}.bars2 i.hi{background:linear-gradient(180deg,#ffd166,#b8862a)}
+.axis{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);padding:3px 2px 6px}
+.hb2{display:flex;align-items:center;gap:8px;padding:5px 0}.hb2 small{width:92px;flex:none;font-size:12px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb2 .tr{flex:1;height:8px;background:#ffffff0c;border-radius:4px;overflow:hidden}.hb2 .tr i{display:block;height:100%;background:linear-gradient(90deg,#8f1e28,#ff6b6b);border-radius:4px}.hb2 b{width:34px;text-align:left;font-size:12px;font-variant-numeric:tabular-nums}
 .ml{display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer}.ml+.ml{border-top:1px solid var(--line)}.ml .av{width:32px;height:32px;font-size:13px}.ml b{font-size:13.5px;display:block}.ml small{color:var(--mut);font-size:11.5px}
 .sec .hd .q{width:26px;height:26px;border-radius:9px;background:#ffffff0a;display:grid;place-items:center;color:var(--mut);margin-left:4px}.sec .hd .q svg{width:14px;height:14px}
 mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
@@ -196,7 +207,7 @@ function renderHome() {
     '<div class="tile" onclick="go(\'group\')"><div class="ic">' + I("shield") + '</div><div><b>' + h(T("protect")) + '</b><small>' + h(T("abm")) + '</small></div></div>' +
     '<div class="tile" onclick="openSec(\'spam\')"><div class="ic">' + I("lock") + '</div><div><b>' + h(T("locks")) + '</b><small>' + h(T("locks_hint")) + '</small></div></div>' +
     '<div class="tile" onclick="openSec(\'admins\')"><div class="ic">' + I("user") + '</div><div><b>' + h(T("admins")) + '</b><small>' + h(T("safe_l")) + ' · ' + h(T("manual_l")) + '</small></div></div>' +
-    '<div class="tile" onclick="openSec(\'stats\')"><div class="ic">' + I("stats") + '</div><div><b>' + h(T("stats")) + '</b><small>' + h(T("week")) + '</small></div></div></div>';
+    '<div class="tile" onclick="PENDING_SUB=\'stats\';go(\'group\')"><div class="ic">' + I("stats") + '</div><div><b>' + h(T("stats30")) + '</b><small>' + h(T("stats_hint")) + '</small></div></div></div>';
   x += '<div class="h2">' + h(T("help")) + '</div>' + helpCard();
   $("s-home").innerHTML = x;
   if (!HELP) ensureHelp().then(ok => { if (ok && !HTOPIC && $("help-card")) $("help-card").outerHTML = helpCard(); });
@@ -312,6 +323,67 @@ async function memLoad(uid, q) {
   x += '</div><div class="chips" style="padding:0 2px 10px"><span class="btn3" onclick="openTimeline(' + m.uid + ')">' + h(T("timeline")) + ' · ' + h(m.name) + '</span></div>';
   $("mbox").innerHTML = x;
 }
+async function welcomeAct(el, act) {
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/welcome", {action: act}); if (r.ok) { toast(act === "test" ? T("wl_sent") : T("saved")); if (act !== "test") { G = null; PENDING_SEC = "join"; await loadGroup(); return; } } else toast(r.error || T("fail")); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+// ---- health ----
+function openHealth() {
+  SUB = "health"; subHead(T("health"), G.title);
+  const hb = G.health;
+  let x = backRow() + '<div class="card">' + hb.items.map(it => '<div class="hl2"><span class="dot2' + (it.ok ? "" : " bad") + '"></span><div class="gt"><b>' + h(it.label) + '</b>' + (it.hint ? '<small>' + h(it.hint) + '</small>' : '') + '</div>' + (!it.ok && it.fix ? '<span class="btn3" onclick="healthFix(\'' + it.fix + '\')">' + h(T("fix")) + '</span>' : '') + '</div>').join("") + '</div>';
+  $("s-group").innerHTML = x;
+}
+function healthFix(k) { if (k === "sub") { go("sub"); return; } if (k === "backup") { openBackup(); return; } SUB = null; setBack(false); openSec(k); }
+// ---- stats ----
+let ST = {days: 30};
+async function openStats(days) {
+  SUB = "stats"; if (days) ST.days = days; subHead(T("stats30"), G.title);
+  $("s-group").innerHTML = backRow() + '<div class="chips" id="stdays">' + [7, 30, 90].map(d => '<span class="chip ' + (ST.days === d ? "on" : "") + '" onclick="openStats(' + d + ')">' + h(T("d" + d)) + '</span>').join("") + '</div><div id="stbox"><div class="note">' + h(T("loading")) + '</div></div>';
+  let r; try { r = await api("/wk/api/s/g/" + CID + "/stats?days=" + ST.days); } catch (e) { toast(T("fail")); return; }
+  if (SUB !== "stats") return;
+  const L = r.labels, c = r.cmp;
+  const chg = (v, bad) => v.pct == null ? '<i class="fl">—</i>' : '<i class="' + (v.pct === 0 ? "fl" : ((v.pct > 0) !== !!bad ? "up" : "dn")) + '">' + (v.pct > 0 ? "▲" : v.pct < 0 ? "▼" : "•") + ' ' + Math.abs(v.pct) + '%</i>';
+  let x = '<div class="card"><div class="cmpg"><div><b>' + c.msgs.now + '</b><small>' + h(L.msgs) + '</small>' + chg(c.msgs) + '</div><div><b>' + c.joins.now + '</b><small>' + h(L.joins) + '</small>' + chg(c.joins) + '</div><div><b>' + c.left.now + '</b><small>' + h(L.left) + '</small>' + chg(c.left, true) + '</div><div><b>' + c.removed.now + '</b><small>' + h(L.removed) + '</small>' + chg(c.removed, true) + '</div></div><div class="note" style="padding-top:0">' + h(T("vs_prev", {d: r.days})) + ' · ' + h(L.net) + ': ' + (c.net.now >= 0 ? "+" : "") + c.net.now + ' · ' + h(T("rate")) + ': ' + r.rate + '</div></div>';
+  const mx = Math.max(1, ...r.series.map(d => d.msgs));
+  x += '<div class="card"><div class="note"><b>' + h(L.msgs) + '</b>' + (r.best_day ? ' · ' + h(T("best_day")) + ' ' + h(r.best_day.slice(5)) : '') + '</div><div class="bars2">' + r.series.map(d => '<i style="height:' + Math.max(2, Math.round(76 * d.msgs / mx)) + 'px" title="' + d.day + ': ' + d.msgs + '"' + (d.day === r.best_day ? ' class="hi"' : '') + '></i>').join("") + '</div><div class="axis"><span>' + h(r.series[0].day.slice(5)) + '</span><span>' + h(r.series[r.series.length - 1].day.slice(5)) + '</span></div></div>';
+  const hx = Math.max(1, ...r.hours);
+  x += '<div class="card"><div class="note"><b>' + h(T("hours")) + '</b>' + (r.best_hour != null ? ' · ' + h(T("best_hour")) + ' ' + String(r.best_hour).padStart(2, "0") + ':00' : '') + '</div><div class="bars2" style="height:60px">' + r.hours.map((n, i) => '<i style="height:' + Math.max(2, Math.round(52 * n / hx)) + 'px" title="' + i + ':00 · ' + n + '"' + (i === r.best_hour ? ' class="hi"' : '') + '></i>').join("") + '</div><div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>';
+  if (r.top.length) { const tm = r.top[0].n || 1; x += '<div class="card"><div class="note"><b>' + h(T("top")) + '</b></div>' + r.top.map(t => '<div class="hb2" onclick="openMember(' + t.uid + ')"><small>' + h(t.name) + '</small><div class="tr"><i style="width:' + Math.max(3, Math.round(100 * t.n / tm)) + '%"></i></div><b>' + t.n + '</b></div>').join("") + '</div>'; }
+  const vk = Object.entries(r.viol).sort((a, b) => b[1] - a[1]);
+  if (vk.length) { const vm = vk[0][1] || 1; x += '<div class="card"><div class="note"><b>' + h(T("viol")) + '</b></div>' + vk.map(([k, n]) => '<div class="hb2"><small>' + h(T("v_" + k)) + '</small><div class="tr"><i style="width:' + Math.max(3, Math.round(100 * n / vm)) + '%"></i></div><b>' + n + '</b></div>').join("") + '</div>'; }
+  if (!c.msgs.now && !vk.length) x += '<div class="note">' + h(T("no_data")) + '</div>';
+  $("stbox").innerHTML = x;
+}
+// ---- backup ----
+async function openBackup() {
+  SUB = "backup"; subHead(T("backup"), G.title);
+  $("s-group").innerHTML = backRow() + '<div id="bkbox"><div class="note">' + h(T("loading")) + '</div></div>';
+  await loadBackup();
+}
+async function loadBackup() {
+  let r; try { r = await api("/wk/api/s/g/" + CID + "/backup"); } catch (e) { toast(T("fail")); return; }
+  if (SUB !== "backup") return;
+  let x = '<div class="note" style="padding:0 2px 8px">' + h(T("backup_hint")) + ' · ' + h(T("bk_auto")) + '</div><div class="card">';
+  if (!r.backups.length) x += '<div class="note">' + h(T("bk_none")) + '</div>';
+  else {
+    const b0 = r.backups[0];
+    x += '<div class="row"><div class="lbl">' + h(b0.title) + '<small>' + h(b0.day) + ' ' + h(b0.t) + ' · ' + h(T("bk_admins", {n: b0.admins})) + ' · ' + h(b0.photo ? T("bk_with_photo") : T("bk_no_photo")) + '</small></div></div>';
+    if (r.err) x += '<div class="note">' + h(r.err) + '</div>';
+    else if (!r.diff.length) x += '<div class="row"><span class="pill ok">' + h(T("bk_same")) + '</span></div>';
+    else {
+      x += '<div class="note"><b>' + h(T("bk_diff")) + '</b></div>' + r.diff.map(d => '<div class="hl2"><span class="dot2 bad"></span><div class="gt"><b>' + h(d.text) + '</b></div>' + (r.can ? '<span class="btn3" onclick="bkRestore(this,\'' + d.k + '\')">' + h(T("bk_restore")) + ' ' + h(d.fa) + '</span>' : '') + '</div>').join("");
+      if (r.can && r.diff.length > 1) x += '<div class="chips" style="padding-top:8px"><span class="btn2" onclick="if(confirm(\'' + h(T("sure")) + '\'))bkRestore(this,\'all\')">' + h(T("bk_all")) + '</span></div>';
+    }
+  }
+  x += '</div>' + (r.can ? '<div class="chips" style="padding:0 2px"><span class="btn2" onclick="bkTake(this)">' + h(T("bk_take")) + '</span></div>' : '');
+  if (r.backups.length > 1) x += '<div class="note">' + r.backups.slice(1).map(b => h(b.day) + ' ' + h(b.t) + ' · ' + h(T("bk_admins", {n: b.admins}))).join(' · ') + '</div>';
+  $("bkbox").innerHTML = x;
+}
+async function bkTake(el) { haptic(); el.classList.add("busy"); try { const r = await api("/wk/api/s/g/" + CID + "/backup", {action: "snapshot"}); if (r.ok) { toast(T("bk_taken")); await loadBackup(); return; } toast(r.error || T("fail")); } catch (e) { toast(T("fail")); } el.classList.remove("busy"); }
+async function bkRestore(el, what) { haptic(); el.classList.add("busy"); try { const r = await api("/wk/api/s/g/" + CID + "/backup", {action: "restore", what: what}); toast(r.ok ? T("done") : (Object.values(r.items || {}).map(i => i.note).filter(Boolean)[0] || r.error || T("fail"))); await loadBackup(); return; } catch (e) { toast(T("fail")); } el.classList.remove("busy"); }
+let PENDING_SUB = null;
 function memMute(el) { const f = $("mutefor"); f.style.display = f.style.display === "none" ? "flex" : "none"; }
 async function memAct(el, action, dur) {
   haptic(); el.classList.add("busy");
@@ -328,16 +400,18 @@ async function loadGroup() {
   let x = '<div class="stat"><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div><div><b>' + G.safe + '</b><small>' + h(T("safe")) + '</small></div></div>';
   x += '<div class="tools"><div class="tool" onclick="openTimeline()"><div class="ic">' + I("time") + '</div><b>' + h(T("timeline")) + '</b><small>' + h(T("timeline_hint")) + '</small></div>' +
     '<div class="tool" onclick="openQueue()"><div class="ic">' + I("report") + '</div><b>' + h(T("queue")) + '</b><small>' + h(T("queue_hint")) + '</small>' + (G.queue_n ? '<span class="bdg">' + G.queue_n + '</span>' : '') + '</div>' +
-    '<div class="tool" onclick="openMember()"><div class="ic">' + I("search") + '</div><b>' + h(T("member")) + '</b><small>' + h(T("member_hint")) + '</small></div></div>';
+    '<div class="tool" onclick="openMember()"><div class="ic">' + I("search") + '</div><b>' + h(T("member")) + '</b><small>' + h(T("member_hint")) + '</small></div>' +
+    '<div class="tool" onclick="openStats()"><div class="ic">' + I("stats") + '</div><b>' + h(T("stats30")) + '</b><small>' + h(T("stats_hint")) + '</small></div></div>';
+  if (G.health) { const hb = G.health; x += '<div class="hb ' + (hb.bad ? "bad" : "ok") + '" onclick="openHealth()"><div class="ic">' + I(hb.bad ? "alert" : "ok") + '</div><div class="gt"><b>' + h(hb.bad ? T("health_bad", {n: hb.bad}) : T("health_ok")) + '</b><small>' + h(T("health")) + '</small></div><span class="chev">›</span></div>'; }
   if (ME && ME.groups.length > 1) { x += '<div class="card"><div class="row"><div class="ic">' + I("user") + '</div><div class="lbl">' + h(T("my_groups")) + '</div><div class="seg" style="max-width:65%;overflow:auto">' + ME.groups.map(g => '<span class="' + (g.id === CID ? "on" : "") + '" onclick="openGroup(' + g.id + ')">' + h(g.title.slice(0, 10)) + '</span>').join("") + '</div></div></div>'; }
   for (const s of G.sections) {
     x += '<div class="sec card" id="sec-' + s.key + '"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><div class="ic">' + I(s.icon) + '</div><div class="lbl">' + h(s.title) + '</div><span class="q" title="' + h(T("help_of")) + '" onclick="event.stopPropagation();openHelp(HELP_MAP[\'' + s.key + '\']||\'m\')">' + I("help") + '</span><span class="chev">›</span></div><div class="bd">';
     for (const it of s.items) x += item(it);
     x += '</div></div>';
   }
-  x += '<div class="sec card" id="sec-stats"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><div class="ic">' + I("stats") + '</div><div class="lbl">' + h(T("stats")) + '</div><span class="chev">›</span></div><div class="bd">' + bars(G.days) + '</div></div>';
   box.innerHTML = x;
   const want = PENDING_SEC; PENDING_SEC = null; const el = $("sec-" + (want || G.sections[0].key)); if (el) { el.classList.add("open"); if (want) setTimeout(() => el.scrollIntoView({behavior: "smooth", block: "start"}), 50); }
+  if (PENDING_SUB) { const ps = PENDING_SUB; PENDING_SUB = null; if (ps === "stats") openStats(); else if (ps === "backup") openBackup(); else if (ps === "queue") openQueue(); }
 }
 function bars(days) {
   const mx = Math.max(1, ...days.map(d => d.msgs));
@@ -361,6 +435,8 @@ function item(it) {
   if (it.t === "M") return listHtml(it);
   if (it.t === "R") return repliesHtml(it);
   if (it.t === "S") return logHtml(it, lbl);
+  if (it.t === "W") return '<div class="row">' + lbl + '<span class="pill ' + (it.photo ? "ok" : "w") + '">' + h(it.photo ? T("wl_photo_on") : T("wl_photo_off")) + '</span></div>' + (G.can_edit ? '<div class="chips" style="padding:0 0 8px"><span class="btn2" onclick="welcomeAct(this,\'test\')">' + h(T("wl_test")) + '</span><span class="btn3" onclick="welcomeAct(this,\'default\')">' + h(T("wl_default")) + '</span>' + (it.photo ? '<span class="chip danger" onclick="welcomeAct(this,\'photo_off\')">' + h(T("wl_photo_del")) + '</span>' : '') + '</div>' : '');
+  if (it.t === "K") return '<div class="row">' + lbl + '<span class="btn3" onclick="openBackup()">' + h(T("open")) + '</span></div>' + (it.age_h != null ? '<div class="note" style="padding-top:0">' + h(T("bk_age", {h: it.age_h})) + '</div>' : '');
   if (it.t === "AX") return it.admins.map(a => '<div class="ad"><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"))) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + '</div>').join("") + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
   if (it.t === "S") return '<div class="row">' + lbl + '<span class="pill ' + (it.v ? "ok" : "w") + '">' + h(it.text) + '</span></div>';
   return "";
