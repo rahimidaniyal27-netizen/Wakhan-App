@@ -36,7 +36,7 @@ for f in $CODE; do c=$(sha "$APP/$f"); [ "$c" = "${OLD[$f]}" ] || [ "$c" = "${NE
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"; finish' EXIT
 for f in "${!NEW[@]}"; do curl --proto '=https' --tlsv1.2 -fsSL --max-time 180 -o "$TMP/$f" "$RAW/$CODE_COMMIT/guardap/$f" && [ "$(sha "$TMP/$f")" = "${NEW[$f]}" ] || { say "FAIL download/sha $f"; exit 1; }; done
 # ---- preflight in a staging copy (nothing in $APP touched yet)
-mkdir -p "$TMP/stage/models" && cp -a "$APP"/*.py "$TMP/stage/" && for f in $CODE patch_tabchi2.py; do cp "$TMP/$f" "$TMP/stage/"; done
+mkdir -p "$TMP/stage/models" && cp -a "$APP"/*.py "$APP/mini.html" "$TMP/stage/" && for f in $CODE patch_tabchi2.py; do cp "$TMP/$f" "$TMP/stage/"; done
 cp -a "$APP/wkid_fonts" "$TMP/stage/" 2>/dev/null || true
 for m in siglip2v.onnx siglip2so.onnx hv_text.npz hv_text_so400m.npz; do ln -s "$MD/$m" "$TMP/stage/models/$m"; done
 chown -R "$OWN" "$TMP"
@@ -117,7 +117,7 @@ for f in $CODE bot.py; do [ "$(sha "$BK/$f")" = "$(sha "$APP/$f")" ] || bk_ok=0;
 rollback(){ for f in $CODE bot.py; do cp -a "$BK/$f" "$APP/$f"; chown "$OWN" "$APP/$f"; done; }
 trap 'rollback; systemctl restart "$SVC"; say "${R}INTERRUPTED -> rollback${N} backup=$BK"; exit 1' INT TERM
 inst_ok=1
-for f in $CODE patch_tabchi2.py bot.py; do install -o "$U" -g "${OWN##*:}" -m 644 "$TMP/stage/$f" "$APP/$f" || inst_ok=0; done
+for f in $CODE bot.py; do install -o "$U" -g "${OWN##*:}" -m 644 "$TMP/stage/$f" "$APP/$f" || inst_ok=0; done
 [ $inst_ok = 1 ] || { rollback; say "${R}FAIL install; old files restored${N}"; exit 1; }
 SINCE=$(date '+%Y-%m-%d %H:%M:%S')
 systemctl restart "$SVC"
@@ -147,7 +147,6 @@ else
   say "${R}START_FAIL -> ROLLBACK${N}"
   while IFS= read -r l; do say "  $l"; done < <(grep -E "Error|Traceback|hyper|wmini|mini app|tabchi" <<< "$J" | tail -8 | sed -E "$RED" | cut -c1-160)
   rollback; trap - INT TERM; systemctl restart "$SVC"; sleep 8
-  rm -f "$APP/patch_tabchi2.py"
   good=1; for f in $CODE bot.py; do [ "$(sha "$APP/$f")" = "$(sha "$BK/$f")" ] || good=0; done
   if [ $good = 1 ]; then say "rollback=$(systemctl is-active $SVC) (shield 2 restored, bot.py included)"; else say "${R}ROLLBACK_FAILED backup=$BK${N}"; fi
   exit 1
