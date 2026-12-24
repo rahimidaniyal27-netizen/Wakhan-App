@@ -73,33 +73,36 @@ textarea{width:100%;background:#ffffff0a;border:1px solid var(--line);border-rad
 .form{display:flex;flex-direction:column;gap:7px;padding:8px 0}.form input,.form textarea{width:100%;background:#ffffff0c;border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 11px;font:inherit;font-size:13px}
 .form .act{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .btn3 .i{width:16px;height:16px;display:block;stroke:#ff8a8a}.btn3{line-height:0}.btn3:not(:has(.i)){line-height:normal}
-.hs{position:sticky;top:0;z-index:5;padding:8px 0 6px;background:linear-gradient(180deg,#140b0d 70%,#140b0d00)}
-.hs input{width:100%;background:#1b1416;border:1px solid var(--line);border-radius:14px;color:var(--txt);padding:11px 40px 11px 14px;font:inherit;font-size:14px}
-.hs .mg{position:absolute;right:14px;top:19px;width:17px;height:17px;color:var(--mut)}
-.hl{display:flex;gap:10px;padding:9px 0;align-items:flex-start}.hl+.hl{border-top:1px solid var(--line)}
-.hl .hi{width:30px;height:30px;border-radius:10px;background:#ffffff0a;display:grid;place-items:center;color:var(--red2);flex:none;margin-top:1px}.hl .hi svg{width:16px;height:16px}
-.hl .hx{flex:1;font-size:13.5px;line-height:1.75;min-width:0}.hl .hx i{color:var(--mut);font-style:normal;font-size:12.5px}.hl .hx b{font-weight:700}
-.cmd{display:inline-block;background:#e3323f22;color:#ff9a9a;border:1px solid #e3323f44;border-radius:8px;padding:0 7px;margin:1px 1px;font-weight:700;font-size:12.5px;cursor:pointer;line-height:1.6;white-space:nowrap}
-.cmd:active{background:#e3323f55}
-mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
+.hq{position:relative;margin:4px 0 8px}
+.hq input{width:100%;background:#ffffff0c;border:1px solid var(--line);border-radius:13px;color:var(--txt);padding:10px 38px 10px 12px;font:inherit;font-size:13.5px}
+.hq input:focus{outline:none;border-color:#e3323f66}.hq .mg{position:absolute;right:12px;top:11px;width:16px;height:16px;color:var(--mut)}
+.topics{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 0 8px}
+.tp{display:flex;align-items:center;gap:9px;background:#ffffff08;border:1px solid var(--line);border-radius:13px;padding:9px 10px;cursor:pointer}
+.tp .ic{width:28px;height:28px;border-radius:9px;flex:none}.tp .ic svg{width:15px;height:15px}.tp b{font-size:12.5px;display:block;line-height:1.3}.tp small{font-size:10.5px;color:var(--mut)}
+.cm{padding:9px 0;cursor:pointer}.cm+.cm{border-top:1px solid var(--line)}
+.cm .r1{display:flex;align-items:center;gap:10px}.cm .r1 .tx{flex:1;min-width:0}.cm .r1 b{font-size:14px;display:block}.cm .r1 small{display:block;color:var(--mut);font-size:12px;line-height:1.5;margin-top:1px}
+.cm .cp{width:30px;height:30px;border-radius:10px;background:#ffffff0a;display:grid;place-items:center;color:var(--red2);flex:none}.cm .cp svg{width:15px;height:15px}
+.cm .dt{display:none;padding:8px 0 2px 40px}.cm.open .dt{display:block}
+.cm .dt .lb{font-size:11px;color:var(--mut);margin:6px 0 4px}
+.ex{display:inline-block;border:1px solid #ffffff1f;color:var(--txt);border-radius:8px;padding:2px 9px;margin:2px 0 2px 4px;font-size:12px;cursor:pointer;background:#ffffff08}.ex:active{background:#e3323f33}
+.tg2{display:inline-block;font-size:11px;padding:3px 8px;border-radius:7px;background:#f2b13422;color:#ffd166;margin-left:6px;vertical-align:middle}.tg2.rp{background:#2fbf7122;color:#7ee2a8}
+.back{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12.5px;padding:2px 0 8px}
 .sec .hd .q{width:26px;height:26px;border-radius:9px;background:#ffffff0a;display:grid;place-items:center;color:var(--mut);margin-left:4px}.sec .hd .q svg{width:14px;height:14px}
-.sec .cnt{font-size:11px;color:var(--mut);background:#ffffff0c;border-radius:8px;padding:2px 7px;margin-left:6px}
+mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .pre{display:flex;gap:8px;padding:6px 0}.pre span{flex:1;text-align:center;padding:12px 6px;border-radius:12px;background:#ffffff0c;font-size:13px;cursor:pointer;border:1px solid transparent}.pre span.on{background:var(--red);color:#fff;font-weight:700}
 .lk{display:flex;align-items:center;gap:8px;padding:7px 0}.lk+.lk{border-top:1px solid var(--line)}.lk .lbl{font-size:13px}
 .lk .seg{max-width:70%}.lk .seg span{padding:5px 6px;font-size:11px}
 .center{text-align:center;padding:40px 10px;color:var(--mut)}
 .link{word-break:break-all;font-size:12px;color:var(--red2)}
 </style></head><body>
-<div class="top"><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div><div class="ib" id="topbtn" onclick="go('help')"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div>
+<div class="top"><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div>
 <div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
 <div class="scr" id="s-group"></div>
-<div class="scr" id="s-help"></div>
 <div class="scr" id="s-sub"></div>
 <div class="scr" id="s-games"></div>
 <div class="tab">
  <div id="t-home" class="on" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10H3z"/></svg><span>خانه</span></div>
  <div id="t-group" onclick="go('group')"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/></svg><span>محافظت</span></div>
- <div id="t-help" onclick="go('help')"><svg class="i" viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h5v18H6a2 2 0 01-2-2z"/><path d="M11 3h7a2 2 0 012 2v14a2 2 0 01-2 2h-7"/><path d="M7 8h2M7 12h2M14 8h3M14 12h3"/></svg><span>راهنما</span></div>
  <div id="t-sub" onclick="go('sub')"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9.5 3L8 9l4 12 4-12-1.5-6"/></svg><span>اشتراک</span></div>
  <div id="t-games" onclick="go('games')"><svg class="i" viewBox="0 0 24 24"><path d="M6 8h12a4 4 0 014 4l-.8 4.6A2.4 2.4 0 0117 18.4L15 16H9l-2 2.4a2.4 2.4 0 01-4.2-1.8L2 12a4 4 0 014-4z"/><path d="M7 11v3M5.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/></svg><span>بازی</span></div>
 </div>
@@ -149,11 +152,12 @@ function go(tab) {
   if (tab === "group" || tab === "sub") { if (!CID) { toast(T("none")); return; } }
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
   $("s-" + tab).classList.add("on"); $("t-" + tab).classList.add("on");
-  if (tab === "group") loadGroup(); if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "help") loadHelp();
-  if (tab === "home") { $("ttl").textContent = "واخان محافظ"; $("sub").textContent = ME ? ("سلام " + ME.name + " · " + ME.groups.length + " گروپ") : ""; }
+  if (tab === "group") loadGroup(); if (tab === "sub") renderSub(); if (tab === "games") renderGames();
+  if (tab === "home") { HTOPIC = null; setBack(false); $("ttl").textContent = "واخان محافظ"; $("sub").textContent = ME ? ("سلام " + ME.name + " · " + ME.groups.length + " گروپ") : ""; if (ME && !$("help-card")) renderHome(); }
+  else { HTOPIC = null; setBack(false); }
   window.scrollTo(0, 0);
 }
-function tabLabels() { const m = {home: T("home"), group: T("protect"), help: T("help"), sub: T("sub"), games: T("games")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
+function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
 async function loadMe() {
   try { ME = await api("/wk/api/s/me"); } catch (e) { $("home-loading").textContent = e.message === "auth" ? "این صفحه فقط از داخل تلگرام باز می‌شود" : "خطا در اتصال"; return; }
   const g0 = ME.groups[0]; LANG = g0 ? g0.lang : "fa";
@@ -175,7 +179,9 @@ function renderHome() {
     '<div class="tile" onclick="openSec(\'spam\')"><div class="ic">' + I("lock") + '</div><div><b>' + h(T("locks")) + '</b><small>' + h(T("locks_hint")) + '</small></div></div>' +
     '<div class="tile" onclick="openSec(\'admins\')"><div class="ic">' + I("user") + '</div><div><b>' + h(T("admins")) + '</b><small>' + h(T("safe_l")) + ' · ' + h(T("manual_l")) + '</small></div></div>' +
     '<div class="tile" onclick="openSec(\'stats\')"><div class="ic">' + I("stats") + '</div><div><b>' + h(T("stats")) + '</b><small>' + h(T("week")) + '</small></div></div></div>';
+  x += '<div class="h2">' + h(T("help")) + '</div>' + helpCard();
   $("s-home").innerHTML = x;
+  if (!HELP) ensureHelp().then(ok => { if (ok && !HTOPIC && $("help-card")) $("help-card").outerHTML = helpCard(); });
 }
 function openGroup(cid) { CID = cid; G = null; go("group"); }
 let PENDING_SEC = null;
@@ -289,38 +295,53 @@ async function logCat(k, el) {
 }
 const HELP_MAP = {quick: "l", porn: "p", admins: "r", join: "p", spam: "l", warn: "m", modes: "l", xp: "f", replies: "w", lists: "m", report: "w", lang: "t"};
 const RIGHTS = [["ban"], ["mute"], ["warn"], ["purge"], ["settings"], ["special"], ["pin"], ["locks"], ["tag"]];
-let HELP = null, HQ = "";
-async function loadHelp() {
-  const box = $("s-help"); $("ttl").textContent = T("help_title"); $("sub").textContent = "";
-  if (!HELP || HELP.lang !== LANG) { box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; try { HELP = await api("/wk/api/s/help?lang=" + LANG); HELP.lang = LANG; } catch (e) { box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : "خطا") + '</div>'; return; } }
-  $("sub").textContent = T("help_sub", {n: HELP.n});
-  let x = '<div class="hs" style="position:relative"><input id="hq" placeholder="' + h(T("help_search")) + '" value="' + h(HQ) + '" oninput="helpFilter(this.value)" autocomplete="off">' + I("search").replace('class="i"', 'class="i mg"') + '</div>';
-  x += '<div class="chips" id="htop"><span class="note" style="padding:4px 0">' + h(T("help_top")) + ':</span>' + HELP.top.map(t => '<span class="chip" onclick="$(\'hq\').value=this.textContent;helpFilter(this.textContent)">' + h(t) + '</span>').join("") + '</div>';
-  x += '<div class="note">' + h(T("help_rights")) + '</div><div id="hsecs">' + helpSections(HQ) + '</div>';
-  box.innerHTML = x;
-  if (!HQ && !PENDING_HELP) { const f = document.querySelector("#hsecs .sec"); if (f) f.classList.add("open"); }
-  if (PENDING_HELP) { const el = $("hsec-" + PENDING_HELP); PENDING_HELP = null; if (el) { el.classList.add("open"); setTimeout(() => el.scrollIntoView({behavior: "smooth", block: "start"}), 50); } }
+let HELP = null, HQ = "", HTOPIC = null;
+function topBtn() { if (HTOPIC) { closeTopic(); } else { go("home"); const el = $("help-card"); if (el) { el.scrollIntoView({behavior: "smooth", block: "start"}); setTimeout(() => $("hq") && $("hq").focus(), 350); } } }
+function setBack(on) { $("topico").innerHTML = on ? '<path d="M15 5l-7 7 7 7"/>' : '<path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/>'; }
+async function ensureHelp() {
+  if (HELP && HELP.lang === LANG) return true;
+  try { HELP = await api("/wk/api/s/help?lang=" + LANG); HELP.lang = LANG; return true; } catch (e) { return false; }
 }
-let PENDING_HELP = null;
-function openHelp(sec) { PENDING_HELP = sec; HQ = ""; go("help"); }
-function helpSections(q) {
-  q = (q || "").trim().toLowerCase(); let x = "", any = false;
-  for (const sc of HELP.sections) {
-    const lines = q ? sc.lines.filter(l => l.q.includes(q)) : sc.lines; if (!lines.length) continue; any = true;
-    x += '<div class="sec card' + (q ? " open" : "") + '" id="hsec-' + sc.key + '"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><div class="ic">' + I(sc.icon) + '</div><div class="lbl">' + h(sc.title) + '</div><span class="cnt">' + lines.length + '</span><span class="chev">›</span></div><div class="bd">';
-    for (const l of lines) x += '<div class="hl"><div class="hi">' + (l.ic ? I(l.ic) : I("help")) + '</div><div class="hx">' + hilite(l.html, q) + '</div></div>';
-    if (sc.key === "l" && CID) x += '<div class="chips"><span class="btn3" onclick="openSec(\'spam\')">' + h(T("help_open_locks")) + '</span></div>';
-    x += '<div class="note">' + h(sc.foot) + '</div></div></div>';
-  }
-  return any ? x : '<div class="center">' + h(T("help_none")) + '</div>';
+function helpCard() {
+  if (!HELP) return '<div class="card" id="help-card"><div class="note">' + h(T("loading")) + '</div></div>';
+  let x = '<div class="card" id="help-card"><div class="hq"><input id="hq" placeholder="' + h(T("help_search")) + '" value="' + h(HQ) + '" oninput="helpSearch(this.value)" autocomplete="off">' + I("search").replace('class="i"', 'class="i mg"') + '</div>';
+  x += '<div id="hres">' + (HQ ? helpResults(HQ) : helpTopics()) + '</div></div>';
+  return x;
 }
-function hilite(html, q) {
-  if (!q) return html;
-  const re = new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")(?![^<]*>)", "g");
-  return html.split(/(<span class="cmd">[^<]*<\/span>)/).map((p, i) => i % 2 ? p : p.replace(re, "<mark>$1</mark>")).join("");
+function helpTopics() {
+  return '<div class="topics">' + HELP.topics.map(tp => '<div class="tp" onclick="openTopic(\'' + tp.key + '\')"><div class="ic">' + I(tp.icon) + '</div><div><b>' + h(tp.title) + '</b><small>' + h(T("help_cmds", {n: tp.items.filter(i => i.c).length})) + '</small></div></div>').join("") +
+    '</div><div class="chips" style="padding:0 0 6px"><span class="note" style="padding:4px 0">' + h(T("help_top")) + ':</span>' + HELP.top.map(t => '<span class="chip" onclick="$(\'hq\').value=this.textContent;helpSearch(this.textContent)">' + h(t) + '</span>').join("") + '</div>';
 }
-function helpFilter(v) { HQ = v; $("hsecs").innerHTML = helpSections(v); if (!v) { const f = document.querySelector("#hsecs .sec"); if (f) f.classList.add("open"); } }
-document.addEventListener("click", e => { const c = e.target.closest(".cmd"); if (c) { haptic(); copyText(c.textContent, T("help_copied")); } });
+function cmdRow(it, tp, q) {
+  if (it.info) return '<div class="cm open" style="cursor:default"><div class="r1"><div class="cp" style="background:transparent;color:var(--mut)">' + I("text") + '</div><div class="tx"><b style="font-size:13px">' + h(it.info) + '</b><small>' + h(it.d).replace(/\n/g, "<br>") + '</small></div></div></div>';
+  const tags = (it.reply ? '<span class="tg2 rp">' + h(T("help_reply")) + '</span>' : '') + (it.r ? '<span class="tg2">' + h(it.r) + '</span>' : '') + (q && tp ? '<span class="tg2" style="background:#ffffff0c;color:var(--mut)">' + h(tp.title) + '</span>' : '');
+  let dt = '';
+  if (it.x.length) dt += '<div class="lb">' + h(T("help_ex")) + '</div>' + it.x.map(e => '<span class="ex" onclick="event.stopPropagation();copyCmd(this.textContent)">' + h(e) + '</span>').join("");
+  if (it.s.length) dt += '<div class="lb">' + h(T("help_syn")) + ': <span style="color:var(--txt)">' + h(it.s.join(" · ")) + '</span></div>';
+  if (tags) dt += '<div class="lb" style="margin-top:8px">' + tags + '</div>';
+  return '<div class="cm" onclick="this.classList.toggle(\'open\')"><div class="r1"><div class="cp" onclick="event.stopPropagation();copyCmd(' + JSON.stringify(it.c).replace(/"/g, "&quot;") + ')">' + I("copy") + '</div><div class="tx"><b>' + hl(it.c, q) + '</b><small>' + hl(it.d, q) + '</small></div>' + (dt ? '<span class="chev">›</span>' : '') + '</div>' + (dt ? '<div class="dt">' + dt + '</div>' : '') + '</div>';
+}
+function hl(t, q) { t = h(t); if (!q) return t; const re = new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "g"); return t.replace(re, "<mark>$1</mark>"); }
+function helpResults(q) {
+  q = (q || "").trim().toLowerCase(); const out = [];
+  for (const tp of HELP.topics) for (const it of tp.items) if (it.c && it.q.includes(q)) out.push([it, tp]);
+  if (!out.length) return '<div class="note">' + h(T("help_none")) + '</div>';
+  return '<div class="note">' + h(T("help_results", {n: out.length})) + '</div>' + out.slice(0, 12).map(([it, tp]) => cmdRow(it, tp, q)).join("");
+}
+function helpSearch(v) { HQ = v; const el = $("hres"); if (el) el.innerHTML = v.trim() ? helpResults(v) : helpTopics(); }
+function openTopic(key) {
+  const tp = HELP.topics.find(t => t.key === key); if (!tp) return; HTOPIC = key;
+  $("ttl").textContent = tp.title; $("sub").textContent = T("help_cmds", {n: tp.items.filter(i => i.c).length}); setBack(true);
+  let x = '<div class="back" onclick="closeTopic()"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M15 5l-7 7 7 7"/></svg>' + h(T("help")) + '</div>';
+  x += '<div class="note" style="padding:0 2px 8px">' + h(T("help_hint")) + '</div><div class="card">' + tp.items.map(it => cmdRow(it, null, "")).join("") + '</div>';
+  x += '<div class="note">' + h(tp.foot) + '</div>';
+  if (key === "l" && CID) x += '<div class="chips"><span class="btn3" onclick="HTOPIC=null;setBack(false);openSec(\'spam\')">' + h(T("help_open_locks")) + '</span></div>';
+  if (key === "s") x += '<div class="chips"><span class="btn3" onclick="HTOPIC=null;setBack(false);go(\'sub\')">' + h(T("help_sub_tab")) + '</span></div>';
+  $("s-home").innerHTML = x; window.scrollTo(0, 0);
+}
+function closeTopic() { HTOPIC = null; setBack(false); renderHome(); const el = $("help-card"); if (el) el.scrollIntoView({block: "start"}); }
+async function openHelp(sec) { go("home"); if (await ensureHelp()) openTopic(sec); }
+function copyCmd(t) { haptic(); copyText(t, T("help_copied")); }
 function copyText(t, msg) { try { navigator.clipboard.writeText(t); toast(msg || T("copied")); } catch (e) { prompt("", t); } }
 async function step(k, d) {
   const el = $("k-" + k), b = el.querySelector("b"); const v = Math.max(+el.dataset.min, Math.min(+el.dataset.max, (+b.textContent) + d)); if (v === +b.textContent) return; b.textContent = v; await setv(k, v, el);
