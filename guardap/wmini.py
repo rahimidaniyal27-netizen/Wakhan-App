@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 6
+MINI_REV = 7
 import asyncio
 import html
 import json
@@ -424,6 +424,9 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "bc_seg": "به چه کسانی", "bc_owners": "مالک‌ها (پیوی)", "bc_groups": "داخل گروپ‌ها", "bc_active": "فعال‌ها", "bc_all": "همه", "bc_expired": "منقضی‌ها", "bc_exp7": "رو به پایان", "bc_text": "متن پیام (b, i, a مجاز)",
       "bc_count": "{n} مقصد", "bc_send": "بفرست", "bc_sure": "پیام به {n} مقصد فرستاده شود؟", "bc_cancel": "لغو", "bc_running": "در حال ارسال", "bc_done": "تمام شد", "bc_sent": "فرستاده", "bc_failed": "ناموفق", "bc_skipped": "ردشده", "bc_busy": "یک ارسال دیگر در جریان است",
       "u_found_in": "در این گروپ‌ها دیده شده", "u_shield": "گرفته‌شده (سپر)", "u_acts": "تخلف‌های 30 روز", "u_none": "کاربری پیدا نشد",
+      "st_tool_orders": "پرداخت‌ها", "st_tool_assist": "دستیارها", "o_new": "در انتظار", "o_done": "انجام‌شده", "o_all": "همه", "o_none": "پرداختی نیست", "o_approve": "تأیید و شارژ", "o_reject": "رد", "o_buyer": "خریدار", "o_age": "{h} ساعت پیش",
+      "o_manual": "انتقال دستی", "o_auto": "خودکار", "o_porn": "با پورن", "o_promo": "کد", "o_hint": "پرداخت‌های دستی (افغانی / کارت) را بعد از دیدن رسید تأیید کن؛ استارز خودکار است",
+      "a_add": "افزودن دستیار", "a_ref": "آیدی عددی یا @یوزرنیم", "a_remove": "برداشتن", "a_none": "دستیاری نیست", "a_hint": "دستیار همهٔ گروپ‌ها را می‌بیند و داخل‌شان کار می‌کند؛ کریدیت، پرداخت و پیام همگانی فقط با تو", "e_not_found": "پیدا نشد؛ باید قبلاً با ربات چت کرده باشد",
       "h_uptime": "روشن از", "h_hours": "{h} ساعت", "h_db": "دیتابیس", "h_ai": "کلید AI", "h_yes": "آماده", "h_no": "نیست", "h_acts": "کار 24 ساعت", "h_pending": "ورود منتظر", "h_reports": "گزارش باز", "h_stale": "پشتیبان کهنه", "h_rss": "حافظه", "h_i18n": "ترجمه‌های ذخیره", "health_ok": "همه چیز سر جایش است", "health_bad": "{n} مورد نیاز به توجه", "fix": "درست کن", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
 
 
@@ -1552,43 +1555,30 @@ def _is_dev(uid):
     return uid == P.APP.get("OWNER")
 
 
-def _pay_table():
-    """find a payments table by shape, so revenue shows only when the bot really records payments"""
+def _orders_ok():
     try:
         with B.db() as c:
-            names = [r[0] for r in c.execute("select name from sqlite_master where type='table'")]
-            for t in names:
-                tl = t.lower()
-                if not any(k in tl for k in ("pay", "order", "invoice", "purchase", "credit", "tx")):
-                    continue
-                cols = [r[1].lower() for r in c.execute("pragma table_info(%s)" % t)]
-                amt = next((x for x in cols if x in ("amount", "price", "sum", "total", "stars", "value")), None)
-                tsc = next((x for x in cols if x in ("ts", "created", "created_at", "time", "paid_at", "date")), None)
-                if amt and tsc:
-                    st = next((x for x in cols if x in ("status", "state", "ok", "paid")), None)
-                    return t, amt, tsc, st
+            c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn, months, promo from orders limit 1")
+        return True
     except Exception:
-        pass
-    return None
+        return False
 
 
 def _revenue():
-    pt = _pay_table()
-    if not pt:
+    """sums of finished orders per currency (the bot's own orders table); None when the table is missing"""
+    if not _orders_ok():
         return None
-    t, amt, tsc, st = pt
     now = int(time.time())
-    out = {}
-    cond = (" and (%s in ('paid','done','ok','success','confirmed',1,'1',true))" % st) if st else ""
+    out = {"table": "orders"}
     try:
         with B.db() as c:
             for key, since in (("today", now - 86400), ("d7", now - 7 * 86400), ("d30", now - 30 * 86400)):
-                r = c.execute("select coalesce(sum(%s),0), count(*) from %s where %s>=?%s" % (amt, t, tsc, cond), (since,)).fetchone()
-                out[key] = {"sum": float(r[0] or 0), "n": int(r[1] or 0)}
+                rows = c.execute("select cur, coalesce(sum(amount),0), count(*) from orders where status='done' and ts>=? group by cur", (since,)).fetchall()
+                out[key] = {"n": sum(int(r[2] or 0) for r in rows), "by": {str(r[0] or "?"): round(float(r[1] or 0), 2) for r in rows}}
+            out["pending"] = c.execute("select count(*) from orders where status='new' and method<>'stars' and ts>=?", (now - 30 * 86400,)).fetchone()[0]
     except Exception as e:
         _log("revenue: %s" % e)
         return None
-    out["table"] = t
     return out
 
 
@@ -1639,8 +1629,10 @@ async def api_staff_overview(req):
                 queue += _queue_n(r["chat_id"])
             except Exception:
                 pass
+    rev = _revenue()
     return J({"groups": {"total": tot, "active": active, "exp7": exp7, "expired": expired, "new7": new7}, "today": cnt, "msgs_today": msgs_today,
-              "queue": queue, "revenue": _revenue(), "is_dev": _is_dev(u["id"]), "uptime_h": round((now - _STARTED) / 3600, 1)})
+              "queue": queue, "revenue": rev, "pending_orders": (rev or {}).get("pending", 0), "assistants": len(_assistants()),
+              "is_dev": _is_dev(u["id"]), "uptime_h": round((now - _STARTED) / 3600, 1)})
 
 
 async def api_staff_groups(req):
@@ -1701,27 +1693,11 @@ async def api_staff_group_act(req):
             raise web.HTTPBadRequest()
         if days_ not in (-30, -7, 1, 3, 7, 30, 90, 365):
             return J({"ok": False, "error": "bad_value"}, 400)
-        base = max(now, int(g.get("paid_until") or 0))
-        new = base + days_ * 86400 if days_ > 0 else max(now - 1, int(g.get("paid_until") or 0) + days_ * 86400)
-        g["paid_until"] = new
-        if "porn_until" in g and days_ > 0:
-            g["porn_until"] = max(now, int(g.get("porn_until") or 0)) + days_ * 86400
-        try:
-            B.save(g)
-        except Exception as e:
-            _log("credit save: %s" % e)
-        try:
-            with B.db() as c:
-                c.execute("update groups set paid_until=? where chat_id=?", (new, cid))
-        except Exception:
-            pass
-        B.logit(cid, u["id"], "panel", "کریدیت %+d روز (ستاد)" % days_)
-        if days_ > 0:
-            try:
-                await P.APP["notice"](bot, cid, "%s اشتراک این گروپ <b>%d روز</b> تمدید شد." % (P.E("premium", "💎"), days_), 60)
-            except Exception:
-                pass
-        return J({"ok": True, "paid_until": new, "days": max(0, int((new - now) // 86400))})
+        res = await _credit(u["id"], cid, days_, porn=bool(d.get("porn", True)))
+        if not res.get("ok"):
+            return J(res, 400)
+        g = B.group(cid)
+        return J({"ok": True, "paid_until": int(g.get("paid_until") or 0), "days": max(0, int((int(g.get("paid_until") or 0) - now + 86399) // 86400)), "note": res.get("note", "")})
     if act == "leave":
         ok, res = await P.api(bot, "leaveChat", chat_id=cid)
         B.logit(cid, u["id"], "panel", "ربات از گروپ خارج شد (ستاد)")
@@ -1730,6 +1706,219 @@ async def api_staff_group_act(req):
         txt = re.sub(r"[<>&]", "", str(d.get("text") or ""))[:300]
         P._apply(cid, u["id"], "یادداشت ستاد", lambda s_: s_.__setitem__("staff_note", txt) if txt else s_.pop("staff_note", None))
         return J({"ok": True})
+    return J({"ok": False, "error": "bad_action"}, 400)
+
+
+async def _credit(actor, cid, days_, porn=True, source="miniapp"):
+    """credit days through the bot's own staff module (operation log + notifications); falls back to a plain update if it is missing"""
+    import uuid
+    op = "mini:%s" % uuid.uuid4().hex[:12]
+    bot = _bot()
+    try:
+        import wstaff
+        if callable(getattr(wstaff, "credit_change", None)):
+            res = wstaff.credit_change(actor, cid, days_, op, porn=porn, mode="days", source=source)
+            if asyncio.iscoroutine(res):
+                res = await res
+            note = ""
+            try:
+                if callable(getattr(wstaff, "notification", None)):
+                    note = P._plain_text(re.sub(r"<[^>]+>", "", str(wstaff.notification(res) or "")))[:200]
+            except Exception:
+                pass
+            try:
+                if callable(getattr(wstaff, "notify_operation", None)):
+                    r2 = wstaff.notify_operation(op, bot=bot)
+                    if asyncio.iscoroutine(r2):
+                        await r2
+            except Exception as e:
+                _log("credit notify: %s" % e)
+            B.logit(cid, actor, "panel", "کریدیت %+d روز (ستاد)" % days_)
+            ok = True
+            if isinstance(res, dict) and res.get("error"):
+                ok = False
+            return {"ok": ok, "note": note, "op": op, "result": res if isinstance(res, dict) else None}
+    except Exception as e:
+        _log("credit via wstaff: %s" % e)
+        return {"ok": False, "error": str(e)[:120]}
+    # fallback: no staff module
+    now = int(time.time())
+    g = B.group(cid)
+    base = max(now, int(g.get("paid_until") or 0))
+    new = base + days_ * 86400 if days_ > 0 else max(now - 1, int(g.get("paid_until") or 0) + days_ * 86400)
+    g["paid_until"] = new
+    if porn and days_ > 0:
+        g["porn_until"] = max(now, int(g.get("porn_until") or 0)) + days_ * 86400
+    try:
+        B.save(g)
+    except Exception as e:
+        _log("credit save: %s" % e)
+    B.logit(cid, actor, "panel", "کریدیت %+d روز (ستاد)" % days_)
+    return {"ok": True, "note": "", "op": op}
+
+
+# --- payments (the bot's orders table) ---
+PLAN_FA = {"m1": "1 ماهه", "m1p": "1 ماهه + پورن", "m12": "12 ماهه", "m12p": "12 ماهه + پورن", "m24": "24 ماهه", "m24p": "24 ماهه + پورن", "m3": "3 ماهه", "m3p": "3 ماهه + پورن", "m6": "6 ماهه", "m6p": "6 ماهه + پورن"}
+METHOD_FA = {"afn": "افغانی", "card": "کارت", "stars": "استارز", "usdt": "USDT", "irt": "تومان"}
+
+
+async def api_staff_orders(req):
+    u = await _staff_user(req)
+    if not _orders_ok():
+        return J({"orders": [], "available": False})
+    flt = req.query.get("f") or "new"
+    now = int(time.time())
+    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups()}
+    import wlog
+    with B.db() as c:
+        if flt == "new":
+            rows = c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn, months, promo from orders where status='new' order by ts desc limit 60").fetchall()
+        elif flt == "done":
+            rows = c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn, months, promo from orders where status='done' order by ts desc limit 60").fetchall()
+        else:
+            rows = c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn, months, promo from orders order by ts desc limit 60").fetchall()
+    out = []
+    for r in rows:
+        hm, day, _iso = _when(r["cid"] or 0, int(r["ts"] or now), now) if r["cid"] in titles else (time.strftime("%H:%M", time.gmtime(int(r["ts"] or now) + 16200)), time.strftime("%Y-%m-%d", time.gmtime(int(r["ts"] or now) + 16200)), "")
+        out.append({"oid": str(r["oid"]), "uid": r["uid"], "buyer": wlog._name(r["cid"] or 0, r["uid"]) if r["uid"] else "", "cid": r["cid"], "group": titles.get(r["cid"], str(r["cid"]))[:28],
+                    "plan": PLAN_FA.get(r["plan"] or "", r["plan"] or ""), "days": int(r["days"] or 0), "cur": r["cur"] or "", "amount": r["amount"], "method": METHOD_FA.get((r["method"] or "").lower(), r["method"] or ""),
+                    "manual": (r["method"] or "").lower() not in ("stars",), "status": r["status"], "t": hm, "day": day, "porn": bool(r["porn"]), "promo": r["promo"] or "", "age_h": int((now - int(r["ts"] or now)) / 3600)})
+    return J({"orders": out, "available": True, "is_dev": _is_dev(u["id"])})
+
+
+async def api_staff_order_act(req):
+    u = await _staff_user(req)
+    if not _is_dev(u["id"]):
+        raise web.HTTPForbidden()
+    try:
+        d = await req.json()
+        oid = str(d.get("oid"))
+        act = str(d.get("action"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    with B.db() as c:
+        r = c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn from orders where oid=?", (oid,)).fetchone()
+    if not r:
+        return J({"ok": False, "error": "gone"}, 400)
+    if act == "approve":
+        if r["status"] != "new":
+            return J({"ok": False, "error": "done"}, 400)
+        days_ = int(r["days"] or 0) or int(d.get("days") or 0)
+        if days_ <= 0:
+            return J({"ok": False, "error": "bad_value"}, 400)
+        res = await _credit(u["id"], int(r["cid"]), days_, porn=bool(r["porn"]), source="miniapp-order")
+        if not res.get("ok"):
+            return J(res, 400)
+        with B.db() as c:
+            c.execute("update orders set status='done' where oid=?", (oid,))
+        try:
+            import wstaff
+            if callable(getattr(wstaff, "mark_approved", None)):
+                x = wstaff.mark_approved(int(r["cid"]), u["id"], "miniapp")
+                if asyncio.iscoroutine(x):
+                    await x
+        except Exception as e:
+            _log("mark_approved: %s" % e)
+        B.logit(int(r["cid"]), u["id"], "panel", "پرداخت %s تأیید شد: %d روز" % (oid, days_))
+        try:
+            if r["uid"]:
+                await P.api(_bot(), "sendMessage", chat_id=int(r["uid"]), text="%s پرداخت شما تأیید شد؛ اشتراک <b>%d روز</b> اضافه شد." % (P.E("ok", "✅"), days_), parse_mode="HTML")
+        except Exception:
+            pass
+        return J({"ok": True, "note": res.get("note", "")})
+    if act == "reject":
+        if r["status"] != "new":
+            return J({"ok": False, "error": "done"}, 400)
+        with B.db() as c:
+            c.execute("update orders set status='rejected' where oid=?", (oid,))
+        B.logit(int(r["cid"]), u["id"], "panel", "پرداخت %s رد شد" % oid)
+        return J({"ok": True})
+    return J({"ok": False, "error": "bad_action"}, 400)
+
+
+# --- assistants ---
+def _assistants():
+    try:
+        import wstaff
+        f = getattr(wstaff, "assistants", None)
+        rows = f() if callable(f) else []
+    except Exception as e:
+        _log("assistants: %s" % e)
+        return []
+    out = []
+    for a in rows or []:
+        if isinstance(a, dict):
+            uid = a.get("uid") or a.get("id") or a.get("user_id")
+            out.append({"uid": uid, "name": (a.get("name") or "")[:30], "username": a.get("username") or ""})
+        elif isinstance(a, (list, tuple)) and a:
+            out.append({"uid": a[0], "name": (str(a[2]) if len(a) > 2 and a[2] else "")[:30], "username": str(a[1]) if len(a) > 1 and a[1] else ""})
+        else:
+            try:
+                out.append({"uid": int(a), "name": "", "username": ""})
+            except Exception:
+                pass
+    return out
+
+
+async def api_staff_assist(req):
+    u = await _staff_user(req)
+    if req.method == "GET":
+        return J({"assistants": _assistants(), "is_dev": _is_dev(u["id"]), "owner": P.APP.get("OWNER")})
+    if not _is_dev(u["id"]):
+        raise web.HTTPForbidden()
+    try:
+        d = await req.json()
+        act = str(d.get("action"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    import wstaff
+    if act == "add":
+        ref = str(d.get("ref") or "").strip()
+        uid, username, name = 0, "", ""
+        if re.fullmatch(r"\d{5,15}", ref):
+            uid = int(ref)
+        else:
+            try:
+                f = getattr(wstaff, "resolve_person", None)
+                pr = await f(ref) if callable(f) else None
+                if isinstance(pr, dict):
+                    uid = int(pr.get("uid") or pr.get("id") or pr.get("user_id") or 0); username = pr.get("username") or ""; name = pr.get("name") or pr.get("first_name") or ""
+                elif isinstance(pr, (list, tuple)) and pr:
+                    uid = int(pr[0] or 0); username = str(pr[1]) if len(pr) > 1 and pr[1] else ""; name = str(pr[2]) if len(pr) > 2 and pr[2] else ""
+                elif pr:
+                    uid = int(pr)
+            except Exception as e:
+                _log("resolve_person: %s" % e)
+        if not uid:
+            with B.db() as c:
+                r = c.execute("select user_id, name, username from wk_seen where username=? collate nocase order by ts desc limit 1", (ref.lstrip("@"),)).fetchone()
+            if r:
+                uid, name, username = int(r[0]), r[1] or "", r[2] or ""
+        if not uid:
+            return J({"ok": False, "error": "not_found"}, 400)
+        if not name or not username:
+            try:
+                ok, res = await P.api(_bot(), "getChat", chat_id=uid)
+                if ok and isinstance(res, dict):
+                    name = name or ((res.get("first_name") or "") + " " + (res.get("last_name") or "")).strip()
+                    username = username or (res.get("username") or "")
+            except Exception:
+                pass
+        x = wstaff.set_assistant(u["id"], uid, username=username, name=name, remove=False)
+        if asyncio.iscoroutine(x):
+            x = await x
+        B.logit(0, u["id"], "panel", "دستیار افزوده شد: %d" % uid)
+        return J({"ok": True, "assistants": _assistants()})
+    if act == "remove":
+        try:
+            uid = int(d.get("uid"))
+        except Exception:
+            raise web.HTTPBadRequest()
+        x = wstaff.set_assistant(u["id"], uid, remove=True)
+        if asyncio.iscoroutine(x):
+            x = await x
+        B.logit(0, u["id"], "panel", "دستیار برداشته شد: %d" % uid)
+        return J({"ok": True, "assistants": _assistants()})
     return J({"ok": False, "error": "bad_action"}, 400)
 
 
@@ -2289,5 +2478,9 @@ def install(app, wglobals):
     app.router.add_get("/wk/api/s/staff/user", api_staff_user)
     app.router.add_get("/wk/api/s/staff/health", api_staff_health)
     app.router.add_get("/wk/api/s/staff/bcast", api_staff_bcast)
+    app.router.add_get("/wk/api/s/staff/orders", api_staff_orders)
+    app.router.add_post("/wk/api/s/staff/order", api_staff_order_act)
+    app.router.add_get("/wk/api/s/staff/assistants", api_staff_assist)
+    app.router.add_post("/wk/api/s/staff/assistants", api_staff_assist)
     app.router.add_post("/wk/api/s/staff/bcast", api_staff_bcast)
     B.log.info("mini app rev %d at /wk/s", MINI_REV)

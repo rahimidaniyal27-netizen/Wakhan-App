@@ -403,9 +403,11 @@ async function loadStaff() {
   const g = SF.groups, t = SF.today;
   let x = '<div class="kpi"><div><b>' + g.total + '</b><small>' + h(T("st_groups")) + '</small></div><div class="g"><b>' + g.active + '</b><small>' + h(T("st_active")) + '</small></div><div class="w"><b>' + g.exp7 + '</b><small>' + h(T("st_exp7")) + '</small></div><div class="r"><b>' + g.expired + '</b><small>' + h(T("st_expired")) + '</small></div></div>';
   x += '<div class="card"><div class="note"><b>' + h(T("st_today")) + '</b></div><div class="stat" style="margin:0 0 6px"><div><b>' + SF.msgs_today + '</b><small>' + h(T("st_msgs")) + '</small></div><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div></div>' + (SF.queue ? '<div class="note" style="padding-top:0">' + h(T("st_queue")) + ': <b>' + SF.queue + '</b></div>' : '') + '</div>';
-  if (SF.revenue) { const r = SF.revenue; x += '<div class="card"><div class="note"><b>' + h(T("st_rev")) + '</b></div><div class="stat" style="margin:0 0 6px;grid-template-columns:repeat(3,1fr)"><div><b>' + r.today.sum + '</b><small>' + h(T("st_rev_today")) + ' · ' + h(T("st_rev_n", {n: r.today.n})) + '</small></div><div><b>' + r.d7.sum + '</b><small>' + h(T("st_rev_7")) + ' · ' + h(T("st_rev_n", {n: r.d7.n})) + '</small></div><div><b>' + r.d30.sum + '</b><small>' + h(T("st_rev_30")) + ' · ' + h(T("st_rev_n", {n: r.d30.n})) + '</small></div></div></div>'; }
+  if (SF.revenue) { const r = SF.revenue, fmt = o => Object.entries(o.by || {}).map(([c, v]) => '<span dir="ltr">' + h(v + " " + c) + '</span>').join(" · ") || "0"; x += '<div class="card"><div class="note"><b>' + h(T("st_rev")) + '</b></div>' + [["today", "st_rev_today"], ["d7", "st_rev_7"], ["d30", "st_rev_30"]].map(([k, l]) => '<div class="row" style="min-height:38px"><div class="lbl">' + h(T(l)) + '<small>' + h(T("st_rev_n", {n: r[k].n})) + '</small></div><b>' + fmt(r[k]) + '</b></div>').join("") + '</div>'; }
   x += '<div class="grid"><div class="tile" onclick="stGroups()"><div class="ic">' + I("group") + '</div><div><b>' + h(T("st_tool_groups")) + '</b><small>' + g.total + '</small></div></div>' +
+    '<div class="tile" style="position:relative" onclick="stOrders()"><div class="ic">' + I("credit") + '</div><div><b>' + h(T("st_tool_orders")) + '</b><small>' + h(T("o_new")) + ' ' + (SF.pending_orders || 0) + '</small></div>' + (SF.pending_orders ? '<span class="bdg" style="position:absolute;top:8px;left:8px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px">' + SF.pending_orders + '</span>' : '') + '</div>' +
     '<div class="tile" onclick="stBcast()"><div class="ic">' + I("megaphone") + '</div><div><b>' + h(T("st_tool_bcast")) + '</b><small>' + h(SF.is_dev ? T("bc_owners") + " · " + T("bc_groups") : T("dev_only")) + '</small></div></div>' +
+    '<div class="tile" onclick="stAssist()"><div class="ic">' + I("crown") + '</div><div><b>' + h(T("st_tool_assist")) + '</b><small>' + (SF.assistants || 0) + '</small></div></div>' +
     '<div class="tile" onclick="stFeed()"><div class="ic">' + I("time") + '</div><div><b>' + h(T("st_tool_feed")) + '</b><small>' + h(T("timeline_hint")) + '</small></div></div>' +
     '<div class="tile" onclick="stUser()"><div class="ic">' + I("search") + '</div><div><b>' + h(T("st_tool_user")) + '</b><small>' + h(T("member_hint")) + '</small></div></div></div>';
   x += '<div class="hb ok" onclick="stHealth()"><div class="ic">' + I("ok") + '</div><div class="gt"><b>' + h(T("st_tool_health")) + '</b><small>' + h(T("h_uptime")) + ' ' + h(T("h_hours", {h: SF.uptime_h})) + '</small></div><span class="chev">›</span></div>';
@@ -455,6 +457,36 @@ async function bcPoll() {
   const pct = st.total ? Math.round(100 * st.done / st.total) : 0, running = !st.finished;
   box.innerHTML = '<div class="note"><b>' + h(running ? T("bc_running") : T("bc_done")) + '</b> · ' + h(st.text) + '</div><div class="prog"><i style="width:' + pct + '%"></i></div><div class="note" style="padding-top:0">' + st.done + ' / ' + st.total + ' · ' + h(T("bc_sent")) + ' ' + st.sent + ' · ' + h(T("bc_failed")) + ' ' + st.failed + ' · ' + h(T("bc_skipped")) + ' ' + st.skipped + '</div>' + (running && SF && SF.is_dev ? '<div class="chips"><span class="chip danger" onclick="api(\'/wk/api/s/staff/bcast\',{action:\'cancel\'}).then(bcPoll)">' + h(T("bc_cancel")) + '</span></div>' : '');
   if (running) setTimeout(bcPoll, 1500);
+}
+let OF = "new";
+async function stOrders(f) {
+  if (f) OF = f; stHead(T("st_tool_orders"));
+  $("s-staff").innerHTML = stBack() + '<div class="chips">' + [["new", "o_new"], ["done", "o_done"], ["all", "o_all"]].map(([k, l]) => '<span class="chip ' + (OF === k ? "on" : "") + '" onclick="stOrders(\'' + k + '\')">' + h(T(l)) + '</span>').join("") + '</div><div class="note" style="padding:0 2px 8px">' + h(T("o_hint")) + '</div><div class="card" id="sobox"><div class="note">' + h(T("loading")) + '</div></div>';
+  let r; try { r = await api("/wk/api/s/staff/orders?f=" + OF); } catch (e) { toast(T("fail")); return; }
+  if (SSUB !== T("st_tool_orders")) return;
+  if (!r.available || !r.orders.length) { $("sobox").innerHTML = '<div class="note">' + h(T("o_none")) + '</div>'; return; }
+  $("sobox").innerHTML = r.orders.map(o => '<div class="qi" id="so-' + h(o.oid) + '"><div class="r1"><div class="av ' + (o.status === "done" ? "s" : o.status === "new" ? "m" : "") + '">' + h((o.group || "?").trim()[0]) + '</div><div class="gt"><b>' + h(o.group) + '</b><small>' + h(o.plan) + ' · ' + o.days + ' ' + h(T("days")) + ' · <b dir="ltr">' + h(o.amount + " " + o.cur) + '</b> · ' + h(o.method) + (o.porn ? ' · ' + h(T("o_porn")) : '') + (o.promo ? ' · ' + h(T("o_promo")) + ' ' + h(o.promo) : '') + '<br>' + h(T("o_buyer")) + ': ' + h(o.buyer || o.uid) + ' · ' + h(o.day) + ' ' + h(o.t) + '</small></div><span class="pill ' + (o.status === "done" ? "ok" : o.status === "new" ? "w" : "bad") + '">' + h(o.status === "new" ? T("o_new") : o.status === "done" ? T("o_done") : o.status) + '</span></div>' +
+    (o.status === "new" && r.is_dev ? '<div class="acts"><span class="ok" onclick="if(confirm(\'' + h(T("sure")) + '\'))stOrderAct(this,\'' + h(o.oid) + '\',\'approve\')">' + h(T("o_approve")) + ' · ' + o.days + '</span><span class="bad" onclick="if(confirm(\'' + h(T("sure")) + '\'))stOrderAct(this,\'' + h(o.oid) + '\',\'reject\')">' + h(T("o_reject")) + '</span><span class="btn3" onclick="openGroup(' + o.cid + ')">' + h(T("g_open")) + '</span></div>' : '') + '</div>').join("");
+}
+async function stOrderAct(el, oid, act) {
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/staff/order", {oid: oid, action: act}); if (r.ok) { toast(r.note || T("done")); await stOrders(); return; } toast(r.error || T("fail")); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+async function stAssist() {
+  stHead(T("st_tool_assist"));
+  $("s-staff").innerHTML = stBack() + '<div class="note" style="padding:0 2px 8px">' + h(T("a_hint")) + '</div><div class="card" id="sabox"><div class="note">' + h(T("loading")) + '</div></div>';
+  let r; try { r = await api("/wk/api/s/staff/assistants"); } catch (e) { toast(T("fail")); return; }
+  if (SSUB !== T("st_tool_assist")) return;
+  let x = r.assistants.length ? r.assistants.map(a => '<div class="ml" style="cursor:default"><div class="av s">' + h((a.name || a.username || String(a.uid)).trim()[0]) + '</div><div style="flex:1"><b>' + h(a.name || a.username || a.uid) + '</b><small>' + (a.username ? "@" + h(a.username) + " · " : "") + a.uid + '</small></div>' + (r.is_dev ? '<span class="chip danger" onclick="if(confirm(\'' + h(T("sure")) + '\'))stAssistAct(this,{action:\'remove\',uid:' + a.uid + '})">' + h(T("a_remove")) + '</span>' : '') + '</div>').join("") : '<div class="note">' + h(T("a_none")) + '</div>';
+  if (r.is_dev) x += '<div class="form"><input id="saref" placeholder="' + h(T("a_ref")) + '"><div class="act"><span></span><span class="btn2" onclick="stAssistAct(this,{action:\'add\',ref:$(\'saref\').value.trim()})">' + h(T("a_add")) + '</span></div></div>';
+  $("sabox").innerHTML = x;
+}
+async function stAssistAct(el, body) {
+  if (body.action === "add" && !body.ref) return;
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/staff/assistants", body); if (r.ok) { toast(T("done")); await stAssist(); return; } toast(T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error)); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
 }
 let SFEED = {items: [], next: 0};
 async function stFeed(more) {
