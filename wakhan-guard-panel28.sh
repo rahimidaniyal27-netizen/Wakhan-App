@@ -61,9 +61,9 @@ print("PF tables=" + ("OK" if {"logs", "wk_seen", "wk_join", "wk_report", "wk_ab
 print("PF wbetray=" + ("OK" if all(hasattr(wbetray, a) for a in ("snapshot", "_diff", "_restore_item", "_last_backup")) else "FAIL"))
 _src = open("bot.py", encoding="utf-8").read()
 import re as _re
-_dm = sorted(set(_re.findall(r'["']([a-z_]*(?:daily|sched|timed)[a-z_]*)["']', _src)))[:12]
+_dm = sorted(set(_re.findall(r"[\"']([a-z_]*(?:daily|sched|timed)[a-z_]*)[\"']", _src)))[:12]
 print("PF daily_keys=" + (",".join(_dm) or "none"))
-_wp = sorted(set(_re.findall(r'["'](w[a-z_]*photo[a-z_]*|welcome_[a-z_]*)["']', _src)))[:12]
+_wp = sorted(set(_re.findall(r"[\"'](w[a-z_]*photo[a-z_]*|welcome_[a-z_]*)[\"']", _src)))[:12]
 print("PF welcome_keys=" + (",".join(_wp) or "none"))
 _dt = [t for t in _t if "daily" in t or "sched" in t or "msg" in t]
 print("PF daily_tables=" + (",".join(sorted(_dt)) or "none") + " cols=" + ";".join("%s(%s)" % (t, ",".join(r[1] for r in _c.execute("pragma table_info(%s)" % t))) for t in sorted(_dt)[:3]))
