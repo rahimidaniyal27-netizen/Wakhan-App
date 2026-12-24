@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 7
+MINI_REV = 8
 import asyncio
 import html
 import json
@@ -52,6 +52,8 @@ MODEL = [
         ("welcome", "t", "خوش‌آمد", "", 1),
         ("welcome_text", "x", "متن خوش‌آمد", "{name} و {group} جای نام می‌نشینند", ""),
         ("welcome_tools", "W", "عکس و آزمایش خوش‌آمد", "عکس: در گروپ روی عکس ریپلای کن و بنویس «تنظیم عکس خوش‌آمد»", None),
+        ("sched", "D", "پیام زمان‌بندی‌شده", "هر روز سر همان ساعت به وقت شهر گروپ؛ تا 5 پیام", None),
+        ("ad", "x", "متن تبلیغ گروپ", "با دستور «تبلیغ» نشان داده می‌شود", ""),
     ]),
     ("spam", "ضد اسپم و قفل‌ها", "lock", [
         ("flood", "t", "ضد فلود", "", 1),
@@ -340,6 +342,9 @@ async def api_group(req):
                 d["max"] = _reply_max()
             elif typ == "W":
                 d["photo"] = bool(_welcome_photo_key(s))
+            elif typ == "D":
+                d["rows"] = [{"i": i, "h": int(x.get("h", 0)), "m": int(x.get("m", 0)), "t": re.sub(r"<[^>]+>", "", str(x.get("t", "")))[:300]} for i, x in enumerate(s.get("sched") or []) if isinstance(x, dict)]
+                d["max"] = 5
             elif typ == "K":
                 try:
                     import wbetray
@@ -427,6 +432,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "st_tool_orders": "پرداخت‌ها", "st_tool_assist": "دستیارها", "o_new": "در انتظار", "o_done": "انجام‌شده", "o_all": "همه", "o_none": "پرداختی نیست", "o_approve": "تأیید و شارژ", "o_reject": "رد", "o_buyer": "خریدار", "o_age": "{h} ساعت پیش",
       "o_manual": "انتقال دستی", "o_auto": "خودکار", "o_porn": "با پورن", "o_promo": "کد", "o_hint": "پرداخت‌های دستی (افغانی / کارت) را بعد از دیدن رسید تأیید کن؛ استارز خودکار است",
       "a_add": "افزودن دستیار", "a_ref": "آیدی عددی یا @یوزرنیم", "a_remove": "برداشتن", "a_none": "دستیاری نیست", "a_hint": "دستیار همهٔ گروپ‌ها را می‌بیند و داخل‌شان کار می‌کند؛ کریدیت، پرداخت و پیام همگانی فقط با تو", "e_not_found": "پیدا نشد؛ باید قبلاً با ربات چت کرده باشد",
+      "sc_time": "ساعت (مثلاً 09:00)", "sc_text": "متن پیام", "sc_add": "افزودن", "sc_full": "سقف 5 پیام پر است", "sc_none": "پیامی تنظیم نشده", "e_bad_time": "ساعت را مثل 09:00 بنویس", "e_no_text": "متن را بنویس", "e_full": "سقف پر است",
       "h_uptime": "روشن از", "h_hours": "{h} ساعت", "h_db": "دیتابیس", "h_ai": "کلید AI", "h_yes": "آماده", "h_no": "نیست", "h_acts": "کار 24 ساعت", "h_pending": "ورود منتظر", "h_reports": "گزارش باز", "h_stale": "پشتیبان کهنه", "h_rss": "حافظه", "h_i18n": "ترجمه‌های ذخیره", "health_ok": "همه چیز سر جایش است", "health_bad": "{n} مورد نیاز به توجه", "fix": "درست کن", "m_1h": "1 ساعت", "m_24h": "24 ساعت", "m_7d": "7 روز", "m_0": "دائم", "protected_u": "روی این شخص نمی‌شود کاری کرد", "done": "انجام شد", "sure": "مطمئنی؟", "role_developer": "سازندهٔ ربات", "role_assistant": "دستیار سازنده", "role_owner": "مالک گروپ", "role_senior": "ارشد", "role_admin": "ادمین", "role_member": "عضو"}
 
 
@@ -1444,6 +1450,49 @@ async def api_backup_act(req):
     return J({"ok": False, "error": "bad_action"}, 400)
 
 
+# ---------------- api: scheduled daily messages (s["sched"], same shape as the bot's «پیام روزانه») ----------------
+SCHED_MAX = 5
+
+
+async def api_sched(req):
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    if "settings" not in rights and role not in ("developer", "owner", "assistant"):
+        raise web.HTTPForbidden()
+    try:
+        d = await req.json()
+        act = str(d.get("action"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    s = g["s"]
+    lst = [x for x in (s.get("sched") or []) if isinstance(x, dict)]
+    if act == "add":
+        mt = re.fullmatch(r"\s*(\d{1,2})[:.](\d{2})\s*", str(d.get("time") or ""))
+        if not mt:
+            return J({"ok": False, "error": "bad_time"}, 400)
+        h_, m_ = int(mt.group(1)) % 24, int(mt.group(2)) % 60
+        text = re.sub(r"<(?!/?(b|i|u)>)[^>]*>", "", str(d.get("text") or "")).strip()[:1000]
+        if not text:
+            return J({"ok": False, "error": "no_text"}, 400)
+        if len(lst) >= SCHED_MAX:
+            return J({"ok": False, "error": "full"}, 400)
+        lst.append({"h": h_, "m": m_, "t": text, "last": ""})
+        P._apply(cid, u["id"], "پیام روزانه %02d:%02d افزوده شد" % (h_, m_), lambda s_: s_.__setitem__("sched", lst))
+    elif act == "del":
+        try:
+            i = int(d.get("i"))
+        except Exception:
+            raise web.HTTPBadRequest()
+        if not (0 <= i < len(lst)):
+            return J({"ok": False, "error": "gone"}, 400)
+        x = lst.pop(i)
+        P._apply(cid, u["id"], "پیام روزانه %02d:%02d پاک شد" % (int(x.get("h", 0)), int(x.get("m", 0))), lambda s_: s_.__setitem__("sched", lst))
+    else:
+        return J({"ok": False, "error": "bad_action"}, 400)
+    return J({"ok": True, "rows": [{"i": i, "h": int(x.get("h", 0)), "m": int(x.get("m", 0)), "t": re.sub(r"<[^>]+>", "", str(x.get("t", "")))[:300]} for i, x in enumerate(lst)]})
+
+
 # ---------------- api: welcome tools ----------------
 WELCOME_PHOTO_KEYS = ("welcome_photo", "welcome_pic", "w_photo", "welcome_img", "welcome_media")
 
@@ -2132,7 +2181,7 @@ async def api_staff_bcast(req):
 
 
 # ---------------- api: set ----------------
-TEXT_KEYS = {"welcome_text": 500, "words": 2000}
+TEXT_KEYS = {"welcome_text": 500, "words": 2000, "ad": 600}
 
 
 async def api_set(req):
@@ -2184,7 +2233,7 @@ async def api_set(req):
             return J({"ok": False, "error": "bad_value"}, 400)
         P._apply(cid, uid, "قفل %s: %s" % (P.LK_FA[lk], P.ST_FA[st]), lambda s_: P.set_lock(s_, lk, st))
         return J({"ok": True, "v": st})
-    if spec is None or spec[1] in ("A", "S", "R", "M", "W", "K"):
+    if spec is None or spec[1] in ("A", "S", "R", "M", "W", "K", "D"):
         return J({"ok": False, "error": "bad_key"}, 400)
     typ, label, default = spec[1], spec[2], spec[4]
     if k == "join_mode":
@@ -2471,6 +2520,7 @@ def install(app, wglobals):
     app.router.add_get("/wk/api/s/g/{cid}/backup", api_backup)
     app.router.add_post("/wk/api/s/g/{cid}/backup", api_backup_act)
     app.router.add_post("/wk/api/s/g/{cid}/welcome", api_welcome)
+    app.router.add_post("/wk/api/s/g/{cid}/sched", api_sched)
     app.router.add_get("/wk/api/s/staff/overview", api_staff_overview)
     app.router.add_get("/wk/api/s/staff/groups", api_staff_groups)
     app.router.add_post("/wk/api/s/staff/group", api_staff_group_act)

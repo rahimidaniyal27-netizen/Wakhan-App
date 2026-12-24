@@ -333,6 +333,18 @@ async function memLoad(uid, q) {
   x += '</div><div class="chips" style="padding:0 2px 10px"><span class="btn3" onclick="openTimeline(' + m.uid + ')">' + h(T("timeline")) + ' · ' + h(m.name) + '</span></div>';
   $("mbox").innerHTML = x;
 }
+function schedHtml(it) {
+  let x = '<div class="row" style="min-height:40px"><div class="lbl">' + h(it.label) + '<small>' + h(it.hint) + '</small></div><span class="pill ' + (it.rows.length ? "ok" : "w") + '">' + it.rows.length + '/' + it.max + '</span></div>';
+  x += it.rows.length ? it.rows.map(r => '<div class="li"><div class="gt"><b><span dir="ltr">' + String(r.h).padStart(2, "0") + ':' + String(r.m).padStart(2, "0") + '</span></b><small>' + h(r.t.slice(0, 120)) + '</small></div>' + (G.can_edit ? '<span class="btn3" onclick="schedAct(this,{action:\'del\',i:' + r.i + '})">' + I("trash") + '</span>' : '') + '</div>').join("") : '<div class="note">' + h(T("sc_none")) + '</div>';
+  if (G.can_edit && it.rows.length < it.max) x += '<div class="form"><input id="sc-time" type="time" placeholder="' + h(T("sc_time")) + '" style="direction:ltr;text-align:right"><textarea id="sc-text" rows="2" placeholder="' + h(T("sc_text")) + '"></textarea><div class="act"><span></span><span class="btn2" onclick="schedAct(this,{action:\'add\',time:$(\'sc-time\').value,text:$(\'sc-text\').value})">' + h(T("sc_add")) + '</span></div></div>';
+  return x;
+}
+async function schedAct(el, body) {
+  if (body.action === "add" && (!body.time || !body.text.trim())) { toast(T("e_bad_time")); return; }
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/sched", body); if (r.ok) { toast(T("saved")); G = null; PENDING_SEC = "join"; await loadGroup(); return; } toast(T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error)); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
 async function welcomeAct(el, act) {
   haptic(); el.classList.add("busy");
   try { const r = await api("/wk/api/s/g/" + CID + "/welcome", {action: act}); if (r.ok) { toast(act === "test" ? T("wl_sent") : T("saved")); if (act !== "test") { G = null; PENDING_SEC = "join"; await loadGroup(); return; } } else toast(r.error || T("fail")); } catch (e) { toast(T("fail")); }
@@ -576,6 +588,7 @@ function item(it) {
   if (it.t === "R") return repliesHtml(it);
   if (it.t === "S") return logHtml(it, lbl);
   if (it.t === "W") return '<div class="row">' + lbl + '<span class="pill ' + (it.photo ? "ok" : "w") + '">' + h(it.photo ? T("wl_photo_on") : T("wl_photo_off")) + '</span></div>' + (G.can_edit ? '<div class="chips" style="padding:0 0 8px"><span class="btn2" onclick="welcomeAct(this,\'test\')">' + h(T("wl_test")) + '</span><span class="btn3" onclick="welcomeAct(this,\'default\')">' + h(T("wl_default")) + '</span>' + (it.photo ? '<span class="chip danger" onclick="welcomeAct(this,\'photo_off\')">' + h(T("wl_photo_del")) + '</span>' : '') + '</div>' : '');
+  if (it.t === "D") return schedHtml(it);
   if (it.t === "K") return '<div class="row">' + lbl + '<span class="btn3" onclick="openBackup()">' + h(T("open")) + '</span></div>' + (it.age_h != null ? '<div class="note" style="padding-top:0">' + h(T("bk_age", {h: it.age_h})) + '</div>' : '');
   if (it.t === "AX") return it.admins.map(a => '<div class="ad"><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"))) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + '</div>').join("") + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
   if (it.t === "S") return '<div class="row">' + lbl + '<span class="pill ' + (it.v ? "ok" : "w") + '">' + h(it.text) + '</span></div>';
