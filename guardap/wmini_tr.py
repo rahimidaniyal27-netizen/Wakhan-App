@@ -1,0 +1,622 @@
+"""Fixed Pashto / English wording of the mini app, so changing the language is instant (no online translation of our own buttons).
+UI: key|ps|en for wmini.UI. LAB: Dari text|ps|en for every other label ("#" stands for a number)."""
+import re
+
+_UI = """
+home|کور|Home
+protect|ساتنه|Protection
+sub|ګډون|Plan
+games|لوبې|Games
+my_groups|زما ګروپونه|My groups
+shortcuts|لنډې لارې|Shortcuts
+ok|روغ|Healthy
+rights|لاسرسی غواړي|Needs access
+renew|نوی کړه|Renew
+saved|خوندي شو|Saved
+fail|خوندي نه شو|Not saved
+no_edit|یوازې مالک او مشر بدلون راوړي؛ ته یې یوازې لیدلی شې.|Only the owner and seniors can change this; you can view it.
+removed|نن پاک شوي|Removed today
+tabchi|تبچي|Spam bots
+abm|د خیانت خبرتیا|Betrayal alerts
+safe|خوندي اډمین|Safe admins
+calm|هر څه آرام دي|All calm
+today|نن {r} پیغامونه پاک، {t} تبچي ونیول شول، {a} د خیانت خبرتیاوې|Today: {r} messages removed, {t} spam bots caught, {a} betrayal alerts
+stats|د 7 ورځو شمېرې|7-day stats
+msgs|پیغامونه|Messages
+joins|ننوتل|Joins
+del|پاک شوي|Removed
+safe_l|خوندي|Safe
+manual_l|لاسي|manual
+owner_l|مالک|Owner
+senior_l|مشر|Senior
+manual_hint|لاسي اډمین بوټ د خیانت پر مهال نه شي لرې کولی؛ په ټیلیګرام کې یې اډمیني واخله چې «ادمین امن کن» راشي.|The bot cannot demote a manually added admin during a betrayal; remove their admin role in Telegram so “ادمین امن کن” appears.
+promote_hint|نوی اډمین: په ګروپ کې یې پیغام ته ځواب ورکړه او ولیکه «ترفیع»|New admin: reply to their message in the group and write «ترفیع»
+link|د غوښتنې لینک|Join request link
+copy|کاپي|Copy
+copied|کاپي شو|Copied
+sub_until|فعال تر|Until
+sub_off|ګډون پای ته رسېدلی|Plan expired
+sub_wait|د واخان د تایید په تمه|Waiting for Wakhan approval
+days|ورځې|days
+buy|اخیستل او نوي کول|Buy or renew
+sub_hint|اخیستل د واخان د تادیې په پاڼه کې کېږي|Purchases are made on the Wakhan payment page
+open_games|لوبې پرانیزه|Open games
+old_more|چټونه او پروفایل|Chats and profile
+old_more_h|شخصي چټونه، پروفایل او مډالونه|Private chats, profile and medals
+back|شاته|Back
+loading|بارېږي…|Loading…
+retry|بیا هڅه|Try again
+auth|دا پاڼه یوازې له ټیلیګرام څخه پرانیستل کېږي|This page opens only inside Telegram
+none|لا تر اوسه هېڅ ګروپ نه لرې. بوټ خپل ګروپ ته ورزیات او اډمین یې کړه.|No groups yet. Add the bot to your group and make it an admin.
+save_text|خوندي کړه|Save
+porn_on|د پورن ضد فعال|Anti-porn on
+porn_off|د پورن ضد بند|Anti-porn off
+all_calm|آرام|Calm
+week|تېرې 7 ورځې|Last 7 days
+locks|قلفونه|Locks
+locks_hint|22 قلفونه · 5 حالتونه|22 locks · 5 modes
+admins|اډمینان|Admins
+attention|نن مو کار درلود|Busy today
+custom|خپل تنظیم|Custom setup
+rights_hint|پر هر حق ټک ووهه چې پرانیستل یا بند شي|Tap a right to turn it on or off
+r_ban|بن|Ban
+r_mute|چوپتیا|Mute
+rq_mute|1 ساعت چوپتیا|Mute 1 hour
+r_warn|خبرداری|Warn
+r_purge|پاکول|Purge
+r_settings|تنظیمات|Settings
+r_special|ځانګړی|Special
+r_pin|ټومبل|Pin
+r_locks|قلفونه|Locks
+r_tag|ټګ|Tag
+demote|له اډمینۍ لرې کول|Demote
+demote_q|دا اډمین لرې شي؟|Demote this admin?
+e_protected|پر جوړوونکي او مرستیالانو نه کېږي|Not possible for the developer and assistants
+e_owner_only|یوازې د ګروپ مالک یې کولی شي|Only the group owner can do this
+e_not_admin|دا کس نور اډمین نه دی|This person is no longer an admin
+e_not_bot_promoted|یوازې هغه اډمین لرې کېږي چې بوټ ټاکلی وي|Only admins promoted by the bot can be demoted
+empty_list|خالي|Empty
+left_h|{h} ساعته پاتې|{h} hours left
+mute_l|چوپ شوی|Muted
+ban_l|بن|Banned
+free|خلاص یې کړه|Release
+freed|خلاص شو|Released
+mode_any|د پیغام هر ځای|Anywhere in the message
+media_reply|رسنیز ځواب|Media reply
+rp_key|کلمه (لکه: قوانین)|Word (e.g. rules)
+rp_ans|ځواب — څو ځوابونه په | بېل کړه|Answer — separate several with |
+rp_add|ځواب زیات کړه|Add reply
+rp_need|کلمه او ځواب ولیکه|Write the word and the answer
+deleted|پاک شو|Deleted
+e_short_key|کلمه باید لږ تر لږه 2 توري وي|The word needs at least 2 letters
+e_is_command|دا کلمه د بوټ امر دی|This word is a bot command
+e_full|حد پوره دی|Limit reached
+log_cats|څه دې ثبت شي|What to record
+log_change|چینل بدل کړه|Change channel
+log_off|چینل پرې کړه|Disconnect channel
+log_off_q|د لاګ چینل پرې شي؟|Disconnect the log channel?
+log_pick|چینل وټاکه|Choose channel
+log_hint|د بوټ او مدیرانو هر کار ستا په شخصي چینل کې ثبتېږي؛ تڼۍ ووهه او د بوټ په شخصي چټ کې خپل چینل وټاکه|Everything the bot and admins do is recorded in your private channel; tap the button and pick your channel in the bot's chat
+help|لارښود|Help
+help_title|لارښود|Help
+help_sub|{n} امرونه|{n} commands
+help_search|امر ولیکه… لکه سکوت|Type a command… e.g. سکوت
+help_top|ډېر کارېدونکي|Most used
+help_none|امر ونه موندل شو|No command found
+help_copied|کاپي شو — په ګروپ کې یې ولېږه|Copied — send it in the group
+help_open_locks|د قلفونو تنظیمات|Lock settings
+help_of|د دې برخې لارښود|Help for this section
+help_hint|پر هر امر ټک ووهه چې بېلګې او اړین حق یې ووینې؛ د کاپي نښه امر کاپي کوي|Tap a command to see examples and the right it needs; the copy icon copies it
+help_ex|بېلګې|Examples
+help_syn|هم‌مانا|Same meaning
+help_reply|ځواب|Reply
+help_all|ټول|All
+help_more|ټول {t}|All {t}
+help_results|{n} پایلې|{n} results
+help_sub_tab|د ګډون برخه|Plan tab
+help_cmds|{n} امرونه|{n} commands
+timeline|مهال لیک|Timeline
+timeline_hint|د بوټ او مدیرانو هر کار|Everything the bot and admins did
+queue|د کتنې کتار|Review queue
+queue_hint|ستا پرېکړې ته په تمه|Waiting for you
+member|غړی|Member
+member_hint|لټون او د غړي کارت|Search and member card
+tl_all|ټول|All
+tl_more|زاړه|Older
+tl_empty|په دې موده کې هېڅ ثبت شوي نه دي|Nothing recorded in this period
+undo|بېرته|Undo
+undone|بېرته شو|Undone
+q_joins|د ننوتلو غوښتنې|Join requests
+q_reports|د غړو راپورونه|Member reports
+q_cases|د خیانت ضد|Anti-betrayal
+q_vision|هایپر ویژن — شکمن|Hyper Vision — suspicious
+v_del|پاک یې کړه|Delete
+v_ok|روغ دی|It is fine
+v_conf|ډاډ|Confidence
+vs_cards|د کتنې کارت|Review cards
+vs_removed|پخپله پاک|Auto-removed
+vs_right|سم و|Correct
+vs_wrong|غلط و|Wrong
+vs_pending|پرېکړې ته په تمه|awaiting decision
+vs_empty|په تېرو 7 ورځو کې څه نه وو|Nothing in the last 7 days
+q_empty|کتار خالي دی — هېڅ درته په تمه نه دي|The queue is empty — nothing is waiting for you
+approve|تایید|Approve
+decline|رد|Decline
+decline_ban|رد او بن|Decline and ban
+r_del|پاک|Delete
+r_ignore|پرېږده|Ignore
+r_false|بې‌ځایه راپور|False report
+reporters|{n} کسانو راپور ورکړ|Reported by {n}
+open_msg|پیغام وګوره|View message
+c_soft|خبرتیا|Alert
+c_hard|پخپله لرې کول|Auto-demoted
+c_kind_mute|ډله‌ییزه چوپتیا|Mass mute
+c_kind_ban|ډله‌ییز بن|Mass ban
+c_kind_kick|ډله‌ییز ایستل|Mass kick
+c_ok|کار یې سم دی|Their action is fine
+c_dm|لرې یې کړه|Demote them
+c_un|بنونه بېرته کړه|Undo the bans
+c_un_mute|چوپتیاوې بېرته کړه|Undo the mutes
+no_user|بې یوزرنېم|No username
+mem_search|عددي آی‌ډي، @یوزرنېم یا نوم|Numeric ID, @username or name
+mem_none|څوک ونه موندل شو|Nobody found
+mem_pick|کوم یو؟|Which one?
+mem_msgs|پیغامونه 7 / 30 ورځې|Messages 7 / 30 days
+mem_warns|خبرداري|Warnings
+mem_xp|نمرې|Points
+mem_joined|غړی له|Member since
+mem_viol|تېرې 30 ورځې|Last 30 days
+v_porn|پورن|Porn
+v_lock|قلف|Lock
+v_word|کلمه|Word
+v_flood|فلوډ|Flood
+v_warn|خبرداری|Warning
+v_mute|چوپتیا|Mute
+v_ban|بن|Ban
+st_member|غړی|Member
+st_restricted|چوپ شوی|Muted
+st_kicked|بن|Banned
+st_left|وتلی|Left
+st_administrator|اډمین|Admin
+st_creator|مالک|Owner
+st_unknown|نامعلوم|Unknown
+shield_hits|په {n} نورو ګروپونو کې نیول شوی|Caught in {n} other groups
+gban_on|په تور لېست کې|Blacklisted
+act_mute|چوپ کړه|Mute
+act_unmute|چوپتیا لرې کړه|Unmute
+act_ban|بن|Ban
+act_unban|بن لرې کړه|Unban
+act_kick|وباسه|Kick
+act_warn|خبرداری|Warn
+act_unwarn|خبرداری لرې کړه|Remove warning
+mute_for|موده|Duration
+search|لټون|Search
+stats30|شمېرې|Stats
+stats_hint|30 ورځې · بهیر او فعالان|30 days · trend and top members
+vs_prev|د تېرو {d} ورځو په پرتله|vs previous {d} days
+best_hour|تر ټولو ګڼه ساعت|Busiest hour
+best_day|تر ټولو ګڼه ورځ|Busiest day
+rate|په هرو 1000 پیغامونو کې پاک شوي|Removed per 1000 messages
+hours|د فعالیت ساعتونه|Active hours
+top|تر ټولو فعال|Most active
+viol|سرغړونې په ډول|Violations by type
+v_tabchi|تبچي|Spam bots
+d7|7 ورځې|7 days
+d30|30 ورځې|30 days
+d90|90 ورځې|90 days
+no_data|لا معلومات نشته|No data yet
+backup|د ګروپ بک‌اپ|Group backup
+backup_hint|نوم، انځور، اجازې، اډمینان، ټومبل شوي|Name, photo, permissions, admins, pin
+bk_none|بک‌اپ نشته|No backup
+bk_take|نوی بک‌اپ واخله|Take a new backup
+bk_taken|بک‌اپ واخیستل شو|Backup taken
+bk_same|هر څه له بک‌اپ سره یو شان دي|Everything matches the backup
+bk_diff|له اوس سره توپیر|Different from now
+bk_restore|بېرته راوړل|Restore
+bk_all|ټول بېرته راوړه|Restore all
+bk_auto|هره ورځ پخپله نوی کېږي؛ وروستي 3 ساتل کېږي|Refreshed automatically every day; the last 3 are kept
+bk_with_photo|له انځور سره|With photo
+bk_no_photo|بې انځوره|No photo
+bk_admins|{n} اډمینان|{n} admins
+wl_test|ښه‌راغلاست وازمویه|Test welcome
+wl_default|اصلي متن|Default text
+wl_photo_on|د ښه‌راغلاست انځور ټاکل شوی|Welcome photo is set
+wl_photo_off|بې انځوره|No photo
+wl_photo_del|انځور پاک کړه|Remove photo
+wl_sent|ګروپ ته ولېږل شو|Sent to the group
+health|د ګروپ روغتیا|Group health
+bk_age|وروستی بک‌اپ {h} ساعته مخکې|Last backup {h} hours ago
+open|پرانیزه|Open
+staff|ستاد|Staff
+st_title|د واخان ستاد|Wakhan staff
+st_groups|ګروپونه|Groups
+st_active|فعال|Active
+st_exp7|پای ته نږدې|Ending soon
+st_expired|پای ته رسېدلي|Expired
+st_new7|نوي (7 ورځې)|New (7 days)
+st_today|نن په ټولو ګروپونو کې|Today in all groups
+st_msgs|د نن پیغامونه|Messages today
+st_queue|د کتنې په کتار کې|In review queue
+st_rev|عاید|Revenue
+st_rev_today|نن|Today
+st_rev_7|7 ورځې|7 days
+st_rev_30|30 ورځې|30 days
+st_rev_n|{n} تادیې|{n} payments
+st_tool_groups|ګروپونه|Groups
+st_tool_bcast|ټولیز پیغام|Broadcast
+st_tool_feed|ژوندی فیډ|Live feed
+st_tool_user|کاروونکی|User
+st_tool_health|د بوټ روغتیا|Bot health
+f_all|ټول|All
+f_live|فعال|Active
+f_exp7|پای ته نږدې|Ending soon
+f_expired|پای ته رسېدلي|Expired
+g_days|{n} ورځې|{n} days
+g_expired|پای ته رسېدلی|Expired
+g_msgs|نن {n} پیغامونه|{n} messages today
+g_last|وروستی کار|Last activity
+g_open|تنظیمات|Settings
+g_credit|کرېډیټ|Credit
+g_leave|بوټ وباسه|Remove bot
+g_leave_q|بوټ له دې ګروپه ووځي؟|Make the bot leave this group?
+credited|نوی شو|Extended
+dev_only|یوازې د بوټ جوړوونکی|Bot developer only
+bc_seg|چا ته|To whom
+bc_owners|مالکان (شخصي چټ)|Owners (private chat)
+bc_groups|په ګروپونو کې|Inside groups
+bc_active|فعال|Active
+bc_all|ټول|All
+bc_expired|پای ته رسېدلي|Expired
+bc_exp7|پای ته نږدې|Ending soon
+bc_text|د پیغام متن (b, i, a اجازه لري)|Message text (b, i, a allowed)
+bc_count|{n} منزلونه|{n} recipients
+bc_send|ولېږه|Send
+bc_sure|پیغام {n} منزلونو ته ولېږل شي؟|Send the message to {n} recipients?
+bc_cancel|لغوه|Cancel
+bc_running|لېږل کېږي|Sending
+bc_done|پای ته ورسېد|Finished
+bc_sent|لېږل شوي|Sent
+bc_failed|ناکام|Failed
+bc_skipped|پرېښودل شوي|Skipped
+bc_busy|بل لېږل روان دی|Another broadcast is running
+u_found_in|په دې ګروپونو کې لیدل شوی|Seen in these groups
+u_shield|نیول شوی (ډال)|Caught (shield)
+u_acts|د 30 ورځو سرغړونې|Violations in 30 days
+u_none|کاروونکی ونه موندل شو|No user found
+st_tool_orders|تادیې|Payments
+st_tool_assist|مرستیالان|Assistants
+o_new|په تمه|Pending
+o_done|بشپړ شوي|Completed
+o_all|ټول|All
+o_none|تادیه نشته|No payments
+o_approve|تایید او چارج|Approve and credit
+o_reject|رد|Reject
+o_buyer|پېرودونکی|Buyer
+o_age|{h} ساعته مخکې|{h} hours ago
+o_manual|لاسي لېږد|Manual transfer
+o_auto|پخپله|Automatic
+o_porn|له پورن ضد سره|With anti-porn
+o_promo|کوډ|Code
+o_hint|لاسي تادیې (افغانۍ / کارت) د رسید له لیدو وروسته تایید کړه؛ سټارز پخپله دی|Approve manual payments (Afghani / card) after seeing the receipt; Stars are automatic
+a_add|مرستیال زیات کړه|Add assistant
+a_ref|عددي آی‌ډي یا @یوزرنېم|Numeric ID or @username
+a_remove|لرې کول|Remove
+a_none|مرستیال نشته|No assistants
+a_hint|مرستیال ټول ګروپونه ویني او پکې کار کوي؛ کرېډیټ، تادیه او ټولیز پیغام یوازې ستا دي|Assistants see and manage all groups; credit, payments and broadcasts stay with you
+e_not_found|ونه موندل شو؛ باید مخکې یې له بوټ سره چټ کړی وي|Not found; they must have chatted with the bot before
+sc_time|د لېږلو وخت|Send time
+sc_text|د پیغام متن|Message text
+sc_add|زیات کړه|Add
+sc_full|د 5 پیغامونو حد پوره دی|The limit of 5 messages is reached
+sc_none|پیغام نه دی ټاکل شوی|No messages scheduled
+e_bad_time|وخت لکه 09:00 ولیکه|Write the time like 09:00
+e_no_text|متن ولیکه|Write the text
+st_tool_black|تور لېست|Blacklist
+bl_gban|تور لېست|Blacklist
+bl_tabchi|تبچي|Spam bots
+bl_add|زیات کړه|Add
+bl_reason|دلیل (اختیاري)|Reason (optional)
+bl_ban_now|همدا اوس په فعالو ګروپونو کې هم بن شي|Also ban in active groups right now
+bl_remove|لرې کول|Remove
+bl_none|خالي|Empty
+bl_hint_gban|څوک چې دلته وي، د واخان په ټولو ګروپونو کې د ننوتلو یا پیغام پر مهال بنېږي|Anyone listed here is banned in all Wakhan groups when they join or write
+bl_hint_tabchi|د تبچي ضد نیول شوي؛ لرې کول = په هر ځای کې خلاص|Caught by anti-spam-bot; removing = free everywhere
+bl_until|{d} ورځې|{d} days
+bl_by|له خوا|by
+bl_not_effective|ثبت شو؛ تر 2 دقیقو پورې په ټولو ګروپونو کې پلي کېږي|Recorded; takes effect in all groups within 2 minutes
+bl_banned_n|په {n} ګروپونو کې بن شو|Banned in {n} groups
+h_uptime|روښانه له|Up since
+h_hours|{h} ساعته|{h} hours
+h_db|ډیټابېس|Database
+h_ai|د AI کیلي|AI key
+h_yes|چمتو|Ready
+h_no|نشته|Missing
+h_acts|د 24 ساعتو کارونه|Actions in 24 hours
+h_pending|په تمه ننوتل|Pending joins
+h_reports|خلاص راپورونه|Open reports
+h_stale|زوړ بک‌اپ|Stale backups
+h_rss|حافظه|Memory
+h_i18n|خوندي ژباړې|Saved translations
+health_ok|هر څه پر خپل ځای دي|Everything is in place
+health_bad|{n} موارد پاملرنه غواړي|{n} items need attention
+fix|سم یې کړه|Fix
+m_1h|1 ساعت|1 hour
+m_24h|24 ساعته|24 hours
+m_7d|7 ورځې|7 days
+m_0|تل|Forever
+protected_u|پر دې کس څه نه شي کېدای|Nothing can be done to this person
+done|وشو|Done
+sure|ډاډه یې؟|Are you sure?
+role_developer|د بوټ جوړوونکی|Bot developer
+role_assistant|د جوړوونکي مرستیال|Developer's assistant
+role_owner|د ګروپ مالک|Group owner
+role_senior|مشر|Senior
+role_admin|اډمین|Admin
+role_member|غړی|Member
+app_name|واخان محافظ|Wakhan Guard
+hello|سلام {n} · {g} ګروپونه|Hi {n} · {g} groups
+err|تېروتنه|Error
+app_lang|د اپ ژبه|App language
+"""
+
+_LAB = """
+حالت سریع|چټک حالت|Quick setup
+پیش‌تنظیم|چمتو تنظیم|Preset
+همهٔ قفل‌ها و محافظت‌ها را یک‌جا تنظیم می‌کند|ټول قلفونه او ساتنې په یو ځل تنظیموي|Sets all locks and protections at once
+آرام|آرام|Calm
+معمولی|عادي|Normal
+باز|خلاص|Open
+ضد پورن|د پورن ضد|Anti-porn
+عکس، ویدیو، گیف، استیکر، متن و لینک|انځور، ویډیو، ګیف، سټیکر، متن او لینک|Photos, videos, GIFs, stickers, text and links
+حساسیت|حساسیت|Sensitivity
+ملایم|نرم|Mild
+سخت‌گیر|سخت|Strict
+مجازات|سزا|Punishment
+پاک|پاک|Delete
+اخطار|خبرداری|Warn
+سکوت|چوپتیا|Mute
+بن|بن|Ban
+فیلتر متن پورن|د پورن متن فلټر|Porn text filter
+ضد خشونت و خون|د تاوتریخوالي او وینې ضد|Anti-violence and gore
+بررسی کانال لینک‌ها|د لینک چینلونو کتنه|Check linked channels
+لینک کانال پورن پاک می‌شود، حتی وقتی لینک آزاد است|د پورن چینل لینک پاکېږي، حتی که لینک خلاص وي|Links to porn channels are removed even when links are allowed
+هایپر ویژن|هایپر ویژن|Hyper Vision
+خون، خشونت، مواد، اسلحه و… در عکس، ویدیو، گیف و استیکر — روی خود سرور. «پاک+مجازات» = همان مجازات ضد پورن|وینه، تاوتریخوالی، مخدره توکي، وسله او… په انځور، ویډیو، ګیف او سټیکر کې — پر خپل سرور. «پاک+سزا» = د پورن ضد هماغه سزا|Blood, violence, drugs, weapons and more in photos, videos, GIFs and stickers — on our own server. “Delete+punish” uses the anti-porn punishment
+خون و جسد|وینه او مړي|Blood and bodies
+بررسی|کتنه|Review
+پاک+مجازات|پاک+سزا|Delete+punish
+خاموش|بند|Off
+روشن|فعال|On
+خشونت و نزاع|تاوتریخوالی او جګړه|Violence and fights
+خشونت|تاوتریخوالی|Violence
+مواد مخدر|مخدره توکي|Drugs
+چرس، تریاک، هیروئین، شیشه، سرنگ — نه سیگار و چلم|چرس، تریاک، هیرویین، شیشه، ستن — سګرټ او چیلم نه|Hashish, opium, heroin, meth, syringes — not cigarettes or hookah
+خشونت علیه کودک|د ماشوم پر وړاندې تاوتریخوالی|Violence against children
+محتوای جنسی کودک|د ماشوم جنسي محتوا|Child sexual content
+محتوای جنسی کودک همیشه پاک و بن می‌شود، با هشدار به مالک|د ماشوم جنسي محتوا تل پاک او بنېږي، مالک ته خبرتیا ځي|Child sexual content is always deleted and banned, with an alert to the owner
+آزار حیوان|د څارویو ځورول|Animal cruelty
+اول «بررسی» بماند تا دقتش روی گروپ تو معلوم شود|لومړی دې «کتنه» وي چې ستا په ګروپ کې یې دقت څرګند شي|Keep it on “Review” first to see how accurate it is in your group
+اسلحه|وسله|Weapons
+گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»|د ښکار او نظامي ګروپونه: «کتنه» یا «بند»|Hunting and military groups: “Review” or “Off”
+نماد نفرت و تروریستی|د کرکې او ترهګرۍ نښې|Hate and terror symbols
+نماد نفرت|د کرکې نښه|Hate symbols
+صلیب شکسته، پرچم داعش، KKK|سواستیکا، د داعش بیرغ، KKK|Swastika, ISIS flag, KKK
+خودآزاری|ځان ځورونه|Self-harm
+بی‌سروصدا پاک می‌شود|بې غږه پاکېږي|Removed quietly
+کارنامهٔ 7 روز|د 7 ورځو کارنامه|7-day record
+ادمین‌ها و خیانت|اډمینان او خیانت|Admins and betrayal
+ضد خیانت|د خیانت ضد|Anti-betrayal
+اخراج یا سکوت دسته‌جمعی: اول هشدار به مالک، بعد عزل|ډله‌ییز ایستل یا چوپتیا: لومړی مالک ته خبرتیا، بیا لرې کول|Mass kicks or mutes: first an alert to the owner, then demotion
+حد هشدار|د خبرتیا حد|Alert limit
+نفر در 1 دقیقه|کسان په 1 دقیقه کې|people in 1 minute
+حد عزل|د لرې کولو حد|Demotion limit
+نفر در 3 دقیقه|کسان په 3 دقیقو کې|people in 3 minutes
+قفل نام و عکس گروپ|د ګروپ د نوم او انځور قلف|Lock group name and photo
+ادمینی عوض کند، ربات خودش از پشتیبان برمی‌گرداند|که اډمین یې بدل کړي، بوټ یې پخپله له بک‌اپه بېرته راوړي|If an admin changes them, the bot restores them from the backup
+ادمین‌های گروپ|د ګروپ اډمینان|Group admins
+پشتیبان گروپ|د ګروپ بک‌اپ|Group backup
+نام، عکس، اجازه‌ها، ادمین‌ها، سنجاق — هر روز خودکار|نوم، انځور، اجازې، اډمینان، ټومبل شوي — هره ورځ پخپله|Name, photo, permissions, admins, pin — automatic every day
+ورود اعضا|د غړو ننوتل|New members
+ورود با تأیید|په تایید ننوتل|Join approval
+لینک گروپ درخواستی می‌شود|د ګروپ لینک په غوښتنه کېږي|The group link becomes request-only
+کپچا|کپچا|Captcha
+دستی|لاسي|Manual
+کپچای ورود|د ننوتلو کپچا|Join captcha
+در خود گروپ، بعد از ورود|په خپله ګروپ کې، له ننوتلو وروسته|In the group, after joining
+ضد حمله|د برید ضد|Anti-raid
+ورود دسته‌جمعی → قفل 10 دقیقه|ډله‌ییز ننوتل ← 10 دقیقې قلف|Mass joins → locked for 10 minutes
+سپر مشترک|ګډ ډال|Shared shield
+گرفته‌شده در گروپ‌های دیگر → خبر به مالک|په نورو ګروپونو کې نیول شوی ← مالک ته خبر|Caught in other groups → owner is told
+ضد تبچی|د تبچي ضد|Anti-spam-bot
+شیوهٔ ضد تبچی|د تبچي ضد طریقه|Spam-bot action
+خودکار|پخپله|Automatic
+فقط گزارش|یوازې راپور|Report only
+پایگاه جهانی اسپمرها|د سپمرانو نړیواله ډیټابېس|Global spammer database
+ورودی‌ها با پایگاه LolsBot چک می‌شوند؛ اسپمرِ شناخته‌شده همان دمِ در بن می‌شود|نوي غړي د LolsBot په ډیټابېس کې کتل کېږي؛ پېژندل شوی سپمر سمدستي بنېږي|New members are checked against LolsBot; known spammers are banned at the door
+ورود از پوشهٔ مشترک|له ګډې پوښې ننوتل|Joins from a shared folder
+تبچی‌ها با پوشهٔ چت یک‌جا وارد ده‌ها گروپ می‌شوند؛ امتیاز مشکوک می‌گیرند|تبچي د چټ پوښې له لارې په یو ځل لسګونو ګروپونو ته ننوځي؛ شکمنې نمرې اخلي|Spam bots join dozens of groups at once through chat folders; they get suspicion points
+ربات فقط با ادمین|بوټ یوازې د اډمین له خوا|Bots only by admins
+رباتی که عضو عادی اضافه کند حذف می‌شود|هغه بوټ چې عادي غړی یې زیات کړي لرې کېږي|Bots added by regular members are removed
+لینک رفرال ربات|د بوټ رېفرل لینک|Bot referral links
+t.me/…bot?start=… پاک + 10 دقیقه سکوت|t.me/…bot?start=… پاک + 10 دقیقې چوپتیا|t.me/…bot?start=… deleted + 10-minute mute
+اسپم ایموجی سفارشی|د ځانګړو ایموجیو سپم|Custom emoji spam
+10 ایموجی سفارشی و بیشتر در یک پیام پاک می‌شود|په یو پیغام کې 10 یا ډېر ځانګړي ایموجي پاکېږي|Messages with 10 or more custom emoji are deleted
+تبلیغ روی عکس|پر انځور اعلان|Ads on images
+متنِ نوشته‌شده روی عکس خوانده می‌شود؛ تبلیغِ تصویریِ تازه‌وارد مثل تبلیغ متنی امتیاز می‌گیرد|پر انځور لیکل شوی متن لوستل کېږي؛ د نوي غړي انځوریز اعلان د متني اعلان په شان نمرې اخلي|Text on images is read; a newcomer's image ad scores like a text ad
+لیست سیاه|تور لېست|Blacklist
+دورهٔ تازه‌وارد|د نوي غړي دوره|Newcomer period
+6 ساعت|6 ساعته|6 hours
+24 ساعت|24 ساعته|24 hours
+3 روز|3 ورځې|3 days
+تازه‌وارد: لینک بسته|نوی غړی: لینک بند|Newcomers: no links
+تازه‌وارد: فوروارد بسته|نوی غړی: فوروارډ بند|Newcomers: no forwards
+تازه‌وارد: رسانه بسته|نوی غړی: رسنۍ بندې|Newcomers: no media
+خوش‌آمد|ښه‌راغلاست|Welcome
+متن خوش‌آمد|د ښه‌راغلاست متن|Welcome text
+{name} و {group} جای نام می‌نشینند|{name} او {group} د نوم پر ځای راځي|{name} and {group} are replaced by the names
+عکس و آزمایش خوش‌آمد|د ښه‌راغلاست انځور او ازموینه|Welcome photo and test
+عکس: در گروپ روی عکس ریپلای کن و بنویس «تنظیم عکس خوش‌آمد»|انځور: په ګروپ کې انځور ته ځواب ورکړه او ولیکه «تنظیم عکس خوش‌آمد»|Photo: reply to a photo in the group and write «تنظیم عکس خوش‌آمد»
+پیام زمان‌بندی‌شده|مهالویش شوی پیغام|Scheduled messages
+هر روز سر همان ساعت به وقت شهر گروپ؛ تا 5 پیام|هره ورځ په هماغه وخت، د ګروپ د ښار په وخت؛ تر 5 پیغامونو|Every day at the same time in the group's city; up to 5 messages
+متن تبلیغ گروپ|د ګروپ د اعلان متن|Group ad text
+با دستور «تبلیغ» نشان داده می‌شود|د «تبلیغ» په امر ښودل کېږي|Shown by the command «تبلیغ»
+ضد اسپم و قفل‌ها|د سپم ضد او قلفونه|Anti-spam and locks
+ضد فلود|د فلوډ ضد|Anti-flood
+پیام|پیغام|messages
+در چند ثانیه|په څو ثانیو کې|Within
+ثانیه|ثانیې|seconds
+ضد فحش|د ښکنځلو ضد|Anti-swearing
+ضد مواد|د مخدره توکو ضد|Anti-drugs
+قفل‌ها|قلفونه|Locks
+هر قفل 5 حالت: آزاد، پاک، اخطار، سکوت، بن|هر قلف 5 حالتونه: خلاص، پاک، خبرداری، چوپتیا، بن|Each lock has 5 modes: allow, delete, warn, mute, ban
+کلمه‌های ممنوع|منع شوې کلمې|Banned words
+با ویرگول جدا کن|په کامه یې بېل کړه|Separate with commas
+اخطار و مجازات|خبرداری او سزا|Warnings and punishment
+سقف اخطار|د خبرداري حد|Warning limit
+در سقف|کله چې حد پوره شي|At the limit
+فقط پاک|یوازې پاک|Delete only
+مدت سکوت|د چوپتیا موده|Mute duration
+ساعت|ساعته|hours
+حالت‌ها|حالتونه|Modes
+حالت شبانه|د شپې حالت|Night mode
+پیام اعضای عادی پاک می‌شود|د عادي غړو پیغامونه پاکېږي|Messages of regular members are deleted
+از ساعت|له بجې|From
+وقت شهر گروپ|د ګروپ د ښار وخت|group city time
+تا ساعت|تر بجې|Until
+بازی و امتیاز|لوبې او نمرې|Games and points
+سرگرمی و بازی‌ها|ساتېري او لوبې|Fun and games
+بازی روز|د ورځې لوبه|Daily game
+هر شب سر همان ساعت یک «حدس کلمه» شروع می‌شود|هره شپه په هماغه وخت د کلمې د اټکل لوبه پیلېږي|A word-guessing game starts every night at that hour
+امتیاز فعالیت|د فعالیت نمرې|Activity points
+«رتبه» و «برترین‌ها»|«رتبه» او «برترین‌ها»|«رتبه» and «برترین‌ها»
+رای‌گیری بن|د بن رایه اخیستل|Ban vote
+اعضا با «رای بن» روی پیام کسی رای می‌دهند|غړي د یو چا پر پیغام په «رای بن» رایه ورکوي|Members vote by replying «رای بن» to someone's message
+رای لازم برای بن|د بن لپاره اړینې رایې|Votes needed to ban
+گزارش خودکار آمار|د شمېرو پخپله راپور|Automatic stats report
+جمعه‌ها 20:00 و اول هر ماه|جمعه 20:00 او د هرې میاشتې لومړۍ|Fridays 20:00 and the 1st of each month
+در گروپ|په ګروپ کې|In the group
+پیوی مالک|د مالک شخصي چټ|Owner's chat
+پاسخ خودکار|پخپله ځواب|Auto replies
+پاسخ‌ها|ځوابونه|Replies
+کلمه و جواب؛ چند جواب را با / جدا کن (تصادفی)|کلمه او ځواب؛ څو ځوابونه په / بېل کړه (تصادفي)|Word and answer; separate several answers with / (random)
+لیست سکوت و بن|د چوپتیا او بن لېست|Muted and banned
+لیست سکوت|د چوپتیا لېست|Muted members
+فقط سکوت‌هایی که واخان زده|یوازې هغه چوپتیاوې چې واخان کړې|Only mutes made by Wakhan
+لیست بن|د بن لېست|Banned members
+گزارش و لاگ|راپور او لاګ|Reports and log
+گزارش‌های اعضا|د غړو راپورونه|Member reports
+پیوی مدیران|د مدیرانو شخصي چټ|Admins' chats
+کانال لاگ|د لاګ چینل|Log channel
+زبان و شهر|ژبه او ښار|Language and city
+زبان ربات در این گروپ|په دې ګروپ کې د بوټ ژبه|Bot language in this group
+دری|دري|Dari
+پشتو|پښتو|Pashto
+شهرِ ساعت|د وخت ښار|Clock city
+آزاد|خلاص|Allow
+وصل نیست|نه دی نښتی|Not connected
+لینک|لینک|Links
+فوروارد|فوروارډ|Forwards
+تگ|ټګ|Mentions
+ربات|بوټ|Bots
+هشتگ|هشټګ|Hashtags
+اینلاین|انلاین|Inline
+کیبورد شیشه‌ای|شیشه‌یي تڼۍ|Buttons
+انگلیسی|انګلیسي|English
+ایموجی|ایموجي|Emoji
+ویرایش|سمون|Edits
+اسپم|سپم|Spam
+بازی|لوبې|Games
+عکس|انځور|Photos
+فیلم|ویډیو|Videos
+گیف|ګیف|GIFs
+استیکر|سټیکر|Stickers
+ویس|غږ|Voice
+آهنگ|سندره|Music
+فایل|فایل|Files
+مخاطب و مکان|اړیکه او ځای|Contact and location
+نظرسنجی|رایپوښتنه|Polls
+ورود و خروج|ننوتل او وتل|Joins and leaves
+کابل|کابل|Kabul
+تهران|تهران|Tehran
+دوشنبه|دوشنبه|Dushanbe
+استانبول|استانبول|Istanbul
+برلین|برلین|Berlin
+دبی|دوبۍ|Dubai
+لندن|لندن|London
+تورنتو|تورنټو|Toronto
+مدیریت|مدیریت|Management
+محافظت|ساتنه|Protection
+تنظیمات|تنظیمات|Settings
+ورود|ننوتل|Joins
+خروج|وتل|Leaves
+خالص|خالص|Net
+پاک‌شده|پاک شوي|Removed
+واخان ادمین نیست|واخان اډمین نه دی|Wakhan is not an admin
+هیچ محافظتی کار نمی‌کند؛ در تلگرام ربات را ادمین کن|هېڅ ساتنه کار نه کوي؛ په ټیلیګرام کې بوټ اډمین کړه|No protection works; make the bot an admin in Telegram
+حق‌های ربات کامل است|د بوټ حقونه بشپړ دي|The bot has all its rights
+در تلگرام: ادمین‌ها ← واخان ← حق‌ها|په ټیلیګرام کې: اډمینان ← واخان ← حقونه|In Telegram: Administrators → Wakhan → rights
+حذف پیام|پیغام پاکول|Delete messages
+بن و سکوت|بن او چوپتیا|Ban users
+دعوت با لینک|په لینک بلنه|Invite via link
+سنجاق|ټومبل|Pin messages
+افزودن ادمین|اډمین زیاتول|Add admins
+همهٔ ادمین‌ها امن‌اند|ټول اډمینان خوندي دي|All admins are safe
+# ادمین دستی|# لاسي اډمینان|# manual admins
+ربات نمی‌تواند هنگام خیانت عزلشان کند؛ از تلگرام ادمینی‌شان را بردار تا «ادمین امن کن» بیاید|بوټ یې د خیانت پر مهال نه شي لرې کولی؛ په ټیلیګرام کې یې اډمیني واخله چې «ادمین امن کن» راشي|The bot cannot demote them during a betrayal; remove their admin role in Telegram so «ادمین امن کن» appears
+اشتراک فعال · # روز|ګډون فعال · # ورځې|Plan active · # days
+اشتراک تمام شده|ګډون پای ته رسېدلی|Plan expired
+زودتر تمدید کن تا محافظت قطع نشود|ژر یې نوی کړه چې ساتنه پرې نه شي|Renew soon so protection does not stop
+ضد پورن روشن|د پورن ضد فعال|Anti-porn on
+ضد پورن خاموش است|د پورن ضد بند دی|Anti-porn is off
+ضد خیانت روشن|د خیانت ضد فعال|Anti-betrayal on
+ضد خیانت خاموش است|د خیانت ضد بند دی|Anti-betrayal is off
+کانال لاگ وصل است|د لاګ چینل نښتی دی|Log channel connected
+کانال لاگ وصل نیست|د لاګ چینل نه دی نښتی|Log channel not connected
+کارهای ربات و مدیران جایی ثبت نمی‌شود|د بوټ او مدیرانو کارونه چېرته نه ثبتېږي|Actions of the bot and admins are not recorded anywhere
+پشتیبان گروپ تازه است|د ګروپ بک‌اپ نوی دی|Group backup is fresh
+پشتیبان گروپ نیست|د ګروپ بک‌اپ نشته|No group backup
+پشتیبان کهنه است|بک‌اپ زوړ دی|The backup is old
+نام، عکس، ادمین‌ها و سنجاق را نگه می‌دارد|نوم، انځور، اډمینان او ټومبل شوي ساتي|Keeps the name, photo, admins and pin
+ورود کنترل می‌شود|ننوتل کنټرولېږي|Joining is controlled
+ورود بدون کپچا و بدون تأیید|بې کپچا او بې تاییده ننوتل|Joining without captcha or approval
+"""
+
+
+def _load():
+    ui = {"ps": {}, "en": {}}
+    lab = {"ps": {}, "en": {}}
+    for line in _UI.strip().split("\n"):
+        k, rest = line.split("|", 1)
+        if k == "rp_ans":                       # the only text that shows the separator itself
+            ui["ps"][k] = "ځواب — څو ځوابونه په | بېل کړه"
+            ui["en"][k] = "Answer — separate several with |"
+            continue
+        ui["ps"][k], ui["en"][k] = rest.split("|")
+    for line in _LAB.strip().split("\n"):
+        fa, ps, en = line.split("|")
+        if fa.startswith("کلمه و جواب؛"):
+            fa, ps, en = (x.replace(" / ", " | ") for x in (fa, ps, en))
+        lab["ps"][_key(fa)], lab["en"][_key(fa)] = ps, en
+    return ui, lab
+
+
+_NUM = re.compile(r"\d[\d:]*")
+
+
+def _key(text):
+    return _NUM.sub("#", text.strip())
+
+
+UI, LAB = _load()
+
+
+def label(text, lang):
+    """fixed wording of a label, or None. Numbers are matched by pattern and put back in the same order."""
+    d = LAB.get(lang)
+    if d is None:
+        return None
+    out = d.get(_key(text))
+    if out is None:
+        return None
+    nums = iter(_NUM.findall(text))
+    return re.sub("#", lambda m: next(nums, "#"), out) if "#" in out else out

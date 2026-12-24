@@ -1,14 +1,23 @@
 <!doctype html>
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Wakhan Panel</title>
+<script>
+/* the first question to the server leaves at once, side by side with Telegram's own script */
+window.WK0 = (function () { try { var d = new URLSearchParams(location.hash.slice(1)).get("tgWebAppData") || ""; if (!d) return null; return {init: d, p: fetch("/wk/api/s/me", {headers: {"X-Init-Data": d}}).then(function (r) { return r.status === 200 ? r.json() : null; }).catch(function () { return null; })}; } catch (e) { return null; } })();
+</script>
+<link rel="preload" href="/wk/font/wk-r1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/wk/font/wk-b1.woff2" as="font" type="font/woff2" crossorigin>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-@font-face{font-family:Vz;src:url(/wk/font/Vazirmatn-Regular.ttf);font-weight:300}
-@font-face{font-family:Vz;src:url(/wk/font/Vazirmatn-Bold.ttf);font-weight:700}
+@font-face{font-family:Vz;src:url(/wk/font/wk-r1.woff2) format('woff2'),url(/wk/font/Vazirmatn-Regular.ttf);font-weight:300;font-display:swap}
+@font-face{font-family:Vz;src:url(/wk/font/wk-b1.woff2) format('woff2'),url(/wk/font/Vazirmatn-Bold.ttf);font-weight:700;font-display:swap}
 :root{--bg:#0b0809;--card:#17121380;--line:#ffffff14;--red:#e3323f;--red2:#ff6b6b;--txt:#f4eeee;--mut:#9a8f91;--ok:#2fbf71;--warn:#f2b134}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
-body{background:radial-gradient(120% 50% at 50% -10%,#3a0f15 0%,#120a0c 45%,#0b0809 100%) fixed;font-family:Vz,-apple-system,sans-serif;color:var(--txt);font-weight:300;font-size:14px;padding-bottom:84px}
+input,textarea,select{max-width:100%;min-width:0;-webkit-appearance:none;appearance:none}
+html{height:100%}
+body{background:#0b0809;min-height:100%;touch-action:manipulation;overflow-x:hidden;font-family:Vz,-apple-system,sans-serif;color:var(--txt);font-weight:300;font-size:14px;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 50% at 50% -10%,#3a0f15 0%,#120a0c 45%,#0b0809 100%);pointer-events:none}
+#s-home,#s-group,#s-staff,#s-sub,#s-games{overflow-wrap:anywhere}
 b,h1,.b{font-weight:700}
 .top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}
 .top h1{font-size:17px}.top small{display:block;font-size:11.5px;color:var(--mut)}
@@ -35,7 +44,7 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .pill.ok{background:#2fbf7122;color:var(--ok)}.pill.bad{background:#e3323f22;color:var(--red2)}.pill.w{background:#f2b13422;color:var(--warn)}
 .gp{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
 .gp+.gp{border-top:1px solid var(--line)}
-.av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#e3323f,#7a1b24);display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
+.av{position:relative;overflow:hidden;width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#e3323f,#7a1b24);display:grid;place-items:center;font-weight:700;font-size:18px;flex:none}
 .gt{flex:1;min-width:0}.gt b{font-size:14.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gt small{color:var(--mut);font-size:11.5px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);flex:none}.dot.w{background:var(--warn);box-shadow:0 0 10px var(--warn)}
 .hero{border-radius:20px;padding:16px;background:linear-gradient(135deg,#e3323f 0%,#8f1e28 60%,#4a1016 100%);margin-bottom:12px;position:relative;overflow:hidden}
@@ -47,7 +56,7 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .tile{background:linear-gradient(180deg,#1b1416,#140f11);border:1px solid var(--line);border-radius:16px;padding:11px 12px;display:flex;align-items:center;gap:10px;cursor:pointer}
 .tile .ic{width:30px;height:30px;border-radius:9px}.tile .ic svg{width:17px;height:17px}
 .tile b{font-size:13px;display:block}.tile small{font-size:10.5px;color:var(--mut)}
-.tab{position:fixed;bottom:0;left:0;right:0;height:72px;background:#0b0809e6;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:12px;backdrop-filter:blur(10px);z-index:5}
+.tab{position:fixed;bottom:0;left:0;right:0;height:calc(72px + env(safe-area-inset-bottom,0px));background:#0b0809;border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
 .tab div{text-align:center;font-size:10.5px;color:var(--mut);cursor:pointer}.tab div.on{color:var(--red2)}
 .tab svg{width:22px;height:22px;display:block;margin:0 auto 3px}
 .stat{display:flex;gap:8px;margin-bottom:10px}.stat div{flex:1;background:#17121380;border:1px solid var(--line);border-radius:14px;padding:9px 4px;text-align:center}
@@ -59,7 +68,7 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 textarea{width:100%;background:#ffffff0a;border:1px solid var(--line);border-radius:10px;color:var(--txt);font:inherit;padding:8px;min-height:60px;resize:vertical}
 .btn2{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:12.5px;padding:8px 14px;border-radius:10px;cursor:pointer;border:0}
 .btn3{display:inline-block;background:#ffffff10;color:var(--txt);font-size:12.5px;padding:8px 14px;border-radius:10px;cursor:pointer;border:0}
-.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#1d1416;border:1px solid var(--line);color:#fff;padding:9px 16px;border-radius:12px;font-size:13px;opacity:0;transition:.25s;z-index:9;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1d1416;border:1px solid var(--line);color:#fff;padding:9px 16px;border-radius:12px;font-size:13px;opacity:0;transition:.25s;z-index:9;white-space:nowrap}
 .toast.on{opacity:1}
 .bars{display:flex;align-items:flex-end;gap:6px;height:90px;padding:6px 2px 0}.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--mut)}
 .bars i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#ff6b6b,#8f1e28)}
@@ -129,8 +138,28 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .lk .seg{max-width:70%}.lk .seg span{padding:5px 6px;font-size:11px}
 .center{text-align:center;padding:40px 10px;color:var(--mut)}
 .link{word-break:break-all;font-size:12px;color:var(--red2)}
+.top .r{display:flex;align-items:center;gap:8px;position:relative;flex:none}
+.top>div:first-child{min-width:0;flex:1}.top h1,.top small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg{height:34px;border-radius:12px;background:#ffffff0f;display:none;align-items:center;gap:6px;padding:0 10px;font-size:12.5px;color:var(--txt);cursor:pointer}
+.lg svg{width:16px;height:16px;color:var(--red2)}.lg.on{display:flex}
+.lgm{position:absolute;top:42px;left:0;min-width:172px;background:#1d1416;border:1px solid #ffffff24;border-radius:15px;padding:5px 12px;z-index:20;box-shadow:0 14px 34px #000a;opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top left;pointer-events:none;transition:opacity .14s,transform .14s cubic-bezier(.2,.8,.2,1)}
+.lgm.on{opacity:1;transform:none;pointer-events:auto}
+[dir=ltr] .lgm{left:auto;right:0;transform-origin:top right}
+.lgm small{display:block;color:var(--mut);font-size:11.5px;padding:7px 0 3px}
+.lgm div{display:flex;align-items:center;justify-content:space-between;min-height:42px;font-size:14px;cursor:pointer}.lgm div+div{border-top:1px solid var(--line)}
+.lgm div svg{width:17px;height:17px;color:var(--red2);visibility:hidden}.lgm div.on{font-weight:700}.lgm div.on svg{visibility:visible}
+.tm2{display:flex;align-items:center;gap:7px;direction:ltr;flex:none}.tm2 select{width:58px;height:36px;text-align:center;text-align-last:center;background:#ffffff0c;border:1px solid var(--line);border-radius:10px;color:var(--txt);font:inherit;font-weight:700;font-size:15px}
+.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.top .hd2{display:flex;align-items:center;gap:10px;min-width:0;flex:1}.top .hd2>div:last-child{min-width:0}.top .hd2 .av{width:38px;height:38px;font-size:15px}
+.gp .gt b{unicode-bidi:plaintext;text-align:right}[dir=ltr] .gp .gt b{text-align:left}
+.row.sg,.lk{flex-wrap:wrap}.row.sg .lbl,.lk .lbl{flex:999 1 84px}.row.sg .seg,.lk .seg{flex:1 0 auto;max-width:100%}
+.row.sg.many .lbl{flex:1 1 100%}.row.sg.many .seg{display:grid;grid-template-columns:repeat(4,1fr);width:100%;flex:1 1 100%;margin-bottom:4px}.row.sg.many .seg span{padding:7px 2px;font-size:11.5px}
+.gt small i{font-style:normal;white-space:nowrap;display:inline-block}
+.tg:active,.btn2:active,.btn3:active,.tile:active,.tool:active,.gp:active,.seg span:active,.tab div:active,.lg:active{opacity:.65}
+[dir=ltr] .chev{transform:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<div class="top"><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div>
+<div class="top"><div class="hd2"><div id="tav" style="display:none"></div><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><div class="lg" id="lg" onclick="langMenu(event)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div></div>
 <div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
 <div class="scr" id="s-group"></div>
 <div class="scr" id="s-staff"></div>
@@ -175,11 +204,19 @@ Object.assign(ICONS, {
 const I = n => '<svg class="i" viewBox="0 0 24 24">' + (ICONS[n] || ICONS.shield) + '</svg>';
 let ME = null, G = null, CID = null, UI = null, LANG = "fa";
 const $ = id => document.getElementById(id);
+const av = (g, c, st) => '<div class="av' + (c ? " " + c : "") + '"' + (st ? ' style="' + st + '"' : '') + '>' + h(ini(g.title)) + (g.photo ? '<img src="' + h(g.photo) + '" alt="" decoding="async" onerror="this.remove()">' : '') + '</div>';
+const ini = s => { const t = String(s || "").normalize("NFKC"); const m = t.match(/[\p{L}\p{N}]/u); return m ? m[0].toUpperCase() : ([...t.trim()][0] || "?"); };   /* first real letter, also of 𝐟𝐚𝐧𝐜𝐲 names */
 const h = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), 1600); }
 function haptic(k) { try { TG.HapticFeedback.impactOccurred(k || "light"); } catch (e) {} }
+const LS = {get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} }};
+const UID0 = (() => { try { return JSON.parse(new URLSearchParams(INIT).get("user")).id || 0; } catch (e) { return 0; } })();
+let TOK = null, EDITS = 0; const GC = {}, GP = {};
 async function api(path, body) {
-  const r = await fetch(path, {method: body ? "POST" : "GET", headers: {"X-Init-Data": INIT, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  if (body) { EDITS++; for (const k in GP) delete GP[k]; }      /* a read that started before this change must not overwrite it */
+  const ask = init => fetch(path, {method: body ? "POST" : "GET", headers: {"X-Init-Data": init, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  let r = await ask(TOK ? "wks:" + TOK : INIT);
+  if (r.status === 401 && !TOK && UID0) { const t = LS.get("wk_tok_" + UID0); if (t) { r = await ask("wks:" + t); if (r.status !== 401) TOK = t; } }
   if (r.status === 401) throw new Error("auth");
   return r.json();
 }
@@ -190,14 +227,26 @@ function go(tab) {
   if (tab === "staff" && !(ME && ME.staff)) return;
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
   $("s-" + tab).classList.add("on"); $("t-" + tab).classList.add("on");
-  if (tab === "group") loadGroup(); if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "staff") loadStaff();
-  if (tab === "home") { HTOPIC = null; SUB = null; setBack(false); $("ttl").textContent = "واخان محافظ"; $("sub").textContent = ME ? ("سلام " + ME.name + " · " + ME.groups.length + " گروپ") : ""; if (ME && !$("help-card")) renderHome(); }
+  if (tab === "group") { if (!G || G.id !== CID) G = GC[CID] || null; const old = G; loadGroup(); if (old) freshGroup(CID, old); } if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "staff") loadStaff();
+  if (tab !== "group") $("tav").style.display = "none";
+  $("lg").classList.toggle("on", tab === "home" && !!ME); $("lgm").classList.remove("on");
+  if (tab === "home") { HTOPIC = null; SUB = null; setBack(false); headHome(); if (ME && !$("help-card")) renderHome(); }
   else { HTOPIC = null; if (tab !== "group") SUB = null; if (tab !== "staff") SSUB = null; setBack(false); }
   window.scrollTo(0, 0);
 }
 function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games"), staff: T("staff")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
 async function loadMe() {
-  try { ME = await api("/wk/api/s/me"); } catch (e) {
+  const K = "wk_me_" + UID0, old = UID0 ? LS.get(K) : null; let shown = false;
+  if (old && old.v === 20 && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
+  const was = shown ? JSON.stringify(ME) : "";
+  try {
+    const first = window.WK0 && WK0.init === INIT ? await WK0.p : null; window.WK0 = null;
+    const me = first || await api("/wk/api/s/me"); if (!me || !me.groups) throw new Error("bad");
+    const tok = me.tok; delete me.tok; if (tok && UID0) LS.set("wk_tok_" + UID0, tok);
+    ME = me; if (UID0) LS.set(K, {v: 20, me: ME});
+  } catch (e) {
+    if (shown && e.message !== "auth") { toast(T("err")); return; }
+    if (shown) { LS.del(K); ME = null; go("home"); $("s-home").innerHTML = '<div class="center" id="home-loading"></div>'; }
     if (e.message !== "auth") { $("home-loading").innerHTML = '<div>خطا در اتصال</div><span class="btn2" style="margin-top:12px" onclick="location.reload()">دوباره</span>'; return; }
     const ad = TG && TG.initDataUnsafe && Number(TG.initDataUnsafe.auth_date || 0);
     const stale = ad && (Date.now() / 1000 - ad > 86400);
@@ -205,9 +254,32 @@ async function loadMe() {
     $("home-loading").innerHTML = '<div style="max-width:300px;margin:0 auto;line-height:1.9">' + msg + '</div>' + (TG && INIT ? '<span class="btn2" style="margin-top:14px" onclick="TG.close()">بستن</span>' : '');
     return;
   }
-  const g0 = ME.groups[0]; LANG = g0 ? g0.lang : "fa";
-  try { UI = await api("/wk/api/s/ui?lang=" + LANG); } catch (e) {}
-  tabLabels(); renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st);
+  const same = shown && was === JSON.stringify(ME);
+  UI = ME.ui; LANG = ME.lang || "fa"; langUi();
+  if (shown) { if (!same && curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); headHome(); scrollTo(0, y); } else showStaffTab(); }
+  else { renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st); }
+  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: 20, me: ME}); if (curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
+  setTimeout(() => { const g = ME.groups[0]; if (g && !G && curTab() === "home") fetchGroup(g.id).catch(() => {}); }, 350);
+}
+const curTab = () => { const e = document.querySelector(".scr.on"); return e ? e.id.slice(2) : "home"; };
+function headHome() { $("ttl").textContent = T("app_name"); $("sub").textContent = ME ? T("hello", {n: ME.name, g: ME.groups.length}) : ""; }
+/* ---- the app's language: top of the home page ---- */
+const LANGS = [["fa", "دری"], ["ps", "پښتو"], ["en", "English"]];
+function langUi() { document.documentElement.lang = LANG === "fa" ? "fa-AF" : LANG; document.documentElement.dir = LANG === "en" ? "ltr" : "rtl"; $("lgt").textContent = (LANGS.find(l => l[0] === LANG) || LANGS[0])[1]; tabLabels(); }
+function langMenu(ev) {
+  ev.stopPropagation(); haptic(); const m = $("lgm"); if (m.classList.contains("on")) { m.classList.remove("on"); return; }
+  m.innerHTML = '<small>' + h(T("app_lang")) + '</small>' + LANGS.map(l => '<div class="' + (l[0] === LANG ? "on" : "") + '" onclick="setLang(\'' + l[0] + '\')"><span>' + l[1] + '</span>' + I("ok") + '</div>').join("");
+  m.classList.add("on");
+}
+document.addEventListener("click", () => $("lgm").classList.remove("on"));
+async function setLang(l) {
+  if (l === LANG) return; haptic(); $("lg").style.opacity = .5;
+  try {
+    const r = await api("/wk/api/s/lang", {lang: l}); if (!r.ok) throw new Error("no");
+    UI = r.ui; LANG = l; ME.ui = r.ui; ME.lang = l; G = null; for (const k in GC) delete GC[k]; HELP = null; if (UID0) LS.set("wk_me_" + UID0, {v: 20, me: ME});
+    langUi(); renderHome(); go("home");
+  } catch (e) { toast(T("fail")); }
+  $("lg").style.opacity = "";
 }
 function showStaffTab() { if (ME && ME.staff) $("t-staff").style.display = ""; }
 function renderHome() {
@@ -218,8 +290,8 @@ function renderHome() {
   if (!ME.groups.length) x += '<div class="note">' + h(T("none")) + '</div>';
   for (const g of ME.groups) {
     const pill = g.health === "ok" ? '<span class="pill ok">' + h(T("ok")) + '</span>' : g.health === "renew" ? '<span class="pill bad">' + h(T("renew")) + '</span>' : '<span class="pill w">' + h(T("rights")) + '</span>';
-    const sub = g.sub && g.sub.active ? (T("sub_until") + " " + (g.sub.until_text || g.sub.until || "") + (g.sub.days != null ? " · " + g.sub.days + " " + T("days") : "")) : T(g.sub && g.sub.wait ? "sub_wait" : "sub_off");
-    x += '<div class="gp" onclick="openGroup(' + g.id + ')"><div class="av">' + h((g.title || "?").trim()[0]) + '</div><div class="gt"><b>' + h(g.title) + '</b><small>' + h(sub) + ' · ' + h(g.porn ? T("porn_on") : T("porn_off")) + (g.manual ? ' · ' + g.manual + ' ' + h(T("manual_l")) : '') + '</small></div>' + pill + '<span class="dot' + (g.health === "ok" ? "" : " w") + '"></span></div>';
+    const sub = g.sub && g.sub.active ? '<i>' + h(T("sub_until")) + ' <bdi dir="ltr">' + h(g.sub.until_text || g.sub.until || "") + '</bdi></i>' + (g.sub.days != null ? ' · <i>' + g.sub.days + ' ' + h(T("days")) + '</i>' : '') : '<i>' + h(T(g.sub && g.sub.wait ? "sub_wait" : "sub_off")) + '</i>';
+    x += '<div class="gp" onclick="openGroup(' + g.id + ')">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + sub + '<br><i>' + h(g.porn ? T("porn_on") : T("porn_off")) + '</i>' + (g.manual ? ' · <i>' + g.manual + ' ' + h(T("manual_l")) + '</i>' : '') + '</small></div>' + pill + '<span class="dot' + (g.health === "ok" ? "" : " w") + '"></span></div>';
   }
   x += '</div><div class="h2">' + h(T("shortcuts")) + '</div><div class="grid">' +
     '<div class="tile" onclick="go(\'group\')"><div class="ic">' + I("shield") + '</div><div><b>' + h(T("protect")) + '</b><small>' + h(T("abm")) + '</small></div></div>' +
@@ -230,7 +302,19 @@ function renderHome() {
   $("s-home").innerHTML = x;
   if (!HELP) ensureHelp().then(ok => { if (ok && !HTOPIC && $("help-card")) $("help-card").outerHTML = helpCard(); });
 }
+function fetchGroup(cid) {
+  if (GP[cid]) return GP[cid];
+  const p = api("/wk/api/s/g/" + cid).then(g => { if (!g || !g.sections) throw new Error("bad"); GC[cid] = g; return g; }).finally(() => { if (GP[cid] === p) delete GP[cid]; });
+  return GP[cid] = p;
+}
 function openGroup(cid) { CID = cid; G = null; SUB = null; go("group"); }
+async function freshGroup(cid, old) {
+  const n = EDITS; let g; try { g = await fetchGroup(cid); } catch (e) { return; }
+  if (CID !== cid || G !== old || n !== EDITS || JSON.stringify(g) === JSON.stringify(old)) return;
+  G = g; const a = document.activeElement; if (curTab() !== "group" || SUB || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
+  const open = [...document.querySelectorAll("#s-group .sec.open")].map(e => e.id), y = scrollY; await loadGroup();
+  document.querySelectorAll("#s-group .sec").forEach(e => e.classList.toggle("open", open.includes(e.id))); scrollTo(0, y);
+}
 let SUB = null, TL = {items: [], cat: "", next: 0, uid: 0};
 function subHead(title, sub) { $("ttl").textContent = title; $("sub").textContent = sub || ""; setBack(true); window.scrollTo(0, 0); }
 function closeSub() { SUB = null; setBack(false); G && ($("ttl").textContent = G.title); loadGroup(); }
@@ -276,22 +360,22 @@ async function loadQueue() {
   let x = '';
   if (Q.joins.length) {
     x += '<div class="note"><b>' + h(T("q_joins")) + '</b> · ' + Q.joins.length + '</div>';
-    for (const j of Q.joins) x += '<div class="qi" id="qj-' + j.uid + '"><div class="r1"><div class="av">' + h((j.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(j.name) + '</b><small>' + h(j.username ? "@" + j.username : T("no_user")) + ' · ' + j.uid + ' · ' + h(j.t) + ' ' + h(j.day) + (j.bio ? '<br>' + h(j.bio) : '') + '</small></div></div>' +
+    for (const j of Q.joins) x += '<div class="qi" id="qj-' + j.uid + '"><div class="r1"><div class="av">' + h(ini(j.name)) + '</div><div class="gt"><b>' + h(j.name) + '</b><small>' + h(j.username ? "@" + j.username : T("no_user")) + ' · ' + j.uid + ' · ' + h(j.t) + ' ' + h(j.day) + (j.bio ? '<br>' + h(j.bio) : '') + '</small></div></div>' +
       (j.can ? '<div class="acts"><span class="ok" onclick="qAct(this,{kind:\'join\',uid:' + j.uid + ',action:\'approve\'},\'qj-' + j.uid + '\')">' + h(T("approve")) + '</span><span onclick="qAct(this,{kind:\'join\',uid:' + j.uid + ',action:\'decline\'},\'qj-' + j.uid + '\')">' + h(T("decline")) + '</span><span class="bad" onclick="qAct(this,{kind:\'join\',uid:' + j.uid + ',action:\'ban\'},\'qj-' + j.uid + '\')">' + h(T("decline_ban")) + '</span></div>' : '') + '</div>';
   }
   if (Q.reports.length) {
     x += '<div class="note" style="margin-top:6px"><b>' + h(T("q_reports")) + '</b> · ' + Q.reports.length + '</div>';
     for (const r of Q.reports) {
       const b = a => (r.can[a] ? '' : ' dis');
-      x += '<div class="qi" id="qr-' + r.id + '"><div class="r1"><div class="av m">' + h((r.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + h(T("reporters", {n: r.n})) + (r.reason ? ' · ' + h(r.reason) : '') + ' · ' + h(r.t) + ' ' + h(r.day) + '</small></div><a class="btn3" href="' + h(r.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a></div>' +
+      x += '<div class="qi" id="qr-' + r.id + '"><div class="r1"><div class="av m">' + h(ini(r.name)) + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + h(T("reporters", {n: r.n})) + (r.reason ? ' · ' + h(r.reason) : '') + ' · ' + h(r.t) + ' ' + h(r.day) + '</small></div><a class="btn3" href="' + h(r.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a></div>' +
         (r.body ? '<div class="bd2">' + h(r.body) + '</div>' : '') +
-        '<div class="acts"><span class="' + b("del").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'del\'},\'qr-' + r.id + '\')">' + h(T("r_del")) + '</span><span class="' + b("warn").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'warn\'},\'qr-' + r.id + '\')">' + h(T("r_warn")) + '</span><span class="' + b("mute").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'mute\'},\'qr-' + r.id + '\')">' + h(T("r_mute")) + '</span><span class="bad' + b("ban") + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'ban\'},\'qr-' + r.id + '\')">' + h(T("r_ban")) + '</span><span onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'ignore\'},\'qr-' + r.id + '\')">' + h(T("r_ignore")) + '</span><span onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'false\'},\'qr-' + r.id + '\')">' + h(T("r_false")) + '</span></div></div>';
+        '<div class="acts"><span class="' + b("del").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'del\'},\'qr-' + r.id + '\')">' + h(T("r_del")) + '</span><span class="' + b("warn").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'warn\'},\'qr-' + r.id + '\')">' + h(T("r_warn")) + '</span><span class="' + b("mute").trim() + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'mute\'},\'qr-' + r.id + '\')">' + h(T("rq_mute")) + '</span><span class="bad' + b("ban") + '" onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'ban\'},\'qr-' + r.id + '\')">' + h(T("r_ban")) + '</span><span onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'ignore\'},\'qr-' + r.id + '\')">' + h(T("r_ignore")) + '</span><span onclick="qAct(this,{kind:\'report\',id:' + r.id + ',action:\'false\'},\'qr-' + r.id + '\')">' + h(T("r_false")) + '</span></div></div>';
     }
   }
   if (Q.vision && Q.vision.length) {
     x += '<div class="note" style="margin-top:6px"><b>' + h(T("q_vision")) + '</b> · ' + Q.vision.length + '</div>';
     for (const v of Q.vision) {
-      x += '<div class="qi" id="qv-' + v.id + '"><div class="r1"><div class="av m">' + h((v.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(v.name) + '</b><small>' + h(v.cat_fa) + ' · ' + h(T("v_conf")) + ' ' + v.score + '% · ' + h(v.t) + ' ' + h(v.day) + '</small></div>' + (v.link ? '<a class="btn3" href="' + h(v.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a>' : '') + '</div>' +
+      x += '<div class="qi" id="qv-' + v.id + '"><div class="r1"><div class="av m">' + h(ini(v.name)) + '</div><div class="gt"><b>' + h(v.name) + '</b><small>' + h(v.cat_fa) + ' · ' + h(T("v_conf")) + ' ' + v.score + '% · ' + h(v.t) + ' ' + h(v.day) + '</small></div>' + (v.link ? '<a class="btn3" href="' + h(v.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a>' : '') + '</div>' +
         (v.can ? '<div class="acts"><span class="bad" onclick="qAct(this,{kind:\'vision\',id:' + v.id + ',action:\'del\'},\'qv-' + v.id + '\')">' + h(T("v_del")) + '</span><span class="ok" onclick="qAct(this,{kind:\'vision\',id:' + v.id + ',action:\'ok\'},\'qv-' + v.id + '\')">' + h(T("v_ok")) + '</span></div>' : '') + '</div>';
     }
   }
@@ -299,7 +383,7 @@ async function loadQueue() {
     x += '<div class="note" style="margin-top:6px"><b>' + h(T("q_cases")) + '</b> · ' + Q.cases.length + '</div>';
     for (const c of Q.cases) {
       const d = a => (c.done.includes(a) ? " dis" : "");
-      x += '<div class="qi" id="qc-' + c.id + '"><div class="r1"><div class="av o">' + h((c.actor_name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(c.actor_name) + '</b><small>' + h(T("c_kind_" + c.kind) || c.kind) + ' · ' + c.n + ' · ' + h(T(c.tier === "hard" ? "c_hard" : "c_soft")) + ' · ' + h(c.t) + ' ' + h(c.day) + '</small></div></div>' +
+      x += '<div class="qi" id="qc-' + c.id + '"><div class="r1"><div class="av o">' + h(ini(c.actor_name)) + '</div><div class="gt"><b>' + h(c.actor_name) + '</b><small>' + h(T("c_kind_" + c.kind) || c.kind) + ' · ' + c.n + ' · ' + h(T(c.tier === "hard" ? "c_hard" : "c_soft")) + ' · ' + h(c.t) + ' ' + h(c.day) + '</small></div></div>' +
         (c.can ? '<div class="acts"><span class="ok' + d("ok") + '" onclick="qAct(this,{kind:\'case\',id:' + c.id + ',action:\'ok\'},\'qc-' + c.id + '\')">' + h(T("c_ok")) + '</span><span class="bad' + d("dm") + '" onclick="if(confirm(\'' + h(T("sure")) + '\'))qAct(this,{kind:\'case\',id:' + c.id + ',action:\'dm\'},\'qc-' + c.id + '\')">' + h(T("c_dm")) + '</span><span class="' + d("un").trim() + '" onclick="qAct(this,{kind:\'case\',id:' + c.id + ',action:\'un\'},null)">' + h(c.kind === "mute" ? T("c_un_mute") : T("c_un")) + '</span></div>' : '') + '</div>';
     }
   }
@@ -323,11 +407,11 @@ async function memLoad(uid, q) {
   try { MEM = await api("/wk/api/s/g/" + CID + "/member?" + (uid ? "uid=" + uid : "q=" + encodeURIComponent(q || ""))); } catch (e) { toast(T("fail")); return; }
   if (SUB !== "mem") return;
   if (MEM.matches) {
-    $("mbox").innerHTML = MEM.matches.length ? '<div class="card"><div class="note">' + h(T("mem_pick")) + '</div>' + MEM.matches.map(m => '<div class="ml" onclick="memLoad(' + m.uid + ')"><div class="av">' + h((m.name || "?").trim()[0]) + '</div><div><b>' + h(m.name) + '</b><small>' + (m.username ? "@" + h(m.username) + " · " : "") + m.uid + '</small></div></div>').join("") + '</div>' : '<div class="card"><div class="note">' + h(T("mem_none")) + '</div></div>';
+    $("mbox").innerHTML = MEM.matches.length ? '<div class="card"><div class="note">' + h(T("mem_pick")) + '</div>' + MEM.matches.map(m => '<div class="ml" onclick="memLoad(' + m.uid + ')"><div class="av">' + h(ini(m.name)) + '</div><div><b>' + h(m.name) + '</b><small>' + (m.username ? "@" + h(m.username) + " · " : "") + m.uid + '</small></div></div>').join("") + '</div>' : '<div class="card"><div class="note">' + h(T("mem_none")) + '</div></div>';
     return;
   }
   const m = MEM, st = T("st_" + m.status);
-  let x = '<div class="card"><div class="mc"><div class="av ' + (m.role === "owner" ? "o" : m.role === "admin" || m.role === "senior" ? "s" : "") + '">' + h((m.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(m.name) + '</b><small>' + (m.username ? "@" + h(m.username) + " · " : "") + m.uid + (m.joined ? ' · ' + h(T("mem_joined")) + ' ' + h(m.joined) : '') + '</small></div><span class="pill ' + (m.status === "member" || m.status === "administrator" || m.status === "creator" ? "ok" : m.status === "restricted" ? "w" : "bad") + '">' + h(st) + '</span></div>';
+  let x = '<div class="card"><div class="mc"><div class="av ' + (m.role === "owner" ? "o" : m.role === "admin" || m.role === "senior" ? "s" : "") + '">' + h(ini(m.name)) + '</div><div class="gt"><b>' + h(m.name) + '</b><small>' + (m.username ? "@" + h(m.username) + " · " : "") + m.uid + (m.joined ? ' · ' + h(T("mem_joined")) + ' ' + h(m.joined) : '') + '</small></div><span class="pill ' + (m.status === "member" || m.status === "administrator" || m.status === "creator" ? "ok" : m.status === "restricted" ? "w" : "bad") + '">' + h(st) + '</span></div>';
   x += '<div class="kv"><div><b>' + m.m7 + ' / ' + m.m30 + '</b><small>' + h(T("mem_msgs")) + '</small></div><div><b>' + (m.warns == null ? "—" : m.warns + " / " + m.warn_max) + '</b><small>' + h(T("mem_warns")) + '</small></div><div><b>' + (m.xp == null ? "—" : m.xp) + '</b><small>' + h(T("mem_xp")) + '</small></div></div>';
   const v = m.viol, keys = ["porn", "lock", "word", "flood", "warn", "mute", "ban"];
   x += '<div class="note" style="padding-top:0">' + h(T("mem_viol")) + '</div><div class="vl">' + keys.map(k => '<span>' + h(T("v_" + k)) + '<b>' + v[k] + '</b></span>').join("") + '</div>';
@@ -348,14 +432,15 @@ async function memLoad(uid, q) {
   x += '</div><div class="chips" style="padding:0 2px 10px"><span class="btn3" onclick="openTimeline(' + m.uid + ')">' + h(T("timeline")) + ' · ' + h(m.name) + '</span></div>';
   $("mbox").innerHTML = x;
 }
+const nums = (n, by, on) => { let x = ""; for (let i = 0; i < n; i += by) { const v = String(i).padStart(2, "0"); x += '<option' + (i === on ? " selected" : "") + '>' + v + '</option>'; } return x; };
 function schedHtml(it) {
   let x = '<div class="row" style="min-height:40px"><div class="lbl">' + h(it.label) + '<small>' + h(it.hint) + '</small></div><span class="pill ' + (it.rows.length ? "ok" : "w") + '">' + it.rows.length + '/' + it.max + '</span></div>';
   x += it.rows.length ? it.rows.map(r => '<div class="li"><div class="gt"><b><span dir="ltr">' + String(r.h).padStart(2, "0") + ':' + String(r.m).padStart(2, "0") + '</span></b><small>' + h(r.t.slice(0, 120)) + '</small></div>' + (G.can_edit ? '<span class="btn3" onclick="schedAct(this,{action:\'del\',i:' + r.i + '})">' + I("trash") + '</span>' : '') + '</div>').join("") : '<div class="note">' + h(T("sc_none")) + '</div>';
-  if (G.can_edit && it.rows.length < it.max) x += '<div class="form"><input id="sc-time" type="time" placeholder="' + h(T("sc_time")) + '" style="direction:ltr;text-align:right"><textarea id="sc-text" rows="2" placeholder="' + h(T("sc_text")) + '"></textarea><div class="act"><span></span><span class="btn2" onclick="schedAct(this,{action:\'add\',time:$(\'sc-time\').value,text:$(\'sc-text\').value})">' + h(T("sc_add")) + '</span></div></div>';
+  if (G.can_edit && it.rows.length < it.max) x += '<div class="form"><div class="row" style="min-height:40px;padding:0"><div class="lbl">' + h(T("sc_time")) + '</div><div class="tm2"><select id="sc-h" aria-label="HH">' + nums(24, 1, 9) + '</select><b>:</b><select id="sc-m" aria-label="MM">' + nums(60, 5, 0) + '</select></div></div><textarea id="sc-text" rows="2" placeholder="' + h(T("sc_text")) + '"></textarea><div class="act"><span class="btn2" onclick="schedAct(this,{action:\'add\',time:$(\'sc-h\').value+\':\'+$(\'sc-m\').value,text:$(\'sc-text\').value})">' + h(T("sc_add")) + '</span></div></div>';
   return x;
 }
 async function schedAct(el, body) {
-  if (body.action === "add" && (!body.time || !body.text.trim())) { toast(T("e_bad_time")); return; }
+  if (body.action === "add" && !body.text.trim()) { toast(T("e_no_text")); $("sc-text").focus(); return; }
   haptic(); el.classList.add("busy");
   try { const r = await api("/wk/api/s/g/" + CID + "/sched", body); if (r.ok) { toast(T("saved")); G = null; PENDING_SEC = "join"; await loadGroup(); return; } toast(T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error)); } catch (e) { toast(T("fail")); }
   el.classList.remove("busy");
@@ -426,7 +511,7 @@ let SF = null, SSUB = null;
 async function loadStaff() {
   SSUB = null; setBack(false); $("ttl").textContent = T("st_title"); $("sub").textContent = "";
   const box = $("s-staff"); box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>';
-  try { SF = await api("/wk/api/s/staff/overview"); } catch (e) { box.innerHTML = '<div class="center">خطا</div>'; return; }
+  try { SF = await api("/wk/api/s/staff/overview"); } catch (e) { box.innerHTML = '<div class="center">' + h(T("err")) + '</div>'; return; }
   const g = SF.groups, t = SF.today;
   let x = '<div class="kpi"><div><b>' + g.total + '</b><small>' + h(T("st_groups")) + '</small></div><div class="g"><b>' + g.active + '</b><small>' + h(T("st_active")) + '</small></div><div class="w"><b>' + g.exp7 + '</b><small>' + h(T("st_exp7")) + '</small></div><div class="r"><b>' + g.expired + '</b><small>' + h(T("st_expired")) + '</small></div></div>';
   x += '<div class="card"><div class="note"><b>' + h(T("st_today")) + '</b></div><div class="stat" style="margin:0 0 6px"><div><b>' + SF.msgs_today + '</b><small>' + h(T("st_msgs")) + '</small></div><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div></div>' + (SF.queue ? '<div class="note" style="padding-top:0">' + h(T("st_queue")) + ': <b>' + SF.queue + '</b></div>' : '') + '</div>';
@@ -450,7 +535,7 @@ async function stGroups(f) {
   let r; try { r = await api("/wk/api/s/staff/groups?f=" + SGF + "&q=" + encodeURIComponent(SGQ)); } catch (e) { toast(T("fail")); return; }
   if (SSUB !== T("st_tool_groups")) return;
   if (!r.groups.length) { $("sgbox").innerHTML = '<div class="note">' + h(T("none")) + '</div>'; return; }
-  $("sgbox").innerHTML = r.groups.map(g => '<div class="gl" id="sg-' + g.id + '" onclick="this.classList.toggle(\'open\')"><div class="av ' + (g.status === "active" ? "s" : g.status === "exp7" ? "m" : "") + '">' + h((g.title || "?").trim()[0]) + '</div><div class="gt"><b>' + h(g.title) + '</b><small>' + (g.days ? h(T("g_days", {n: g.days})) : h(T("g_expired"))) + ' · ' + h(T("g_msgs", {n: g.msgs_today})) + (g.last ? ' · ' + h(T("g_last")) + ' ' + h(g.last) : '') + ' · ' + g.id + '</small></div><span class="pill ' + (g.status === "active" ? "ok" : g.status === "exp7" ? "w" : "bad") + '">' + h(g.status === "active" ? T("st_active") : g.status === "exp7" ? T("st_exp7") : T("st_expired")) + '</span>' +
+  $("sgbox").innerHTML = r.groups.map(g => '<div class="gl" id="sg-' + g.id + '" onclick="this.classList.toggle(\'open\')">' + av(g, (g.status === "active" ? "s" : g.status === "exp7" ? "m" : "")) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + (g.days ? h(T("g_days", {n: g.days})) : h(T("g_expired"))) + ' · ' + h(T("g_msgs", {n: g.msgs_today})) + (g.last ? ' · ' + h(T("g_last")) + ' ' + h(g.last) : '') + ' · ' + g.id + '</small></div><span class="pill ' + (g.status === "active" ? "ok" : g.status === "exp7" ? "w" : "bad") + '">' + h(g.status === "active" ? T("st_active") : g.status === "exp7" ? T("st_exp7") : T("st_expired")) + '</span>' +
     '<div class="acts2"><span class="btn3" onclick="event.stopPropagation();openGroup(' + g.id + ')">' + h(T("g_open")) + '</span>' + (r.is_dev ? [7, 30, 90].map(n => '<span class="chip" onclick="event.stopPropagation();stCredit(' + g.id + ',' + n + ',this)">' + h(T("g_credit")) + ' +' + n + '</span>').join("") + '<span class="chip danger" onclick="event.stopPropagation();if(confirm(\'' + h(T("g_leave_q")) + '\'))stGroupAct(' + g.id + ',{action:\'leave\'},this)">' + h(T("g_leave")) + '</span>' : '') + '</div></div>').join("");
 }
 async function stCredit(cid, n, el) { await stGroupAct(cid, {action: "credit", days: n}, el); }
@@ -493,7 +578,7 @@ async function stOrders(f) {
   let r; try { r = await api("/wk/api/s/staff/orders?f=" + OF); } catch (e) { toast(T("fail")); return; }
   if (SSUB !== T("st_tool_orders")) return;
   if (!r.available || !r.orders.length) { $("sobox").innerHTML = '<div class="note">' + h(T("o_none")) + '</div>'; return; }
-  $("sobox").innerHTML = r.orders.map(o => '<div class="qi" id="so-' + h(o.oid) + '"><div class="r1"><div class="av ' + (o.status === "done" ? "s" : o.status === "new" ? "m" : "") + '">' + h((o.group || "?").trim()[0]) + '</div><div class="gt"><b>' + h(o.group) + '</b><small>' + h(o.plan) + ' · ' + o.days + ' ' + h(T("days")) + ' · <b dir="ltr">' + h(o.amount + " " + o.cur) + '</b> · ' + h(o.method) + (o.porn ? ' · ' + h(T("o_porn")) : '') + (o.promo ? ' · ' + h(T("o_promo")) + ' ' + h(o.promo) : '') + '<br>' + h(T("o_buyer")) + ': ' + h(o.buyer || o.uid) + ' · ' + h(o.day) + ' ' + h(o.t) + '</small></div><span class="pill ' + (o.status === "done" ? "ok" : o.status === "new" ? "w" : "bad") + '">' + h(o.status === "new" ? T("o_new") : o.status === "done" ? T("o_done") : o.status) + '</span></div>' +
+  $("sobox").innerHTML = r.orders.map(o => '<div class="qi" id="so-' + h(o.oid) + '"><div class="r1"><div class="av ' + (o.status === "done" ? "s" : o.status === "new" ? "m" : "") + '">' + h(ini(o.group)) + '</div><div class="gt"><b>' + h(o.group) + '</b><small>' + h(o.plan) + ' · ' + o.days + ' ' + h(T("days")) + ' · <b dir="ltr">' + h(o.amount + " " + o.cur) + '</b> · ' + h(o.method) + (o.porn ? ' · ' + h(T("o_porn")) : '') + (o.promo ? ' · ' + h(T("o_promo")) + ' ' + h(o.promo) : '') + '<br>' + h(T("o_buyer")) + ': ' + h(o.buyer || o.uid) + ' · ' + h(o.day) + ' ' + h(o.t) + '</small></div><span class="pill ' + (o.status === "done" ? "ok" : o.status === "new" ? "w" : "bad") + '">' + h(o.status === "new" ? T("o_new") : o.status === "done" ? T("o_done") : o.status) + '</span></div>' +
     (o.status === "new" && r.is_dev ? '<div class="acts"><span class="ok" onclick="if(confirm(\'' + h(T("sure")) + '\'))stOrderAct(this,\'' + h(o.oid) + '\',\'approve\')">' + h(T("o_approve")) + ' · ' + o.days + '</span><span class="bad" onclick="if(confirm(\'' + h(T("sure")) + '\'))stOrderAct(this,\'' + h(o.oid) + '\',\'reject\')">' + h(T("o_reject")) + '</span><span class="btn3" onclick="openGroup(' + o.cid + ')">' + h(T("g_open")) + '</span></div>' : '') + '</div>').join("");
 }
 async function stOrderAct(el, oid, act) {
@@ -506,7 +591,7 @@ async function stAssist() {
   $("s-staff").innerHTML = stBack() + '<div class="note" style="padding:0 2px 8px">' + h(T("a_hint")) + '</div><div class="card" id="sabox"><div class="note">' + h(T("loading")) + '</div></div>';
   let r; try { r = await api("/wk/api/s/staff/assistants"); } catch (e) { toast(T("fail")); return; }
   if (SSUB !== T("st_tool_assist")) return;
-  let x = r.assistants.length ? r.assistants.map(a => '<div class="ml" style="cursor:default"><div class="av s">' + h((a.name || a.username || String(a.uid)).trim()[0]) + '</div><div style="flex:1"><b>' + h(a.name || a.username || a.uid) + '</b><small>' + (a.username ? "@" + h(a.username) + " · " : "") + a.uid + '</small></div>' + (r.is_dev ? '<span class="chip danger" onclick="if(confirm(\'' + h(T("sure")) + '\'))stAssistAct(this,{action:\'remove\',uid:' + a.uid + '})">' + h(T("a_remove")) + '</span>' : '') + '</div>').join("") : '<div class="note">' + h(T("a_none")) + '</div>';
+  let x = r.assistants.length ? r.assistants.map(a => '<div class="ml" style="cursor:default"><div class="av s">' + h(ini(a.name || a.username || String(a.uid))) + '</div><div style="flex:1"><b>' + h(a.name || a.username || a.uid) + '</b><small>' + (a.username ? "@" + h(a.username) + " · " : "") + a.uid + '</small></div>' + (r.is_dev ? '<span class="chip danger" onclick="if(confirm(\'' + h(T("sure")) + '\'))stAssistAct(this,{action:\'remove\',uid:' + a.uid + '})">' + h(T("a_remove")) + '</span>' : '') + '</div>').join("") : '<div class="note">' + h(T("a_none")) + '</div>';
   if (r.is_dev) x += '<div class="form"><input id="saref" placeholder="' + h(T("a_ref")) + '"><div class="act"><span></span><span class="btn2" onclick="stAssistAct(this,{action:\'add\',ref:$(\'saref\').value.trim()})">' + h(T("a_add")) + '</span></div></div>';
   $("sabox").innerHTML = x;
 }
@@ -526,7 +611,7 @@ async function stBlack(k) {
   if (SSUB !== T("st_tool_black")) return;
   if (!r.available) { $("blbox").innerHTML = '<div class="note">' + h(r.error || T("fail")) + '</div>'; return; }
   if (!r.rows.length) { $("blbox").innerHTML = '<div class="note">' + h(T("bl_none")) + '</div>'; return; }
-  $("blbox").innerHTML = '<div class="note">' + r.n + '</div>' + r.rows.map(x => '<div class="ml" style="cursor:default" id="bl-' + x.uid + '"><div class="av" style="background:linear-gradient(135deg,#e3323f,#7a1018)">' + h((x.name || "?").trim()[0]) + '</div><div style="flex:1;min-width:0"><b>' + h(x.name) + '</b><small>' + x.uid + (x.reason ? ' · ' + h(x.reason) : '') + (x.day ? ' · ' + h(x.day) : '') + (x.until_d != null ? ' · ' + h(T("bl_until", {d: x.until_d})) : '') + (x.by ? ' · ' + h(T("bl_by")) + ' ' + h(x.by) : '') + '</small></div>' + (r.is_dev ? '<span class="chip" onclick="if(confirm(\'' + h(T("sure")) + '\'))blAct(this,{action:\'remove\',kind:BLK,uid:' + x.uid + '})">' + h(T("bl_remove")) + '</span>' : '') + '</div>').join("");
+  $("blbox").innerHTML = '<div class="note">' + r.n + '</div>' + r.rows.map(x => '<div class="ml" style="cursor:default" id="bl-' + x.uid + '"><div class="av" style="background:linear-gradient(135deg,#e3323f,#7a1018)">' + h(ini(x.name)) + '</div><div style="flex:1;min-width:0"><b>' + h(x.name) + '</b><small>' + x.uid + (x.reason ? ' · ' + h(x.reason) : '') + (x.day ? ' · ' + h(x.day) : '') + (x.until_d != null ? ' · ' + h(T("bl_until", {d: x.until_d})) : '') + (x.by ? ' · ' + h(T("bl_by")) + ' ' + h(x.by) : '') + '</small></div>' + (r.is_dev ? '<span class="chip" onclick="if(confirm(\'' + h(T("sure")) + '\'))blAct(this,{action:\'remove\',kind:BLK,uid:' + x.uid + '})">' + h(T("bl_remove")) + '</span>' : '') + '</div>').join("");
 }
 async function blAct(el, body) {
   if (body.action === "add" && !body.ref) return;
@@ -555,8 +640,8 @@ async function stUserGo() {
   const q = $("suq").value.trim(); if (!q) return; $("subox").innerHTML = '<div class="note">' + h(T("loading")) + '</div>';
   let r; try { r = await api("/wk/api/s/staff/user?q=" + encodeURIComponent(q)); } catch (e) { toast(T("fail")); return; }
   if (!r.found) { $("subox").innerHTML = '<div class="card"><div class="note">' + h(T("u_none")) + '</div></div>'; return; }
-  let x = '<div class="card"><div class="mc"><div class="av">' + h((r.name || "?").trim()[0]) + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + (r.username ? "@" + h(r.username) + " · " : "") + r.uid + '</small></div>' + (r.gban ? '<span class="pill bad">' + h(T("gban_on")) + '</span>' : '') + '</div>';
-  x += '<div class="note"><b>' + h(T("u_found_in")) + '</b> · ' + r.groups.length + '</div>' + r.groups.map(g => '<div class="ml" onclick="CID=' + g.id + ';G=null;go(\'group\');setTimeout(()=>openMember(' + r.uid + '),600)"><div class="av s" style="width:28px;height:28px;font-size:12px">' + h((g.title || "?").trim()[0]) + '</div><div><b>' + h(g.title) + '</b><small>' + h(g.day) + '</small></div></div>').join("");
+  let x = '<div class="card"><div class="mc"><div class="av">' + h(ini(r.name)) + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + (r.username ? "@" + h(r.username) + " · " : "") + r.uid + '</small></div>' + (r.gban ? '<span class="pill bad">' + h(T("gban_on")) + '</span>' : '') + '</div>';
+  x += '<div class="note"><b>' + h(T("u_found_in")) + '</b> · ' + r.groups.length + '</div>' + r.groups.map(g => '<div class="ml" onclick="CID=' + g.id + ';G=null;go(\'group\');setTimeout(()=>openMember(' + r.uid + '),600)"><div class="av s" style="width:28px;height:28px;font-size:12px">' + h(ini(g.title)) + '</div><div><b>' + h(g.title) + '</b><small>' + h(g.day) + '</small></div></div>').join("");
   if (r.shield.length) x += '<div class="note" style="margin-top:6px"><b>' + h(T("u_shield")) + '</b></div><div class="vl">' + r.shield.map(s_ => '<span>' + h(s_.group) + '<b>' + h(s_.kind) + '</b></span>').join("") + '</div>';
   if (r.acts.length) x += '<div class="note"><b>' + h(T("u_acts")) + '</b></div><div class="vl">' + r.acts.map(a => '<span>' + h(a.group) + '<b>' + h(a.kind) + '</b></span>').join("") + '</div>';
   $("subox").innerHTML = x + '</div>';
@@ -580,8 +665,9 @@ let PENDING_SEC = null;
 function openSec(k) { PENDING_SEC = k; go("group"); }
 async function loadGroup() {
   if (SUB) { SUB = null; setBack(false); }
-  const box = $("s-group"); if (!G || G.id !== CID) { box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; try { G = await api("/wk/api/s/g/" + CID); } catch (e) { box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : "خطا") + ' <br><br><span class="btn3" onclick="G=null;loadGroup()">' + h(T("retry")) + '</span></div>'; return; } if (G.ui) UI = G.ui; LANG = G.lang; tabLabels(); }
+  const box = $("s-group"); if (!G || G.id !== CID) { box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; const want = CID; try { const g = await fetchGroup(want); if (want !== CID) return; G = g; } catch (e) { if (want !== CID) return; box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + ' <br><br><span class="btn3" onclick="G=null;loadGroup()">' + h(T("retry")) + '</span></div>'; return; } }
   $("ttl").textContent = G.title; $("sub").textContent = T("role_" + G.role) + (G.can_edit ? "" : " · " + T("no_edit"));
+  $("tav").innerHTML = av(G); $("tav").style.display = "";
   const t = G.today;
   let x = '<div class="stat"><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div><div><b>' + G.safe + '</b><small>' + h(T("safe")) + '</small></div></div>';
   x += '<div class="tools"><div class="tool" onclick="openTimeline()"><div class="ic">' + I("time") + '</div><b>' + h(T("timeline")) + '</b><small>' + h(T("timeline_hint")) + '</small></div>' +
@@ -610,7 +696,7 @@ function item(it) {
   if (it.t === "t") return '<div class="row">' + lbl + '<div class="tg ' + (it.v ? "on" : "") + '" id="k-' + it.k + '" onclick="setv(\'' + it.k + '\', this.classList.contains(\'on\') ? 0 : 1, this)"' + dis + '></div></div>';
   if (it.t === "c" && it.k === "preset") return '<div class="pre" id="k-preset"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div><div class="note">' + h(it.hint) + (it.v ? '' : ' · ' + h(T("custom"))) + '</div>';
   if (it.t === "c") {
-    let x = '<div class="row">' + lbl + '<div class="seg' + (it.k.startsWith("hv_") || (it.opts && it.opts.length >= 4 && it.k !== "city_tz") ? " hv" : "") + '" id="k-' + it.k + '"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'' + it.k + '\', ' + JSON.stringify(o[0]).replace(/"/g, "&quot;") + ', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div></div>';
+    let x = '<div class="row sg' + (it.opts && it.opts.length > 5 ? " many" : "") + '">' + lbl + '<div class="seg' + (it.k.startsWith("hv_") || (it.opts && it.opts.length >= 4 && it.k !== "city_tz") ? " hv" : "") + '" id="k-' + it.k + '"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'' + it.k + '\', ' + JSON.stringify(o[0]).replace(/"/g, "&quot;") + ', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div></div>';
     if (it.k === "join_mode" && it.link) x += '<div class="row" id="joinlink"><div class="lbl">' + h(T("link")) + '<small class="link">' + h(it.link) + '</small></div><span class="btn3" onclick="copyText(' + JSON.stringify(it.link).replace(/"/g, "&quot;") + ')">' + h(T("copy")) + '</span></div>';
     return x;
   }
@@ -625,7 +711,7 @@ function item(it) {
   if (it.t === "D") return schedHtml(it);
   if (it.t === "V") return visionStats(it);
   if (it.t === "K") return '<div class="row">' + lbl + '<span class="btn3" onclick="openBackup()">' + h(T("open")) + '</span></div>' + (it.age_h != null ? '<div class="note" style="padding-top:0">' + h(T("bk_age", {h: it.age_h})) + '</div>' : '');
-  if (it.t === "AX") return it.admins.map(a => '<div class="ad"><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"))) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + '</div>').join("") + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
+  if (it.t === "AX") return it.admins.map(a => '<div class="ad"><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(ini(a.name)) + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"))) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + '</div>').join("") + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
   if (it.t === "S") return '<div class="row">' + lbl + '<span class="pill ' + (it.v ? "ok" : "w") + '">' + h(it.text) + '</span></div>';
   return "";
 }
@@ -634,7 +720,7 @@ function adminsHtml(admins) {
   for (const a of admins) {
     const sub = a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"));
     const editable = G.can_grant && !a.owner;
-    x += '<div class="ad' + (editable ? '' : ' ro') + '" ' + (editable ? 'onclick="this.classList.toggle(\'open\')"' : '') + '><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(sub) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + (editable ? '<span class="chev">›</span>' : '') + '</div>';
+    x += '<div class="ad' + (editable ? '' : ' ro') + '" ' + (editable ? 'onclick="this.classList.toggle(\'open\')"' : '') + '><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(ini(a.name)) + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(sub) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + (editable ? '<span class="chev">›</span>' : '') + '</div>';
     if (editable) {
       x += '<div class="rights"><div class="note">' + h(T("rights_hint")) + '</div><div class="chips" id="ar-' + a.id + '">' + RIGHTS.map(r => '<span class="chip ' + (a.rights.includes(r[0]) ? "on" : "") + '" onclick="adm(' + a.id + ',\'right\',\'' + r[0] + '\',this)">' + h(T("r_" + r[0])) + '</span>').join("") + '</div>';
       if (G.is_owner) x += '<div class="chips"><span class="chip gold ' + (a.senior ? "on" : "") + '" onclick="adm(' + a.id + ',\'senior\',null,this)">★ ' + h(T("senior_l")) + '</span>' + (a.safe ? '<span class="chip danger" onclick="if(confirm(\'' + h(T("demote_q")) + '\'))adm(' + a.id + ',\'demote\',null,this)">' + h(T("demote")) + '</span>' : '') + '</div>';
@@ -658,7 +744,7 @@ async function adm(uid, action, right, el) {
 }
 function listHtml(it) {
   if (!it.rows.length) return '<div class="row"><div class="lbl">' + h(it.label) + '<small>' + h(it.hint || "") + '</small></div><span class="pill ok">' + h(T("empty_list")) + '</span></div>';
-  return '<div class="note"><b>' + h(it.label) + '</b> (' + it.rows.length + ')' + (it.hint ? ' · ' + h(it.hint) : '') + '</div>' + it.rows.map(r => '<div class="li"><div class="av ' + (it.kind === "mute" ? "m" : "o") + '" style="width:32px;height:32px;font-size:13px">' + h(r.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + (it.kind === "mute" && r.left_h ? h(T("left_h", {h: r.left_h})) : (it.kind === "mute" ? h(T("mute_l")) : h(T("ban_l")))) + '</small></div>' + (it.can ? '<span class="btn3" onclick="freeOne(' + r.id + ',\'' + it.kind + '\',this)">' + h(T("free")) + '</span>' : '') + '</div>').join("");
+  return '<div class="note"><b>' + h(it.label) + '</b> (' + it.rows.length + ')' + (it.hint ? ' · ' + h(it.hint) : '') + '</div>' + it.rows.map(r => '<div class="li"><div class="av ' + (it.kind === "mute" ? "m" : "o") + '" style="width:32px;height:32px;font-size:13px">' + h(ini(r.name)) + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + (it.kind === "mute" && r.left_h ? h(T("left_h", {h: r.left_h})) : (it.kind === "mute" ? h(T("mute_l")) : h(T("ban_l")))) + '</small></div>' + (it.can ? '<span class="btn3" onclick="freeOne(' + r.id + ',\'' + it.kind + '\',this)">' + h(T("free")) + '</span>' : '') + '</div>').join("");
 }
 async function freeOne(uid, kind, el) {
   haptic(); el.classList.add("busy");
@@ -745,21 +831,36 @@ function closeTopic() { HTOPIC = null; setBack(false); renderHome(); const el = 
 async function openHelp(sec) { go("home"); if (await ensureHelp()) openTopic(sec); }
 function copyCmd(t) { haptic(); copyText(t, T("help_copied")); }
 function copyText(t, msg) { try { navigator.clipboard.writeText(t); toast(msg || T("copied")); } catch (e) { prompt("", t); } }
-async function step(k, d) {
-  const el = $("k-" + k), b = el.querySelector("b"); const v = Math.max(+el.dataset.min, Math.min(+el.dataset.max, (+b.textContent) + d)); if (v === +b.textContent) return; b.textContent = v; await setv(k, v, el);
+const STT = {}, SEQ = {}, CONF = {}, LINE = {};
+function step(k, d) {
+  const el = $("k-" + k), b = el.querySelector("b"); const v = Math.max(+el.dataset.min, Math.min(+el.dataset.max, (+b.textContent) + d)); if (v === +b.textContent) return;
+  haptic(); b.textContent = v; EDITS++; const cid = CID; clearTimeout(STT[k]); STT[k] = setTimeout(() => { if (cid === CID) setv(k, v, el, true); else api("/wk/api/s/g/" + cid + "/set", {key: k, value: v}).catch(() => toast(T("fail"))); }, 350);      /* several taps = one save */
 }
-async function setv(k, v, el) {
+function modelOf(k) { if (!G) return null; for (const s of G.sections) for (const it of s.items) { if (it.t === "L" && k.startsWith("locks.")) { const l = it.locks.find(x => "locks." + x.k === k); if (l) return l; } if (it.k === k) return it; } return null; }
+function paint(k, v, el) {
+  if (!el) return;
+  if (el.classList.contains("tg")) el.classList.toggle("on", !!v);
+  else if (el.classList.contains("seg")) { const t = optLabel(k, v); el.querySelectorAll("span").forEach(s => s.classList.toggle("on", s.textContent === t)); }
+  else if (el.classList.contains("stepper")) el.querySelector("b").textContent = v;
+}
+async function setv(k, v, el, quiet) {
   if (!G || !G.can_edit) { toast(T("no_edit")); return; }
-  haptic(); if (el) el.classList.add("busy");
+  const cid = CID, m = modelOf(k), ck = cid + ":" + k, slow = k === "join_mode" || k === "lang" || k === "preset", n = SEQ[ck] = (SEQ[ck] || 0) + 1;
+  if (m && !(ck in CONF)) CONF[ck] = m.v;      /* what the server last confirmed: a refusal goes back to this */
+  if (!quiet) haptic();
+  if (el && slow) el.classList.add("busy"); else { paint(k, v, el); if (m) m.v = v; }
+  const undo = () => { if (n !== SEQ[ck] || !m) return; m.v = CONF[ck]; delete CONF[ck]; paint(k, m.v, el); };
   try {
-    const r = await api("/wk/api/s/g/" + CID + "/set", {key: k, value: v});
-    if (!r.ok) { toast(r.note || T("fail")); if (el) el.classList.remove("busy"); if (k === "join_mode") { G = null; loadGroup(); } return; }
-    toast(r.note ? r.note.slice(0, 80) : T("saved"));
+    const job = (LINE[ck] || Promise.resolve()).catch(() => {}).then(() => api("/wk/api/s/g/" + cid + "/set", {key: k, value: v})); LINE[ck] = job;      /* quick taps on one switch arrive in order */
+    const r = await job;
+    if (cid !== CID) { delete GC[cid]; delete CONF[ck]; return; }
+    if (!r.ok) { toast(r.note || T("fail")); if (el) el.classList.remove("busy"); undo(); if (k === "join_mode") { G = null; loadGroup(); } return; }
+    if (n === SEQ[ck]) toast(r.note ? r.note.slice(0, 80) : T("saved"));
     if (r.reload) { G = null; PENDING_SEC = "quick"; await loadGroup(); return; }
-    if (el && el.classList.contains("tg")) el.classList.toggle("on", !!r.v);
-    else if (el && el.classList.contains("seg")) { el.querySelectorAll("span").forEach(s => s.classList.remove("on")); [...el.querySelectorAll("span")].forEach(s => { if (s.textContent === optLabel(k, r.v)) s.classList.add("on"); }); }
-    if (k === "lang" || k === "join_mode") { G = null; await loadGroup(); if (k === "lang") { try { UI = await api("/wk/api/s/ui?lang=" + r.v); } catch (e) {} tabLabels(); } }
-  } catch (e) { toast(T("fail")); }
+    if (m && r.v !== undefined) CONF[ck] = r.v;
+    if (n === SEQ[ck]) { delete CONF[ck]; if (m && el && r.v !== undefined) { m.v = r.v; paint(k, r.v, el); } }
+    if (k === "lang" || k === "join_mode") { G = null; PENDING_SEC = k === "lang" ? "lang" : "join"; await loadGroup(); }
+  } catch (e) { toast(T("fail")); undo(); }
   if (el) el.classList.remove("busy");
 }
 function visionStats(it) {
@@ -784,6 +885,7 @@ function renderGames() {
   $("ttl").textContent = T("games"); $("sub").textContent = "";
   $("s-games").innerHTML = '<div class="card"><div class="row"><div class="ic">' + I("game") + '</div><div class="lbl">' + h(T("games")) + '</div><span class="btn2" onclick="oldApp(\'arena\')">' + h(T("open_games")) + '</span></div><div class="row"><div class="ic">' + I("chat") + '</div><div class="lbl">' + h(T("old_more")) + '<small>' + h(T("old_more_h")) + '</small></div><span class="btn2" onclick="oldApp(\'\')">' + h(T("open")) + '</span></div></div>';
 }
+function startParam() { const q = new URLSearchParams(location.search); return (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || q.get("p") || ""; }
 function startTab() {
   const q = new URLSearchParams(location.search), sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || "";
   if (/^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }

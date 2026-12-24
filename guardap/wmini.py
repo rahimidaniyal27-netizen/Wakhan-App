@@ -2,8 +2,9 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 19
+MINI_REV = 20
 import asyncio
+import contextvars
 import html
 import json
 import os
@@ -11,6 +12,8 @@ import re
 import time
 
 from aiohttp import web
+
+import wmini_tr as TR
 
 W = {}               # web.py globals
 B = None             # bot.py module
@@ -115,7 +118,7 @@ MODEL = [
         ("log", "S", "کانال لاگ", "", None),
     ]),
     ("lang", "زبان و شهر", "lang", [
-        ("lang", "c", "زبان ربات", "", "fa", [("fa", "دری"), ("ps", "پشتو"), ("en", "English")]),
+        ("lang", "c", "زبان ربات در این گروپ", "", "fa", [("fa", "دری"), ("ps", "پشتو"), ("en", "English")]),
         ("city_tz", "c", "شهرِ ساعت", "", "Asia/Kabul", None),
     ]),
 ]
@@ -195,7 +198,10 @@ def _session_token(u):
 
 
 def _session_user(req):
-    tok = req.cookies.get("wk_s") or ""
+    return _token_user(req.cookies.get("wk_s") or "")
+
+
+def _token_user(tok):
     key = _skey()
     if not tok or not key or tok.count(".") != 3:
         return None
@@ -229,7 +235,7 @@ _401_LOG = {"n": 0, "t": 0.0}
 
 async def _user(req):
     raw = req.headers.get("X-Init-Data") or req.headers.get("X-Init") or req.query.get("init") or ""   # the public proxy passes only X-Init-Data
-    u = W["check_init"](raw)
+    u = _token_user(raw[4:]) if raw.startswith("wks:") else W["check_init"](raw)
     if not u:
         u = _session_user(req)                      # fresh initData missing or older than 24 h: the signed session cookie decides
     if not u:
@@ -241,10 +247,58 @@ async def _user(req):
             except Exception:
                 pass
         raise web.HTTPUnauthorized(text="init")
+    _APP_LANG.set(_pref_lang(u["id"]))
     return u
 
 
+_APP_LANG = contextvars.ContextVar("wk_app_lang", default=None)      # the language this person chose for the app (one value per request)
+_PREF = {}
+
+
+def _tables():
+    with B.db() as c:
+        c.execute("create table if not exists wk_applang(user_id integer primary key, lang text)")
+
+
+def _pref_lang(uid):
+    if uid in _PREF:
+        return _PREF[uid]
+    try:
+        with B.db() as c:
+            r = c.execute("select lang from wk_applang where user_id=?", (int(uid),)).fetchone()
+    except Exception:
+        return None                    # table not there: the group's language decides, as before
+    if len(_PREF) > 20000:
+        _PREF.clear()
+    _PREF[uid] = r["lang"] if r and r["lang"] in ("fa", "ps", "en") else None
+    return _PREF[uid]
+
+
+async def api_lang(req):
+    """the app's own language, per person; the language the bot speaks inside a group stays a setting of that group"""
+    u = await _user(req)
+    try:
+        lang = str((await req.json()).get("lang"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    if lang not in ("fa", "ps", "en"):
+        return J({"ok": False, "error": "bad_value"}, 400)
+    try:
+        _tables()
+        with B.db() as c:
+            c.execute("insert or replace into wk_applang(user_id, lang) values(?,?)", (int(u["id"]), lang))
+    except Exception as e:
+        _log("app lang: %s" % e)
+        return J({"ok": False, "error": "fail"}, 500)
+    _PREF[u["id"]] = lang
+    if lang != "fa":
+        _spawn(("help", lang), _help(lang))
+    return J({"ok": True, "lang": lang, "ui": await _ui_strings(lang)})
+
+
 def _lang(cid):
+    if _APP_LANG.get():
+        return _APP_LANG.get()
     try:
         import wi18n
         return wi18n.lang_of(cid)
@@ -255,11 +309,42 @@ def _lang(cid):
 async def _t(text, lang):
     if lang == "fa" or not text:
         return text
+    out = TR.label(text, lang)
+    if out is not None:
+        return out
     try:
         import wi18n
-        return await wi18n.tr(text, lang)
+        if not wi18n.FA_LETTERS.search(text) or (lang == "ps" and wi18n.PS_LETTERS.search(text)):
+            return text
+        tpl, spans = wi18n._template(text)
+        got = wi18n._get(wi18n._h(tpl), lang)
+        if got is not None:
+            return wi18n._fill(got, spans)
+        _translate_later(text, lang)                       # never keep the page waiting: Dari now, translated the next time
+        return text
     except Exception:
         return text
+
+
+_TRQ = {}
+
+
+def _translate_later(text, lang):
+    """texts without a fixed wording (help, log lines) are translated in the background, one after another"""
+    if len(_TRQ) < 600:
+        _TRQ[(text, lang)] = 1
+
+    async def work():
+        import wi18n
+        while _TRQ:
+            k = next(iter(_TRQ))
+            try:
+                await wi18n.tr(k[0], k[1])
+            except Exception:
+                pass
+            _TRQ.pop(k, None)
+    if "tr" not in _REFRESH:
+        _spawn("tr", work())
 
 
 # ---------------- pages ----------------
@@ -294,6 +379,238 @@ async def _front(req, handler):
     return await handler(req)
 
 
+# ---------------- Telegram lookups, side by side instead of one after another ----------------
+_REFRESH = {}
+
+
+async def _gather(fs, limit=10):
+    sem = asyncio.Semaphore(limit)
+
+    async def one(f):
+        async with sem:
+            try:
+                return await f
+            except Exception as e:
+                _log("lookup: %s" % type(e).__name__)
+                return None
+    return await asyncio.gather(*(one(f) for f in fs))
+
+
+async def _fresh_admins(cid):
+    """the admin list from Telegram with ONE call; bot.py's own list follows in the background (it asks Telegram again)"""
+    try:
+        lst = await _bot().get_chat_administrators(cid)
+    except Exception as e:
+        _log("admins %s: %s" % (cid, type(e).__name__))
+        v = P._ADMS.get(cid)
+        return v[1] if v else {}
+    mp = {a.user.id: a for a in lst}
+    P._ADMS[cid] = (time.time(), mp)
+    f = P.APP.get("admins")
+    if callable(f):
+        if cid in (getattr(B, "ADM", None) or {}):
+            _spawn(("a", cid), f(_bot(), cid, fresh=True))
+        else:                                              # after a restart bot_ok() needs this list first
+            try:
+                await f(_bot(), cid, fresh=True)
+            except Exception:
+                pass
+    return mp
+
+
+def _spawn(key, coro):
+    if key in _REFRESH:
+        coro.close()
+        return
+    t = asyncio.get_running_loop().create_task(coro)
+    _REFRESH[key] = t
+
+    def end(t_):
+        _REFRESH.pop(key, None)
+        if not t_.cancelled():
+            t_.exception()
+    t.add_done_callback(end)
+
+
+# ---- is the bot still in the group? Groups it left (or was removed from) disappear from every list. Nothing is deleted: settings and
+# paid days stay in the database and the group comes back by itself as soon as the bot is added again.
+_COV = {}            # cid -> ("in" | "out", ts)
+_GONE_TXT = ("chat not found", "bot was kicked", "bot is not a member", "group chat was deleted", "upgraded to a supergroup", "group chat was deactivated",
+             "chat was deleted", "chat_id_invalid")
+
+
+def _cov_tables():
+    with B.db() as c:
+        c.execute("create table if not exists wk_cover(chat_id integer primary key, state text, ts integer)")
+        c.execute("create table if not exists wk_gphoto(chat_id integer primary key, uid text, img blob, ts integer)")
+        for r in c.execute("select chat_id, state, ts from wk_cover").fetchall():
+            _COV.setdefault(r["chat_id"], (r["state"], r["ts"]))
+
+
+def covered(cid):
+    """False only when Telegram itself said that the bot is not in this group (a timeout or an unknown answer never hides a group)"""
+    try:
+        import wmanaged
+        v = wmanaged.CACHE.get(int(cid))          # kept live by the my_chat_member updates
+        if v and v[2] in ("left", "kicked", "administrator", "member", "creator"):
+            on = v[2] not in ("left", "kicked")
+            if cid not in _COV or (_COV[cid][0] == "in") != on:
+                _COV[cid] = ("in" if on else "out", int(time.time()))
+            return on
+    except Exception:
+        pass
+    v = _COV.get(cid)
+    return not (v and v[0] == "out")
+
+
+async def _cover_one(cid):
+    state = None
+    try:
+        cm = await asyncio.wait_for(_bot().get_chat_member(cid, (P.APP.get("ME") or {}).get("id")), 8)
+        st = str(getattr(cm.status, "value", cm.status))
+        state = "out" if st in ("left", "kicked") or (st == "restricted" and getattr(cm, "is_member", True) is False) else "in"
+    except Exception as e:
+        t = str(e).lower()
+        if type(e).__name__ in ("TelegramForbiddenError", "TelegramMigrateToChat") or any(x in t for x in _GONE_TXT):
+            state = "out"
+    if state is None:
+        return
+    now = int(time.time())
+    _COV[cid] = (state, now)
+    try:
+        with B.db() as c:
+            c.execute("insert or replace into wk_cover(chat_id, state, ts) values(?,?,?)", (cid, state, now))
+    except Exception as e:
+        _log("cover: %s" % e)
+
+
+async def _cover(cids, wait=6):
+    """groups never checked are checked now (side by side); older answers are renewed in the background"""
+    now = time.time()
+    new = [c for c in cids if c not in _COV]
+    old = [c for c in cids if c in _COV and now - _COV[c][1] > 900]
+    if new:
+        try:
+            await asyncio.wait_for(_gather([_cover_one(c) for c in new]), wait)
+        except Exception:
+            pass
+    if old:
+        _spawn("cover", _gather([_cover_one(c) for c in old]))
+
+
+# ---- the groups' own pictures: small copy in our database, shown through a signed address (an <img> cannot send the login header)
+_PH = {}             # cid -> (photo id or "", ts of the last look)
+
+
+def _photo_known(cid):
+    if cid not in _PH:
+        try:
+            with B.db() as c:
+                r = c.execute("select uid, ts from wk_gphoto where chat_id=?", (cid,)).fetchone()
+            if r:
+                _PH[cid] = (r["uid"] or "", r["ts"])
+        except Exception:
+            pass
+    return _PH.get(cid)
+
+
+async def _photo_one(cid):
+    import io
+    try:
+        ch = await asyncio.wait_for(_bot().get_chat(cid), 8)
+        ph = getattr(ch, "photo", None)
+        uid = re.sub(r"[^A-Za-z0-9_-]", "", str(ph.small_file_unique_id)) if ph else ""
+        old, now = _photo_known(cid), int(time.time())
+        if old is not None and old[0] == uid:
+            _PH[cid] = (uid, now)
+            with B.db() as c:
+                c.execute("update wk_gphoto set ts=? where chat_id=?", (now, cid))
+            return
+        img = None
+        if uid:
+            buf = io.BytesIO()
+            await asyncio.wait_for(_bot().download(ph.small_file_id, destination=buf), 12)
+            img = buf.getvalue()
+            if not (200 < len(img) < 300000):
+                return
+        with B.db() as c:
+            c.execute("insert or replace into wk_gphoto(chat_id, uid, img, ts) values(?,?,?,?)", (cid, uid, img, now))
+        _PH[cid] = (uid, now)
+    except Exception as e:
+        _log("photo %s: %s" % (cid, type(e).__name__))
+
+
+def _photo_sig(cid, uid):
+    import hashlib, hmac
+    key = _skey()
+    return hmac.new(key, ("gp:%d:%s" % (int(cid), uid)).encode(), hashlib.sha256).hexdigest()[:24] if key else None
+
+
+def _photo_url(cid):
+    """address of the picture · "" = the group has none · None = not looked up yet"""
+    v = _photo_known(cid)
+    if v is None:
+        return None
+    sig = _photo_sig(cid, v[0]) if v[0] else None
+    return "/wk/gp/%d/%s/%s" % (cid, v[0], sig) if sig else ""
+
+
+def _photos_later(cids, age=1800):
+    now = time.time()
+    need = [c for c in cids if (_photo_known(c) or ("", 0))[1] < now - age]
+    if need:
+        _spawn("photos", _gather([_photo_one(c) for c in need], 4))
+
+
+async def group_photo(req):
+    import hmac
+    try:
+        cid, uid = int(req.match_info["cid"]), req.match_info["uid"]
+    except Exception:
+        raise web.HTTPNotFound()
+    sig = _photo_sig(cid, uid)
+    if not sig or not hmac.compare_digest(sig, req.match_info["sig"]):
+        raise web.HTTPNotFound()
+    with B.db() as c:
+        r = c.execute("select img from wk_gphoto where chat_id=? and uid=?", (cid, uid)).fetchone()
+    if not r or not r["img"]:
+        raise web.HTTPNotFound()
+    return web.Response(body=bytes(r["img"]), content_type="image/jpeg", headers={"Cache-Control": "private, max-age=2592000, immutable", "X-Content-Type-Options": "nosniff"})
+
+
+async def _house_job():
+    """after a start, then every hour: which groups the bot is really in, and their pictures (gently, a few at a time)"""
+    await asyncio.sleep(12)
+    while True:
+        try:
+            if _bot() is not None:
+                ids = [r["chat_id"] for r in _all_groups(True) if r["chat_id"] < 0]
+                await _gather([_cover_one(c) for c in ids], 4)
+                live = [c for c in ids if covered(c)]
+                await _gather([_photo_one(c) for c in live if (_photo_known(c) or ("", 0))[1] < time.time() - 3000], 3)
+                B.log.info("mini groups: %d in the list, %d without the bot (hidden), %d with a picture", len(live), len(ids) - len(live), sum(1 for c in live if (_photo_known(c) or ("",))[0]))
+        except Exception as e:
+            _log("house: %s" % e)
+        await asyncio.sleep(3600 if _bot() is not None else 10)
+
+
+async def _warm(cids, old_ok=0):
+    """make sure the admin lists are there. old_ok: a list up to that many seconds old is good enough to SHOW; it is renewed in the
+    background. Rights are never decided from it (each action asks P.rights_of with its own 5-minute limit)."""
+    now, need = time.time(), []
+    for cid in cids:
+        v = P._ADMS.get(cid)
+        age = now - v[0] if v else None
+        if age is not None and age < 300:
+            continue
+        if age is not None and age < old_ok:
+            _spawn(("w", cid), _fresh_admins(cid))
+        else:
+            need.append(cid)
+    if need:
+        await _gather([_fresh_admins(c) for c in need])
+
+
 # ---------------- api: me ----------------
 async def api_me(req):
     u = await _user(req)
@@ -309,6 +626,9 @@ async def api_me(req):
                 rows = c.execute("select g.chat_id from groups g join admins a on a.chat_id=g.chat_id where a.user_id=?", (uid,)).fetchall()
             except Exception:
                 rows = c.execute("select chat_id from groups order by paid_until desc limit 300").fetchall()
+    await _cover([r["chat_id"] for r in rows])
+    rows = [r for r in rows if covered(r["chat_id"])]
+    await _warm([r["chat_id"] for r in rows[:120]][:60 if staff else 120], 6 * 3600 if staff else 0)
     for r in rows[:120]:
         cid = r["chat_id"]
         role = "developer" if uid == P.APP.get("OWNER") else (await _role(cid, uid))
@@ -317,7 +637,9 @@ async def api_me(req):
         g = B.group(cid)
         s = g["s"]
         sub = sub_of(g)
-        mp = await P.admin_map(_bot(), cid)
+        mp = (P._ADMS.get(cid) or (0, None))[1] if staff else None
+        if mp is None:
+            mp = await P.admin_map(_bot(), cid)
         manual = sum(1 for a in mp.values() if a.status == "administrator" and not a.user.is_bot and not getattr(a, "can_be_edited", False))
         safe = sum(1 for a in mp.values() if a.status == "administrator" and not a.user.is_bot and getattr(a, "can_be_edited", False))
         health = "ok"
@@ -326,7 +648,7 @@ async def api_me(req):
         elif not _bot_ok(cid) or manual:
             health = "rights"
         gs.append({"id": cid, "title": g["title"] or str(cid), "sub": sub, "porn": bool(_porn_on(g)), "manual": manual, "safe": safe, "health": health,
-                   "role": role, "lang": g["lang"]})
+                   "role": role, "lang": g["lang"], "photo": _photo_url(cid)})
         if len(gs) >= 60:
             break
     gs.sort(key=lambda x: (x["health"] == "renew", x["title"]))
@@ -344,12 +666,13 @@ async def api_me(req):
                     tot["tabchi"] += r["n"]
                 elif k.startswith("abm"):
                     tot["abm"] += r["n"]
-    resp = J({"uid": uid, "name": u.get("first_name", ""), "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""),
+    _photos_later([g["id"] for g in gs])
+    lang = _pref_lang(uid) or (gs[0]["lang"] if gs and gs[0]["lang"] in ("ps", "en") else "fa")
+    tok = _session_token(u) if not u.get("session") else None
+    resp = J({"lang": lang, "ui": await _ui_strings(lang), "tok": tok, "uid": uid, "name": u.get("first_name", ""), "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""),
               "old": (W.get("WEBAPP_URL") or getattr(B, "WEBAPP_URL", "") or ""), "session": bool(u.get("session"))})
-    if not u.get("session"):                        # signed in with fresh Telegram data: (re)issue the session cookie
-        tok = _session_token(u)
-        if tok:
-            resp.set_cookie("wk_s", tok, max_age=SESSION_DAYS * 86400, path="/wk/", secure=True, httponly=True, samesite="Lax")
+    if tok:                                         # signed in with fresh Telegram data: (re)issue the session cookie
+        resp.set_cookie("wk_s", tok, max_age=SESSION_DAYS * 86400, path="/wk/", secure=True, httponly=True, samesite="Lax")
     return resp
 
 
@@ -367,7 +690,7 @@ async def _group(req, u):
 
 
 async def _admins(cid):
-    mp = await P.admin_map(_bot(), cid, fresh=True)
+    mp = await _fresh_admins(cid)
     s = P.APP["group"](cid)["s"]
     sen = set(s.get("seniors") or [])
     out = []
@@ -393,6 +716,9 @@ async def api_group(req):
     lang = _lang(cid)
     rights, role = await P.rights_of(_bot(), cid, uid)
     can = "settings" in rights or role in ("developer", "owner", "assistant")
+    got = await _gather([_admins(cid), _listed(cid, "mute"), _listed(cid, "ban"), P._me(_bot(), cid)])
+    adm = got[0] or []
+    listed = {"list_mute": got[1] or [], "list_ban": got[2] or []}
     sections = []
     for key, title, icon, items in MODEL:
         its = []
@@ -439,7 +765,7 @@ async def api_group(req):
                 d["locks"] = [{"k": lk, "label": await _t(fa, lang), "v": P.lock_state(s, lk)} for lk, fa, _ic, _pg in P.LK]
                 d["states"] = [[a, await _t(b, lang)] for a, b in LOCK_STATES]
             elif typ == "A":
-                d["admins"] = await _admins(cid)
+                d["admins"] = adm
             elif typ == "S":
                 d["v"] = bool(s.get("log_chat"))
                 d["text"] = (s.get("log_title") or "") if s.get("log_chat") else await _t("وصل نیست", lang)
@@ -481,7 +807,7 @@ async def api_group(req):
                 d["rows"] = sorted(rows, key=lambda r: -(r["cards"] + r["removed"]))
                 d["sum"] = summ
             elif typ == "M":
-                d["rows"] = await _listed(cid, "mute" if k == "list_mute" else "ban")
+                d["rows"] = listed.get(k) or []
                 d["kind"] = "mute" if k == "list_mute" else "ban"
                 d["can"] = bool(can) or d["kind"] in rights
             its.append(d)
@@ -501,17 +827,20 @@ async def api_group(req):
         for r in c.execute("select kind, count(*) n from logs where chat_id=? and ts>=? group by kind", (cid, today0)):
             k = r["kind"].split(":")[0]
             today[k] = today.get(k, 0) + r["n"]
-    adm = await _admins(cid)
-    return J({"id": cid, "title": g["title"], "lang": g["lang"], "sub": W["sub_of"](g), "can_edit": bool(can), "role": role or "member",
+    health = await _health(cid, g, s, role)
+    if lang != "fa":
+        for it in health["items"]:
+            it["label"], it["hint"] = await _t(it["label"], lang), await _t(it["hint"], lang)
+    return J({"photo": _photo_url(cid), "app_lang": lang, "id": cid, "title": g["title"], "lang": g["lang"], "sub": W["sub_of"](g), "can_edit": bool(can), "role": role or "member",
               "rights": sorted(rights), "can_grant": P.can_grant(role), "is_owner": role in ("developer", "owner", "assistant"),
               "sections": sections, "days": days, "today": {"removed": sum(v for k, v in today.items() if k in ("porn", "lockp", "word", "drug", "flood")),
                                                            "tabchi": today.get("tabchi", 0), "abm": today.get("abm", 0)},
               "safe": sum(1 for a in adm if a["safe"]), "manual": sum(1 for a in adm if not a["safe"] and not a["owner"]), "queue_n": _queue_n(cid),
-              "health": await _health(cid, g, s, role), "welcome_photo": bool(_welcome_photo_key(s)),
+              "health": health, "welcome_photo": bool(_welcome_photo_key(s)),
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "games": "بازی", "my_groups": "گروپ‌های من", "shortcuts": "میان‌بُر", "ok": "سالم",
+UI = {"app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "home": "خانه", "protect": "محافظت", "sub": "اشتراک", "games": "بازی", "my_groups": "گروپ‌های من", "shortcuts": "میان‌بُر", "ok": "سالم",
       "rights": "نیاز به دسترسی", "renew": "تمدید", "saved": "ذخیره شد", "fail": "ذخیره نشد", "no_edit": "فقط مالک و ارشد تغییر می‌دهند؛ تو فقط می‌بینی.",
       "removed": "پاک‌شده امروز", "tabchi": "تبچی", "abm": "هشدار خیانت", "safe": "ادمین امن", "calm": "همه چیز آرام است",
       "today": "امروز {r} پیام پاک، {t} تبچی گرفته، {a} هشدار خیانت", "stats": "آمار 7 روز", "msgs": "پیام", "joins": "ورود", "del": "پاک‌شده",
@@ -536,7 +865,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "timeline": "خط زمان", "timeline_hint": "هر کاری که ربات و مدیران کردند", "queue": "صف بررسی", "queue_hint": "منتظر تصمیم تو", "member": "عضو", "member_hint": "جستجو و کارت عضو",
       "tl_all": "همه", "tl_more": "قدیمی‌تر", "tl_empty": "در این بازه چیزی ثبت نشده", "undo": "برگرداندن", "undone": "برگردانده شد",
       "q_joins": "درخواست ورود", "q_reports": "گزارش اعضا", "q_cases": "ضد خیانت", "q_vision": "هایپر ویژن — مشکوک", "v_del": "پاک کن", "v_ok": "سالم است", "v_conf": "اطمینان", "vs_cards": "کارت بررسی", "vs_removed": "پاک خودکار", "vs_right": "درست بود", "vs_wrong": "اشتباه بود", "vs_pending": "منتظر تصمیم", "vs_empty": "در 7 روز گذشته چیزی نبوده", "q_empty": "صف خالی است — چیزی منتظر تو نیست", "approve": "تأیید", "decline": "رد", "decline_ban": "رد و بن",
-      "r_del": "پاک", "r_warn": "اخطار", "r_mute": "سکوت 1 ساعت", "r_ban": "بن", "r_ignore": "نادیده", "r_false": "گزارش بیجا", "reporters": "{n} نفر گزارش دادند", "open_msg": "دیدن پیام",
+      "r_del": "پاک", "r_warn": "اخطار", "rq_mute": "سکوت 1 ساعت", "r_ban": "بن", "r_ignore": "نادیده", "r_false": "گزارش بیجا", "reporters": "{n} نفر گزارش دادند", "open_msg": "دیدن پیام",
       "c_soft": "هشدار", "c_hard": "عزل خودکار", "c_kind_mute": "سکوت دسته‌جمعی", "c_kind_ban": "بن دسته‌جمعی", "c_kind_kick": "اخراج دسته‌جمعی", "c_ok": "کارش درست است", "c_dm": "عزلش کن", "c_un": "برگرداندن بن‌ها", "c_un_mute": "برگرداندن سکوت‌ها",
       "no_user": "بی‌یوزرنیم", "mem_search": "آیدی عددی، @یوزرنیم یا نام", "mem_none": "کسی پیدا نشد", "mem_pick": "کدام؟", "mem_msgs": "پیام 7 / 30 روز", "mem_warns": "اخطار", "mem_xp": "امتیاز",
       "mem_joined": "عضو از", "mem_viol": "30 روز گذشته", "v_porn": "پورن", "v_lock": "قفل", "v_word": "کلمه", "v_flood": "فلود", "v_warn": "اخطار", "v_mute": "سکوت", "v_ban": "بن",
@@ -560,7 +889,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "st_tool_orders": "پرداخت‌ها", "st_tool_assist": "دستیارها", "o_new": "در انتظار", "o_done": "انجام‌شده", "o_all": "همه", "o_none": "پرداختی نیست", "o_approve": "تأیید و شارژ", "o_reject": "رد", "o_buyer": "خریدار", "o_age": "{h} ساعت پیش",
       "o_manual": "انتقال دستی", "o_auto": "خودکار", "o_porn": "با پورن", "o_promo": "کد", "o_hint": "پرداخت‌های دستی (افغانی / کارت) را بعد از دیدن رسید تأیید کن؛ استارز خودکار است",
       "a_add": "افزودن دستیار", "a_ref": "آیدی عددی یا @یوزرنیم", "a_remove": "برداشتن", "a_none": "دستیاری نیست", "a_hint": "دستیار همهٔ گروپ‌ها را می‌بیند و داخل‌شان کار می‌کند؛ کریدیت، پرداخت و پیام همگانی فقط با تو", "e_not_found": "پیدا نشد؛ باید قبلاً با ربات چت کرده باشد",
-      "sc_time": "ساعت (مثلاً 09:00)", "sc_text": "متن پیام", "sc_add": "افزودن", "sc_full": "سقف 5 پیام پر است", "sc_none": "پیامی تنظیم نشده", "e_bad_time": "ساعت را مثل 09:00 بنویس", "e_no_text": "متن را بنویس", "e_full": "سقف پر است",
+      "sc_time": "ساعت فرستادن", "sc_text": "متن پیام", "sc_add": "افزودن", "sc_full": "سقف 5 پیام پر است", "sc_none": "پیامی تنظیم نشده", "e_bad_time": "ساعت را مثل 09:00 بنویس", "e_no_text": "متن را بنویس", "e_full": "سقف پر است",
       "st_tool_black": "لیست سیاه", "bl_gban": "لیست سیاه", "bl_tabchi": "تبچی‌ها", "bl_add": "افزودن", "bl_reason": "دلیل (اختیاری)", "bl_ban_now": "همین حالا در گروپ‌های فعال هم بن شود", "bl_remove": "برداشتن",
       "bl_none": "خالی", "bl_hint_gban": "هر که اینجا باشد، در همهٔ گروپ‌های واخان هنگام ورود یا پیام بن می‌شود", "bl_hint_tabchi": "گرفته‌شده‌های ضد تبچی؛ برداشتن = آزاد در همه جا", "bl_until": "{d} روز", "bl_by": "توسط",
       "bl_not_effective": "ثبت شد؛ تا 2 دقیقهٔ دیگر در همهٔ گروپ‌ها اثر می‌کند", "bl_banned_n": "در {n} گروپ بن شد", "e_protected": "روی سازنده و دستیارها نمی‌شود",
@@ -570,10 +899,8 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
 async def _ui_strings(lang):
     if lang == "fa":
         return UI
-    out = {}
-    for k, v in UI.items():
-        out[k] = await _t(v, lang)
-    return out
+    d = TR.UI.get(lang) or {}
+    return {k: d.get(k) or v for k, v in UI.items()}
 
 
 async def api_ui(req):
@@ -613,11 +940,8 @@ async def _listed(cid, kind):
     out = []
     bot = _bot()
     now = time.time()
-    for r in P._listed(cid, kind, 40):
-        try:
-            cm = await P._member(bot, cid, r["user_id"])
-        except Exception:
-            cm = None
+    rows = P._listed(cid, kind, 40)
+    for r, cm in zip(rows, await _gather([P._member(bot, cid, r["user_id"]) for r in rows])):
         if kind == "mute" and cm is not None and cm.status != "restricted":
             P._forget(cid, r["user_id"], "mute")
             continue
@@ -774,7 +1098,7 @@ async def _help(lang):
                 it["r"] = outs[i]; i += 1
     data = {"topics": topics, "top": HELP_TOP, "map": HELP_MAP,
             "n": sum(1 + len(it["x"]) for tp in topics for it in tp["items"] if it.get("c"))}
-    _HELP[lang] = (now, data)
+    _HELP[lang] = (now - 585 if lang != "fa" and _TRQ else now, data)      # still being translated: look again in 15 s
     return data
 
 
@@ -1791,13 +2115,14 @@ def _revenue():
     return out
 
 
-def _all_groups():
+def _all_groups(gone=False):
+    """the groups the bot is in; gone=True: also the ones it left (names in the history)"""
     with B.db() as c:
         try:
             rows = c.execute("select chat_id, title, paid_until, lang from groups order by paid_until desc").fetchall()
         except Exception:
             rows = c.execute("select chat_id, title, paid_until from groups order by paid_until desc").fetchall()
-    return rows
+    return rows if gone else [r for r in rows if covered(r["chat_id"])]
 
 
 def _black_counts():
@@ -1818,6 +2143,8 @@ async def api_staff_overview(req):
     u = await _staff_user(req)
     now = int(time.time())
     rows = _all_groups()
+    await _cover([r["chat_id"] for r in rows], 3)
+    rows = [r for r in rows if covered(r["chat_id"])]
     tot = len(rows)
     active = sum(1 for r in rows if (r["paid_until"] or 0) > now)
     exp7 = sum(1 for r in rows if now < (r["paid_until"] or 0) <= now + 7 * 86400)
@@ -1889,7 +2216,7 @@ async def api_staff_groups(req):
             lang = r["lang"]
         except Exception:
             lang = "fa"
-        out.append({"id": cid, "title": title, "days": days_, "status": status, "lang": lang or "fa", "msgs_today": int(today_msgs.get(cid, 0) or 0),
+        out.append({"id": cid, "photo": _photo_url(cid) or "", "title": title, "days": days_, "status": status, "lang": lang or "fa", "msgs_today": int(today_msgs.get(cid, 0) or 0),
                     "last": _when(cid, int(last_seen[cid]), now)[1] if last_seen.get(cid) else ""})
         if len(out) >= 200:
             break
@@ -1991,7 +2318,7 @@ async def api_staff_orders(req):
         return J({"orders": [], "available": False})
     flt = req.query.get("f") or "new"
     now = int(time.time())
-    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups()}
+    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups(True)}
     import wlog
     with B.db() as c:
         if flt == "new":
@@ -2288,7 +2615,7 @@ async def api_staff_feed(req):
     except Exception:
         before = now + 1
     import wlog
-    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups()}
+    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups(True)}
     with B.db() as c:
         rows = c.execute("select id, ts, chat_id, user_id, kind, detail from logs where ts<? order by ts desc limit 250", (before,)).fetchall()
     oldE = P.E
@@ -2333,7 +2660,7 @@ async def api_staff_user(req):
     if not uid:
         return J({"found": False})
     import wlog
-    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups()}
+    titles = {r["chat_id"]: (r["title"] or str(r["chat_id"])) for r in _all_groups(True)}
     now = int(time.time())
     with B.db() as c:
         seen = c.execute("select chat_id, ts, name, username from wk_seen where user_id=? order by ts desc limit 40", (uid,)).fetchall()
@@ -2350,7 +2677,7 @@ async def api_staff_user(req):
     except Exception:
         pass
     return J({"found": True, "uid": uid, "name": re.sub(r"[<>&]", "", name)[:30], "username": username, "gban": gb,
-              "groups": [{"id": r["chat_id"], "title": titles.get(r["chat_id"], str(r["chat_id"]))[:24], "day": _when(r["chat_id"], int(r["ts"] or now), now)[1]} for r in seen if r["chat_id"] in titles][:20],
+              "groups": [{"id": r["chat_id"], "title": titles.get(r["chat_id"], str(r["chat_id"]))[:24], "day": _when(r["chat_id"], int(r["ts"] or now), now)[1]} for r in seen if covered(r["chat_id"]) and r["chat_id"] in titles][:20],
               "shield": [{"group": titles.get(r["chat_id"], str(r["chat_id"]))[:24], "kind": r["kind"], "day": _when(r["chat_id"], int(r["ts"]), now)[1]} for r in shield],
               "acts": [{"group": titles.get(r["chat_id"], str(r["chat_id"]))[:24], "kind": r["kind"], "day": _when(r["chat_id"], int(r["ts"]), now)[1]} for r in acts if _viol_cat(r["kind"])][:20]})
 
@@ -2800,7 +3127,7 @@ def ensure_menu(bot):
         _S["menu"] = False
 
 
-FONTS = {"Vazirmatn-Regular.ttf", "Vazirmatn-Bold.ttf"}
+FONTS = {"Vazirmatn-Regular.ttf", "Vazirmatn-Bold.ttf", "wk-r1.woff2", "wk-b1.woff2"}      # woff2: the same letters, about a third of the size
 
 
 async def font(req):
@@ -2810,7 +3137,7 @@ async def font(req):
     path = os.path.join(os.path.dirname(HTML), "wkid_fonts", name)
     if not os.path.isfile(path):
         raise web.HTTPNotFound()
-    return web.FileResponse(path, headers={"Cache-Control": "public, max-age=2592000"})
+    return web.FileResponse(path, headers={"Cache-Control": "public, max-age=2592000", **({"Content-Type": "font/woff2"} if name.endswith("woff2") else {})})
 
 
 def _sub_fallback(g):
@@ -2852,7 +3179,17 @@ def install(app, wglobals):
     app.router.add_get("/wk/s", page)
     app.router.add_get("/wk/s/", page)
     app.router.add_get("/wk/font/{name}", font)
+    app.router.add_get("/wk/gp/{cid}/{uid}/{sig}", group_photo)
+    try:
+        _tables(); _cov_tables()
+    except Exception as e:
+        _log("tables: %s" % e)
+    try:
+        _REFRESH["house"] = asyncio.get_running_loop().create_task(_house_job())
+    except RuntimeError:
+        pass                                   # no loop yet (preflight)
     app.router.add_get("/wk/api/s/me", api_me)
+    app.router.add_post("/wk/api/s/lang", api_lang)
     app.router.add_get("/wk/api/s/ui", api_ui)
     app.router.add_get("/wk/api/s/help", api_help)
     app.router.add_get("/wk/api/s/g/{cid}", api_group)
