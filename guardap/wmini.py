@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 18
+MINI_REV = 19
 import asyncio
 import html
 import json
@@ -228,7 +228,7 @@ _401_LOG = {"n": 0, "t": 0.0}
 
 
 async def _user(req):
-    raw = req.headers.get("X-Init") or req.query.get("init") or ""
+    raw = req.headers.get("X-Init-Data") or req.headers.get("X-Init") or req.query.get("init") or ""   # the public proxy passes only X-Init-Data
     u = W["check_init"](raw)
     if not u:
         u = _session_user(req)                      # fresh initData missing or older than 24 h: the signed session cookie decides
