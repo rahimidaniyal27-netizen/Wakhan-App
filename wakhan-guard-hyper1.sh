@@ -9,11 +9,11 @@ APP=/home/ubuntu/wakhan
 SVC=wakhan-guard
 PORT=10003
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
-CODE_COMMIT=f1d7e6ceb9a477b5cf520a277e5e9ec9333ea81e
+CODE_COMMIT=4253725ddd57cd952a834c8a73f85c12c8548f0e
 MODEL_URL=https://huggingface.co/onnx-community/siglip2-base-patch16-256-ONNX/resolve/main/onnx/vision_model.onnx
 SHA_MODEL=f5cb16728a704703f05516ded628397e11dbca4de2eb5db04b0c0bcee988aa7a
 SIZE_MODEL=371992072
-declare -A NEW=([wkhyper.py]=8ce0498c9b180f367d6d6837b9d452e60d9c0cbf50518644309d7aab38d04788 [wpanel.py]=4dfb1f9b43cebeccf063ca2ae49ce5e2ed225b2e3da7f9dc875833b6306924e1 [wmini.py]=d88f0662107912a2b809f72be5ae32e05ef9614d0a1a6093c324fd60207e8a36 [mini.html]=52b6eaa5275f29cf9c332bf255f6bad10ac6729c786ac4deea9949f2c8507c56 [wlog.py]=20e224f6508eaa5c4f638efb34cd3ff17d542e1bdb5f958534bd0d81ee18164c [patch_hyper.py]=bb5504ac9a60ec57e4f45fa04ef4f6585548c00d154779e548cc4bbb58caee33 [models/hv_text.npz]=85d00a571f0f0a18fc4df78eb0ac421ac117cc0a0f4a787c074e82272bd37017)
+declare -A NEW=([wkhyper.py]=8ce0498c9b180f367d6d6837b9d452e60d9c0cbf50518644309d7aab38d04788 [wpanel.py]=4dfb1f9b43cebeccf063ca2ae49ce5e2ed225b2e3da7f9dc875833b6306924e1 [wmini.py]=d88f0662107912a2b809f72be5ae32e05ef9614d0a1a6093c324fd60207e8a36 [mini.html]=166472bd88eb0ecc8c428b8d090103856034116883e4154cb39416a3d318c79a [wlog.py]=20e224f6508eaa5c4f638efb34cd3ff17d542e1bdb5f958534bd0d81ee18164c [patch_hyper.py]=bb5504ac9a60ec57e4f45fa04ef4f6585548c00d154779e548cc4bbb58caee33 [models/hv_text.npz]=85d00a571f0f0a18fc4df78eb0ac421ac117cc0a0f4a787c074e82272bd37017)
 declare -A OLD=([wpanel.py]=0f89f1eb264cece04109be65be1c3377c197c49b5b41bbb9f3c4cb88736e502f [wmini.py]=2eaeb474dbc02c2644c5f1ffd39cce4ec922f2448dd1687343355e3f4f8e2971 [mini.html]=55535ea96f5194865930f6d7fc0dba79a40ea52211d25000ff4dbabdec85b904 [wlog.py]=511178c3e69617eafa48c1713b9c888f59f337954215ecfbd84f675f146bade5)
 CODE="wkhyper.py wpanel.py wmini.py mini.html wlog.py"
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
