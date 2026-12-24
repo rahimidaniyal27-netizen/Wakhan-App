@@ -20,32 +20,42 @@ trap finish EXIT
 MODEL=$(grep -E '^\s*(export\s+)?AI_MODEL\s*=' "$APP/.env" | tail -1 | sed -E 's/^[^=]*=//; s/^[[:space:]"'"'"']+//; s/[[:space:]"'"'"']+$//')
 CODE=$(WK_KEY="$KEY" WK_MODEL="$MODEL" "$PY" - <<'PYF'
 import os, json, urllib.request, urllib.error
-k = os.environ["WK_KEY"]
-model = os.environ.get("WK_MODEL") or "gemini-flash-lite-latest"
-body = json.dumps({"contents": [{"parts": [{"text": "Reply with the single word OK"}]}], "generationConfig": {"maxOutputTokens": 5}}).encode()
-req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model, data=body,
-                             headers={"x-goog-api-key": k, "Content-Type": "application/json"}, method="POST")
-try:
-    with urllib.request.urlopen(req, timeout=25) as r:
-        d = json.loads(r.read().decode())
-        txt = ""
-        try:
-            txt = d["candidates"][0]["content"]["parts"][0]["text"].strip()[:20]
-        except Exception:
-            pass
-        print("200 model=%s reply=%r" % (model, txt))
-except urllib.error.HTTPError as e:
+k = os.environ["WK_KEY"]; model = os.environ.get("WK_MODEL") or "gemini-flash-lite-latest"
+base = "https://generativelanguage.googleapis.com/v1beta"
+def call(url, body=None):
+    req = urllib.request.Request(url, data=(json.dumps(body).encode() if body else None), headers={"x-goog-api-key": k, "Content-Type": "application/json"}, method="POST" if body else "GET")
     try:
-        err = json.loads(e.read().decode()).get("error", {})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return 200, json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        try:
+            err = json.loads(e.read().decode()).get("error", {})
+        except Exception:
+            err = {}
+        reasons = [d.get("reason") for d in (err.get("details") or []) if isinstance(d, dict) and d.get("reason")]
+        return e.code, "%s %s %s" % (err.get("status", ""), ",".join(reasons), str(err.get("message", ""))[:70].replace(k, "<key>"))
+    except Exception as e:
+        return 0, type(e).__name__
+st, d = call(base + "/models?pageSize=100")
+if st != 200:
+    print("KEY_FAIL http=%s %s" % (st, d)); raise SystemExit
+names = [m.get("name", "").split("/")[-1] for m in d.get("models", []) if "generateContent" in (m.get("supportedGenerationMethods") or [])]
+lite = [n for n in names if "lite" in n]
+st2, d2 = call(base + "/models/%s:generateContent" % model, {"contents": [{"parts": [{"text": "Reply with the single word OK"}]}], "generationConfig": {"maxOutputTokens": 5}})
+if st2 == 200:
+    txt = ""
+    try:
+        txt = d2["candidates"][0]["content"]["parts"][0]["text"].strip()[:20]
     except Exception:
-        err = {}
-    print("%d %s %s" % (e.code, err.get("status", ""), str(err.get("message", ""))[:90].replace(k, "<key>")))
-except Exception as e:
-    print("ERR %s" % type(e).__name__)
+        pass
+    print("KEY_OK models=%d model=%s reply=%r" % (len(names), model, txt))
+else:
+    print("KEY_OK_MODEL_FAIL models=%d model=%s http=%s %s | lite_models=%s" % (len(names), model, st2, d2, ",".join(lite[:6])))
 PYF
 )
 say "google_test=$CODE"
-[[ "$CODE" == 200* ]] || { say "${R}FAIL Google does not accept this key — nothing changed. Make a new key at https://aistudio.google.com/apikey and copy it whole${N}"; exit 1; }
+[[ "$CODE" == KEY_OK* ]] || { say "${R}FAIL Google does not accept this key — nothing changed. Make a NEW key in a NEW project at https://aistudio.google.com/apikey and copy it whole${N}"; exit 1; }
+[[ "$CODE" == KEY_OK_MODEL_FAIL* ]] && say "${Y}key accepted, but the configured AI_MODEL is not usable — the key is saved anyway; send this output so the model name can be changed${N}"
 TS=$(date +%Y%m%d-%H%M%S); cp -a "$APP/.env" "$APP/.env.bak-$TS" && chmod 600 "$APP/.env.bak-$TS" || { say "FAIL backup of .env"; exit 1; }
 WK_KEY="$KEY" WK_ENV="$APP/.env" "$PY" - <<'PYF' || { cp -a "$APP/.env.bak-$TS" "$APP/.env"; say "FAIL writing .env — old file restored"; exit 1; }
 import os, re
