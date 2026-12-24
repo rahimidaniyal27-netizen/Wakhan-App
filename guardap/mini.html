@@ -30,7 +30,7 @@ svg.i{stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke
 .row+.row{border-top:1px solid var(--line)}
 .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#e3323f1c;color:var(--red2);flex:none}
 .ic svg{width:19px;height:19px}
-.lbl{flex:1;font-size:14px;line-height:1.3;min-width:0}.lbl small{display:block;color:var(--mut);font-size:11.5px}
+.lbl{flex:1;font-size:14px;line-height:1.3;min-width:0}.lbl small{display:block;color:var(--mut);font-size:11.5px;font-weight:300}
 .tg{width:44px;height:26px;border-radius:13px;background:#3a2a2d;position:relative;flex:none;transition:.2s;cursor:pointer}
 .tg::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#bfb2b4;transition:.2s}
 .tg.on{background:var(--red)}.tg.on::after{right:21px;background:#fff;box-shadow:0 1px 4px #0006}
@@ -139,14 +139,7 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .center{text-align:center;padding:40px 10px;color:var(--mut)}
 .link{word-break:break-all;font-size:12px;color:var(--red2)}
 /* ---- shop ---- */
-.fold{position:relative;height:122px;margin:6px 0 12px;cursor:pointer;-webkit-user-select:none;user-select:none}
-.fold .tb{position:absolute;top:0;inset-inline-start:0;width:40%;height:40px;border-radius:15px 15px 0 0;background:linear-gradient(180deg,#8d2530,#6b1922)}
-.fold .bk{position:absolute;inset:16px 0 0;border-radius:18px;background:linear-gradient(180deg,#7a1f29,#3d0e14);border:1px solid #ffffff1c}
-.fold .tb+.bk{border-start-start-radius:0}
-.fold .pp{position:absolute;top:24px;left:0;right:0;display:flex;justify-content:center}.fold .pp .av{width:46px;height:46px;border:2px solid #2a0c11;margin-inline-start:-9px;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
-.fold .fr{position:absolute;left:0;right:0;bottom:0;height:66px;border-radius:16px 16px 18px 18px;background:linear-gradient(120deg,#ef4350,#b3202d 60%,#8f1e28);box-shadow:0 -6px 16px #0005,inset 0 1px 0 #ffffff55;display:flex;align-items:center;gap:12px;padding:0 16px;transform-origin:50% 100%;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-.fold .fr svg{width:23px;height:23px;flex:none}.fold .fr .gt b{font-size:15.5px}.fold .fr .gt small{color:#ffe3e5;font-size:12px}
-.fold:active .fr{transform:perspective(420px) rotateX(-13deg)}.fold:active .pp .av{transform:translateY(-7px)}
+.gpick{min-height:58px;cursor:pointer}.gpick:active{opacity:.65}
 .sgrp{display:flex;align-items:center;gap:12px;padding:9px 0}.sgrp .btn3{line-height:normal;display:flex;align-items:center;gap:7px;padding:8px 11px;flex:none}.sgrp .btn3 .i{stroke:var(--red2)}
 .shint{text-align:center;color:var(--mut);font-size:13px;line-height:1.8;padding:10px 24px}
 .cur{display:flex;gap:6px;flex-wrap:wrap;padding:4px 0 10px}.cur span{flex:1 1 auto;text-align:center;font-size:12.5px;padding:8px 9px;border-radius:10px;background:#ffffff0c;color:var(--mut);cursor:pointer}.cur span.on{background:var(--red);color:#fff;font-weight:700}
@@ -954,10 +947,10 @@ function drawShop() {
   const g = shopGroup(); $("sub").textContent = ""; box.classList.toggle("haspay", !!g && d.cur.length > 0);
   let x = "";
   if (!g) {
-    x += '<div class="fold" role="button" onclick="pickGroup()"><div class="tb"></div><div class="bk"></div><div class="pp">' + d.groups.slice(0, 5).map(z => av(z)).join("") + '</div><div class="fr">' + I("folder") + '<div class="gt"><b>' + h(T("sh_folder")) + '</b><small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev" style="color:#fff">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
+    x += '<div class="card"><div class="row gpick" id="shgrp" role="button" onclick="pickGroup()"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T("sh_folder")) + '<small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
     box.innerHTML = x; payBar(); return;
   }
-  x += '<div class="card"><div class="sgrp">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + subLine(g) + '</small></div><span class="btn3" onclick="pickGroup()">' + I("folder") + h(T("sh_change")) + '</span></div></div>';
+  x += '<div class="card"><div class="sgrp">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + subLine(g) + '</small></div><span class="btn3" onclick="pickGroup()">' + h(T("sh_change")) + '</span></div></div>';
   if (!d.cur.length) { box.innerHTML = x + '<div class="shint">' + h(T("sh_off_pay")) + '</div>' + (d.help ? '<span class="btn2 wide" onclick="tgLink(\'https://t.me/' + h(d.help) + '\')">' + h(T("sh_support")) + '</span>' : ''); payBar(); return; }
   const tb = d.table[SH.cur];
   x += '<div class="card"><div class="shd"><span>' + h(T("sh_cur")) + '</span></div><div class="cur">' + d.cur.map(c => '<span class="' + (c === SH.cur ? "on" : "") + '" onclick="shopSet({cur:\'' + c + '\'})">' + h(T("cu_" + c)) + '</span>').join("") + '</div></div>';

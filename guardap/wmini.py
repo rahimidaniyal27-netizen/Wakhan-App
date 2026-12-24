@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 21
+MINI_REV = 22
 import asyncio
 import contextvars
 import html
@@ -943,7 +943,7 @@ async def api_group(req):
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "گروپ‌های من", "sh_count": "{n} گروپ · بزن و انتخاب کن", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
+UI = {"app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
       "sh_own": "مالک", "sh_adm": "ادمین", "sh_new": "افزودن گروپ تازه", "sh_new_h": "ربات را به گروپت اضافه و ادمین کن", "sh_change": "عوض کردن", "sh_none": "هنوز گروپی نیست که مالک یا ادمینش باشی",
       "sh_cur": "ارز پرداخت", "sh_dur": "مدت اشتراک", "sh_m": "{n} ماه", "sh_other": "مدت دیگر", "sh_off": "{n}% تخفیف", "sh_porn": "ضد پورن", "sh_porn_h": "+ {p} برای هر ماه", "sh_porn_on": "تا {d} فعال است",
       "sh_code": "کد تخفیف داری؟", "sh_apply": "اعمال", "sh_code_ok": "کد {c}: {n}% تخفیف", "sh_code_bad": "کد درست نیست یا تمام شده", "sh_total": "جمع", "sh_until": "فعال تا {d}", "sh_pay": "پرداخت", "sh_stars": "از راه تلگرام · {n} ستاره",

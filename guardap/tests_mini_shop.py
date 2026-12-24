@@ -139,7 +139,7 @@ async def br():
                     for x in r[:4]: print("BAD",lang,w,name,x); tot+=1
                 await pg.set_viewport_size({"width":390,"height":760}); await pg.wait_for_timeout(80)
                 if shot: await pg.screenshot(path="/tmp/hvdbg/w_%s_%s.png"%(name,lang))
-            await aud("folder"); await pg.click(".fold"); await pg.wait_for_timeout(450); await aud("sheet")
+            await aud("folder"); await pg.click("#shgrp"); await pg.wait_for_timeout(450); await aud("sheet")
             box=await pg.evaluate("(()=>{const r=$('sheet').getBoundingClientRect();return [r.top/innerHeight,r.bottom/innerHeight]})()")
             if lang=="fa": ck(.38<box[0]<.46 and abs(box[1]-1)<.01,"sheet is about half the page",[round(z,2) for z in box])
             await pg.click("#sheet .sr >> nth=1"); await pg.wait_for_timeout(500); await aud("prices"); await pg.evaluate("shopSet({m:3,other:0});shopSet({porn:1})"); await pg.wait_for_timeout(100)

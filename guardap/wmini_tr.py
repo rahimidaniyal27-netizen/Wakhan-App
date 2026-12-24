@@ -357,8 +357,8 @@ app_name|واخان محافظ|Wakhan Guard
 hello|سلام {n} · {g} ګروپونه|Hi {n} · {g} groups
 err|تېروتنه|Error
 app_lang|د اپ ژبه|App language
-sh_folder|زما ګروپونه|My groups
-sh_count|{n} ګروپونه · ټک ووهه او وټاکه|{n} groups · tap to choose
+sh_folder|ګروپ وټاکه|Choose group
+sh_count|{n} ګروپونه|{n} groups
 sh_pick|کوم ګروپ؟|Which group?
 sh_hint|لومړی خپل ګروپ وټاکه؛ بیا به بیې دلته راشي|Choose your group first; the prices then appear here
 sh_own|مالک|Owner
