@@ -1,7 +1,7 @@
 """wpanel — Wakhan Guard: in-group help and settings as private (ephemeral) panels, per-admin rights,
 five-state locks with punishment, mute/ban lists, presets, confirm + undo.  Installed from bot.py (WK_PANEL_V1).
 Nothing here touches the private panel ('p:' callbacks) or the mini app."""
-PANEL_REV = 20
+PANEL_REV = 21
 import asyncio
 import copy
 import html
@@ -681,7 +681,8 @@ def help_lines(sec, zz=""):
              "%s %s — <i>وضعیت امنیت</i>" % (E("fingerprint", "🧬"), _c("امنیت")),
              "%s %s · %s — <i>نام، توضیح، عکس، اجازه‌ها، ادمین‌ها و سنجاق؛ هر روز خودکار</i> — <i>مالک</i>" % (E("undo", "↩️"), _c("پشتیبان گروپ"), _c("بازگردانی")),
              "%s %s (ریپلای) — <i>همه؛ به مدیران می‌رسد</i> · %s (ریپلای) — <i>رای‌گیری بن</i>" % (E("report", "📣"), _c("گزارش"), _c("رای بن")),
-             "%s %s · %s · %s %s" % (E("channel", "📢"), _c("کانال اجباری @id"), _c("حذف کانال اجباری"), _c("اد اجباری 3"), _r("settings"))]
+             "%s %s · %s · %s %s" % (E("channel", "📢"), _c("کانال اجباری @id"), _c("حذف کانال اجباری"), _c("اد اجباری 3"), _r("settings")),
+             "%s %s · %s · %s — <i>لینک گروپ درخواستی می‌شود؛ کپچا در پیوی ربات یا تأیید مالک</i> %s" % (E("captcha", "🧩"), _c("ورود با تأیید روشن"), _c("ورود با تأیید دستی"), _c("ورود با تأیید خاموش"), _r("settings"))]
         foot = "سطح و مجازات ضد پورن و فلود را از «تنظیمات ← محافظت» با دکمه عوض کن."
     elif sec == "r":
         L = ["%s %s (ریپلای) · %s · %s — <i>مالک و ارشد</i>\n<i>ادمینِ ربات: هر وقت خیانت کند در ثانیه عزل می‌شود؛ ادمینِ دستی را ربات نمی‌تواند عزل کند</i>" % (
@@ -958,6 +959,7 @@ async def page_protect(bot, cid, uid):
             [_tg("ضد تبچی", s, "tabchi", "spam"), _tg("ضد حمله", s, "raid", "alert")],
             [_tg("کپچای ورود", s, "captcha", "captcha"), _tg("ضد خیانت", s, "abm", "fingerprint")],
             [_tg("قفل نام و عکس گروپ", s, "lock_info", "lock", 0)],
+            [B("ورود با تأیید: %s" % {0: "خاموش", 1: "کپچا", 2: "دستی"}.get(int(s.get("join_mode", 0) or 0), "خاموش"), "wp:J:p", "success" if s.get("join_mode") else None, "captcha")],
             [_tg("ضد فحش", s, "ai", "filter"), _tg("ضد مواد", s, "drugs", "no")],
             [_tg("لیست سیاه", s, "gban", "ban"), _tg("فیلتر متن پورن", s, "porn_text", "text")],
             [B(("● " if int(1 if s.get("report") is None else s.get("report")) == v else "") + fa, "wp:s:v:report:%d" % v,
@@ -970,7 +972,7 @@ async def page_protect(bot, cid, uid):
         rows.append([B("%s: %s" % (fa, "بسته" if s.get(k, 1) else "آزاد"), "wp:s:t:" + k, "success" if s.get(k, 1) else "danger", ic)
                      for k, fa, ic in (("nb_link", "لینک", "link"), ("nb_fwd", "فوروارد", "forward"), ("nb_media", "رسانه", "photo"))])
     rows += _nav(home="s", back="wp:s", undo=bool((SESS.get((cid, uid)) or {}).get("undo")))
-    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی بیرون یا سکوت می‌کند، به مالک خبر می‌رود و از حد که گذشت عزل می‌شود\n<b>قفل نام و عکس:</b> اگر ادمینی نام یا عکس گروپ را عوض کرد، ربات خودش از پشتیبان برمی‌گرداند\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد\n<b>تازه‌واردها:</b> عضو تازه چند ساعت اول لینک، فوروارد و رسانه نمی‌فرستد" % (
+    txt = "%s\n%s <b>محافظت</b>\n\nسبز = روشن · سرخ = خاموش · آبی = انتخاب فعلی\n\n<b>ضد پورن:</b> سطح و مجازات\n<b>ضد فلود:</b> پیام پشت‌سرهم\n<b>ضد تبچی:</b> حساب‌های تبلیغاتی خودکار\n<b>ضد خیانت:</b> ادمینی که دسته‌جمعی بیرون یا سکوت می‌کند، به مالک خبر می‌رود و از حد که گذشت عزل می‌شود\n<b>قفل نام و عکس:</b> اگر ادمینی نام یا عکس گروپ را عوض کرد، ربات خودش از پشتیبان برمی‌گرداند\n<b>ورود با تأیید:</b> کسی بی‌بررسی وارد نمی‌شود؛ کپچا در پیوی ربات یا تأیید مالک\n<b>گزارش‌ها:</b> «گزارش» اعضا به کجا برسد\n<b>تازه‌واردها:</b> عضو تازه چند ساعت اول لینک، فوروارد و رسانه نمی‌فرستد" % (
         _crumb("تنظیمات", "محافظت"), E("shield", "🛡"))
     return txt, KB(rows)
 
@@ -1588,6 +1590,12 @@ async def handle_text(m):
     except Exception as e:
         _log("betray text: %s" % e)
     try:
+        import wjoin                                   # rev 21: «ورود با تأیید»
+        if wjoin.matches(tx) and await wjoin.handle_text(m, tx):
+            return True
+    except Exception as e:
+        _log("join text: %s" % e)
+    try:
         import wstats
         if (wstats.STATS_RX.match(tx) or wstats.MONTH_RX.match(tx) or wstats.ME_RX.match(tx)) and await wstats.handle_text(m, tx):
             return True
@@ -1806,6 +1814,11 @@ def install(dp, app):
         wbetray.install(app, sys.modules[__name__])
     except Exception as e:
         _log("betray install: %s" % e)
+    try:
+        import wjoin, sys
+        wjoin.install(app, sys.modules[__name__])
+    except Exception as e:
+        _log("join install: %s" % e)
     if _S["task"] is None:
         try:
             _S["task"] = asyncio.get_running_loop().create_task(_sweeper())
@@ -1874,6 +1887,14 @@ def install(dp, app):
                     and getattr(m, "sender_chat", None) is None:
                 if await handle_text(m):
                     return None
+            cjr = getattr(event, "chat_join_request", None)
+            if cjr is not None:
+                try:
+                    import wjoin                                   # rev 21: «ورود با تأیید»
+                    await wjoin.on_request(cjr)
+                except Exception as e:
+                    _log("join request: %s" % e)
+                return None
             q = getattr(event, "callback_query", None)
             mcm = getattr(event, "my_chat_member", None)
             if mcm is not None:
@@ -1979,6 +2000,17 @@ def install(dp, app):
                     await wremind.on_public_cb(q)
                 except Exception as e:
                     _log("remind cb: %s" % e)
+                return None
+            if q is not None and (q.data or "").startswith("wp:J:"):
+                try:
+                    import wjoin
+                    await wjoin.on_callback(q)
+                except Exception as e:
+                    _log("join cb: %s" % e)
+                    try:
+                        await q.answer("خطا؛ دوباره امتحان کن.")
+                    except Exception:
+                        pass
                 return None
             if q is not None and (q.data or "").startswith("wp:X:"):
                 try:

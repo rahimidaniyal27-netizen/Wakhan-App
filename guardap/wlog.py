@@ -132,6 +132,12 @@ def line(cid, uid, kind, detail):
         return "prot", "%s <b>ضد حمله: %s نفر بیرون شدند</b>" % (E("shield", "🛡"), _h(det))
     if k == "abm":
         return "prot", "%s <b>ضد خیانت: ادمین %s گرفته شد</b>%s" % (E("shield", "🛡"), who, " · عزل شد" if "demoted" in det else "")
+    if k.startswith("join:"):
+        a = k[5:]
+        fa = {"ok": "درخواست ورود تأیید شد", "no": "درخواست ورود رد شد", "ban": "درخواست ورود رد و بن شد", "gban": "درخواست ورود: لیست سیاه، رد شد"}.get(a)
+        if not fa:
+            return None
+        return "join", "%s <b>%s</b> — %s%s" % (E("captcha", "🧩"), fa, who, _by(cid, det) if det != "captcha" else " · با کپچا")
     if k.startswith("abm:"):
         a = k[4:]
         fa = {"soft": "ضد خیانت: هشدار به مالک", "promote": "ادمینِ تازه ساخت", "demote": "ادمینی را برداشت", "info": "نام یا عکس گروپ را عوض کرد",
