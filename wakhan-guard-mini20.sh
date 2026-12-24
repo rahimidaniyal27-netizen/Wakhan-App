@@ -136,6 +136,7 @@ print("SP %s: first_open=%dms home=%dms group=%dms page=%dms/%dKB/%s" % (sys.arg
 PYS
 chown "$OWN" "$TMP/speed.py"
 speed(){ (cd "$APP" && sudo -u "$U" timeout 200 "$PY" "$TMP/speed.py" "$1" 2>/dev/null | grep '^SP' || echo "SP $1: no answer"); }
+SPT=$(date '+%Y-%m-%d %H:%M:%S')
 SP0=$(speed before)
 # ---- install: verified backup, new files, restart, verify, roll back on failure or interrupt
 TS=$(date +%Y%m%d-%H%M%S); BK="$APP/backup-mini20-$TS"
@@ -150,7 +151,9 @@ for f in $FONTS; do install -o "$U" -g "${OWN##*:}" -m 644 "$TMP/stage/wkid_font
 for f in $CODE; do install -o "$U" -g "${OWN##*:}" -m 644 "$TMP/stage/$f" "$APP/$f" || inst_ok=0; done
 for f in $PATCHED; do cat "$TMP/stage/$f" > "$APP/$f" && [ "$(sha "$TMP/stage/$f")" = "$(sha "$APP/$f")" ] || inst_ok=0; done
 [ $inst_ok = 1 ] || { rollback; say "${R}FAIL install; old files restored${N}"; exit 1; }
+sleep 2      # journalctl counts whole seconds: lines of the OLD version (it complains once per left group on every opening) must not be counted
 SINCE=$(date '+%Y-%m-%d %H:%M:%S')
+OLDN=$(journalctl -u "$SVC" --since "$SPT" --until "$SINCE" --no-pager -o cat 2>/dev/null | grep -cE "panel: admins -?[0-9]+:")
 systemctl restart "$SVC"
 ok=0
 for i in $(seq 1 45); do
@@ -162,7 +165,9 @@ done
 for i in $(seq 1 60); do journalctl -u "$SVC" --since "$SINCE" --no-pager -o cat 2>/dev/null | grep -E "second opinion (ready|unavailable)|hyper vision unavailable" >/dev/null && break; sleep 2; done; sleep 5
 J=$(journalctl -u "$SVC" --since "$SINCE" --no-pager -o cat 2>/dev/null)
 TB=$(grep -c Traceback <<< "$J")
-PW=$(grep -c "panel:\|wmini:\|hyper install\|hyper wrap\|hyper tables\|hyper: missing\|tabchi:" <<< "$J")
+GONE_RX='panel: admins -?[0-9]+: .*(Forbidden|kicked|not a member|chat not found|deleted|deactivated|upgraded)'      # Telegram's answer about a group without the bot: no module error
+PL=$(grep "panel:\|wmini:\|hyper install\|hyper wrap\|hyper tables\|hyper: missing\|tabchi:" <<< "$J" | grep -vE "$GONE_RX")
+PW=$(grep -c . <<< "$PL"); GN=$(grep -cE "$GONE_RX" <<< "$J")
 HV=$(grep -c "hyper vision ready (siglip2 base/16-256, 304 prompts, rev 4)" <<< "$J")
 SO=$(grep -c "second opinion ready" <<< "$J")
 MR=$(grep -c "mini app rev 20 at /wk/s" <<< "$J")
@@ -229,13 +234,14 @@ print("hidden: " + (" | ".join(str(t or i)[:24] for t, i in r[:12]) + (" +%d" % 
 PYH
 ); say "${HG:-hidden: ?}"
 LOK=0; grep -q "LG login=OK" <<< "$LG" && LOK=1
-say "journal: polling=$ok tracebacks=$TB module_errors=$PW hyper_ready=$HV second_opinion_ready=$SO mini20=$MR panel26=$PR unavailable=$HU page=$H1 api_noauth=$H3"
+say "journal: polling=$ok tracebacks=$TB module_errors=$PW left_group_notes=$GN (old version during the speed test: $OLDN) hyper_ready=$HV second_opinion_ready=$SO mini20=$MR panel26=$PR unavailable=$HU page=$H1 api_noauth=$H3"
 if [ $ok = 1 ] && systemctl is-active --quiet "$SVC" && [ "$TB" = 0 ] && [ "$PW" = 0 ] && [ "$HV" = 1 ] && [ "$SO" = 1 ] && [ "$MR" = 1 ] && [ "$PR" = 1 ] && [ "$LOK" = 1 ] && [ "$F1$F2$F3$F4" = newnewoldold ] && [ "$HU" = 0 ] && [ "$H1" = 200 ] && [ "$H3" = 401 ]; then
   trap - INT TERM
   say "${G}MINI20_LIVE${N} backup=$BK"
   say "${Y}بعدی: مینی‌اپ را با ✕ ببند و دوباره باز کن ← عکس گروپ‌ها و دکمهٔ زبان را بالای خانه ببین${N}"
 else
   say "${R}START_FAIL -> ROLLBACK${N}"
+  [ "$PW" = 0 ] || while IFS= read -r l; do say "  ! $l"; done < <(head -6 <<< "$PL" | sed -E "$RED" | cut -c1-200)
   while IFS= read -r l; do say "  $l"; done < <(grep -E "Error|Traceback|hyper|wmini|mini app|tabchi" <<< "$J" | tail -8 | sed -E "$RED" | cut -c1-160)
   rollback; trap - INT TERM; systemctl restart "$SVC"; sleep 8
   good=1; for f in $CODE $PATCHED; do [ -f "$BK/$f" ] || continue; [ "$(sha "$APP/$f")" = "$(sha "$BK/$f")" ] || good=0; done
