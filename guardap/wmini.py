@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 17
+MINI_REV = 18
 import asyncio
 import html
 import json
@@ -287,6 +287,10 @@ async def _front(req, handler):
     Telegram's login data in the address stays untouched."""
     if req.method == "GET" and req.path in ("/wk", "/wk/") and os.path.isfile(HTML or "") and not _wants_old(req.query):
         return await page(req)
+    if req.path.startswith("/wk/api/s/") and req.match_info.http_exception is None:
+        # wmanaged's middleware guards the OLD page's api: it only knows the header X-Init-Data and rebuilds every answer (dropping
+        # our session cookie), so it answered 401 to every login of this app. Our handlers check the login and the rights themselves.
+        return await req.match_info.handler(req)
     return await handler(req)
 
 
@@ -2834,7 +2838,7 @@ def install(app, wglobals):
     import wpanel
     P = wpanel
     HTML = os.path.join(os.path.dirname(os.path.abspath(W.get("__file__", "web.py"))), "mini.html")
-    app.middlewares.append(_front)
+    app.middlewares.insert(0, _front)      # outermost: before wmanaged's login gate
     app.router.add_get("/wk/s", page)
     app.router.add_get("/wk/s/", page)
     app.router.add_get("/wk/font/{name}", font)
