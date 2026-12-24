@@ -147,7 +147,7 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 <script>
 const TG = window.Telegram && window.Telegram.WebApp; const INIT = (TG && TG.initData) || new URLSearchParams(location.search).get("init") || "";
 if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor("#120a0c"); TG.setBackgroundColor("#0b0809"); } catch (e) {} }
-const ICONS = {eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff:'<path d="M3 3l18 18M10.6 10.6a3 3 0 004.2 4.2M9.9 5.2A10 10 0 0121 12a10 10 0 01-1.6 2.6M6.6 6.6A10 10 0 003 12a10 10 0 0013.4 5.4"/>',
+const ICONS = {game:'<path d="M6 8h12a4 4 0 014 4l-.8 4.6A2.4 2.4 0 0117 18.4L15 16H9l-2 2.4a2.4 2.4 0 01-4.2-1.8L2 12a4 4 0 014-4z"/><path d="M7 11v3M5.5 12.5h3M15.5 11.5h.01M17.5 13.5h.01"/>', chat:'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9h8M8 12.5h5"/>', eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff:'<path d="M3 3l18 18M10.6 10.6a3 3 0 004.2 4.2M9.9 5.2A10 10 0 0121 12a10 10 0 01-1.6 2.6M6.6 6.6A10 10 0 003 12a10 10 0 0013.4 5.4"/>',
  shield:'<path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/>', login:'<path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/>',
  lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>', warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17h.01"/>',
  night:'<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>', report:'<path d="M4 21V4h12l-1.5 4L16 12H4"/>', lang:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
@@ -207,7 +207,7 @@ async function loadMe() {
   }
   const g0 = ME.groups[0]; LANG = g0 ? g0.lang : "fa";
   try { UI = await api("/wk/api/s/ui?lang=" + LANG); } catch (e) {}
-  tabLabels(); renderHome(); go("home");
+  tabLabels(); renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st);
 }
 function showStaffTab() { if (ME && ME.staff) $("t-staff").style.display = ""; }
 function renderHome() {
@@ -774,13 +774,22 @@ function visionStats(it) {
   return x;
 }
 function optLabel(k, v) { for (const s of G.sections) for (const it of s.items) { if (it.k === k && it.opts) for (const o of it.opts) if (String(o[0]) === String(v)) return o[1]; if (it.t === "L" && k.startsWith("locks.")) for (const o of it.states) if (o[0] === v) return o[1]; } return null; }
+function oldApp(page) { location.href = "/wk/?old=1" + (page ? "&p=" + page : "") + location.hash; }
 function renderSub() {
   const g = ME.groups.find(x => x.id === CID) || {}; const s = g.sub || {};
   $("ttl").textContent = T("sub"); $("sub").textContent = g.title || "";
-  const old = (ME.old || "/wk/").replace(/\/?$/, "/");
-  $("s-sub").innerHTML = '<div class="hero"><b>' + h(s.active ? T("sub_until") + " " + (s.until_text || s.until || "") : T("sub_off")) + '</b><p>' + h(s.active && s.days != null ? s.days + " " + T("days") : "") + '</p><span class="btn" onclick="location.href=\'' + old + '?g=' + CID + '\'">' + h(T("buy")) + '</span></div><div class="note">' + h(T("sub_hint")) + '</div>';
+  $("s-sub").innerHTML = '<div class="hero"><b>' + h(s.active ? T("sub_until") + " " + (s.until_text || s.until || "") : T("sub_off")) + '</b><p>' + h(s.active && s.days != null ? s.days + " " + T("days") : "") + '</p><span class="btn" onclick="oldApp(\'plan\')">' + h(T("buy")) + '</span></div><div class="note">' + h(T("sub_hint")) + '</div>';
 }
-function renderGames() { $("ttl").textContent = T("games"); $("sub").textContent = ""; const old = (ME.old || "/wk/").replace(/\/?$/, "/"); $("s-games").innerHTML = '<div class="card"><div class="row"><div class="ic">' + I("stats") + '</div><div class="lbl">' + h(T("games")) + '</div><span class="btn2" onclick="location.href=\'' + old + '\'">' + h(T("open_games")) + '</span></div></div>'; }
+function renderGames() {
+  $("ttl").textContent = T("games"); $("sub").textContent = "";
+  $("s-games").innerHTML = '<div class="card"><div class="row"><div class="ic">' + I("game") + '</div><div class="lbl">' + h(T("games")) + '</div><span class="btn2" onclick="oldApp(\'arena\')">' + h(T("open_games")) + '</span></div><div class="row"><div class="ic">' + I("chat") + '</div><div class="lbl">' + h(T("old_more")) + '<small>' + h(T("old_more_h")) + '</small></div><span class="btn2" onclick="oldApp(\'\')">' + h(T("open")) + '</span></div></div>';
+}
+function startTab() {
+  const q = new URLSearchParams(location.search), sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || "";
+  if (/^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }
+  if (sp) { location.replace("/wk/?old=1&tgWebAppStartParam=" + encodeURIComponent(sp) + location.hash); return "home"; }
+  return q.get("p") === "staff" && ME.staff ? "staff" : "home";
+}
 $("topbtn").onclick = () => go("group");
 loadMe();
 </script></body></html>

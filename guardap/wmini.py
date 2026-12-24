@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 16
+MINI_REV = 17
 import asyncio
 import html
 import json
@@ -271,6 +271,25 @@ async def page(req):
     return web.Response(body=body, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store, max-age=0"})
 
 
+def _wants_old(q):
+    """the old page keeps what only it can do: games, payments, profile and the invite links of rooms / chess / chats / clean-up"""
+    if q.get("old"):
+        return True
+    if q.get("p") in ("plan", "arena", "me"):
+        return True
+    sp = q.get("tgWebAppStartParam") or ""
+    return bool(sp) and not re.fullmatch(r"gm?\d+", sp)
+
+
+@web.middleware
+async def _front(req, handler):
+    """/wk/ (every button, also in old messages, and the cached menu button) shows THIS app. Served in place, no redirect, so
+    Telegram's login data in the address stays untouched."""
+    if req.method == "GET" and req.path in ("/wk", "/wk/") and os.path.isfile(HTML or "") and not _wants_old(req.query):
+        return await page(req)
+    return await handler(req)
+
+
 # ---------------- api: me ----------------
 async def api_me(req):
     u = await _user(req)
@@ -495,7 +514,7 @@ UI = {"home": "خانه", "protect": "محافظت", "sub": "اشتراک", "gam
       "safe_l": "امن", "manual_l": "دستی", "owner_l": "مالک", "senior_l": "ارشد", "manual_hint": "ادمین دستی را ربات نمی‌تواند هنگام خیانت عزل کند؛ از تلگرام ادمینی‌اش را بردار تا «ادمین امن کن» بیاید.",
       "promote_hint": "ادمین تازه: در گروپ روی پیامش ریپلای کن و بنویس «ترفیع»", "link": "لینک درخواستی", "copy": "کپی", "copied": "کپی شد",
       "sub_until": "فعال تا", "sub_off": "اشتراک تمام شده", "days": "روز", "buy": "خرید و تمدید", "sub_hint": "خرید در صفحهٔ پرداخت واخان انجام می‌شود",
-      "open_games": "باز کردن بازی‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
+      "open_games": "باز کردن بازی‌ها", "old_more": "چت‌ها و پروفایل", "old_more_h": "چت‌های خصوصی، پروفایل و مدال‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
       "none": "هنوز گروپی زیر چتر تو نیست. ربات را به گروپت اضافه و ادمین کن.", "save_text": "ذخیره", "porn_on": "ضد پورن روشن", "porn_off": "ضد پورن خاموش",
       "all_calm": "آرام", "week": "7 روز گذشته", "locks": "قفل‌ها", "locks_hint": "22 قفل · 5 حالت", "admins": "ادمین‌ها", "attention": "امروز کار داشتیم",
       "custom": "تنظیم دلخواه", "rights_hint": "روی هر حق بزن تا باز یا بسته شود", "r_ban": "بن", "r_mute": "سکوت", "r_warn": "اخطار", "r_purge": "پاکسازی",
@@ -2815,6 +2834,7 @@ def install(app, wglobals):
     import wpanel
     P = wpanel
     HTML = os.path.join(os.path.dirname(os.path.abspath(W.get("__file__", "web.py"))), "mini.html")
+    app.middlewares.append(_front)
     app.router.add_get("/wk/s", page)
     app.router.add_get("/wk/s/", page)
     app.router.add_get("/wk/font/{name}", font)
