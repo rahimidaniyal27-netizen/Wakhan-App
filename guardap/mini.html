@@ -66,6 +66,14 @@ textarea{width:100%;background:#ffffff0a;border:1px solid var(--line);border-rad
 .ad .av{width:34px;height:34px;font-size:14px}
 .ad .av.s{background:linear-gradient(135deg,#2fbf71,#0f5a35)}.ad .av.m{background:linear-gradient(135deg,#f2b134,#7a5210)}.ad .av.o{background:linear-gradient(135deg,#ffd166,#9a6700)}
 .note{font-size:12px;color:var(--mut);padding:6px 4px}
+.ad{cursor:pointer}.rights{display:none;padding:4px 0 10px;border-bottom:1px solid var(--line)}.ad.open+.rights{display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}.chip{font-size:12px;padding:6px 10px;border-radius:9px;background:#ffffff0c;color:var(--mut);cursor:pointer;border:1px solid transparent}
+.chip.on{background:#2fbf7126;color:#7ee2a8;border-color:#2fbf7155}.chip.danger{color:#ff8a8a}.chip.gold.on{background:#f2b13426;color:#ffd166;border-color:#f2b13455}
+.li{display:flex;align-items:center;gap:10px;padding:8px 0}.li+.li{border-top:1px solid var(--line)}.li .gt{flex:1;min-width:0}.li .gt b{display:block;font-size:13.5px}.li .gt small{color:var(--mut);font-size:11.5px}
+.form{display:flex;flex-direction:column;gap:7px;padding:8px 0}.form input,.form textarea{width:100%;background:#ffffff0c;border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 11px;font:inherit;font-size:13px}
+.form .act{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.btn3 .i{width:16px;height:16px;display:block;stroke:#ff8a8a}.btn3{line-height:0}.btn3:not(:has(.i)){line-height:normal}
+.pre{display:flex;gap:8px;padding:6px 0}.pre span{flex:1;text-align:center;padding:12px 6px;border-radius:12px;background:#ffffff0c;font-size:13px;cursor:pointer;border:1px solid transparent}.pre span.on{background:var(--red);color:#fff;font-weight:700}
 .lk{display:flex;align-items:center;gap:8px;padding:7px 0}.lk+.lk{border-top:1px solid var(--line)}.lk .lbl{font-size:13px}
 .lk .seg{max-width:70%}.lk .seg span{padding:5px 6px;font-size:11px}
 .center{text-align:center;padding:40px 10px;color:var(--mut)}
@@ -91,6 +99,7 @@ const ICONS = {eyeoff:'<path d="M3 3l18 18M10.6 10.6a3 3 0 004.2 4.2M9.9 5.2A10 
  lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/>', warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17h.01"/>',
  night:'<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>', report:'<path d="M4 21V4h12l-1.5 4L16 12H4"/>', lang:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>', stats:'<path d="M3 12h4l3-8 4 16 3-8h4"/>', link:'<path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/>'};
+ICONS.zap = '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'; ICONS.game = '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v4M5 13h4M15 12h.01M18 14h.01"/>'; ICONS.chat = '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"/>'; ICONS.ban = '<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>'; ICONS.trash = '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>';
 const I = n => '<svg class="i" viewBox="0 0 24 24">' + (ICONS[n] || ICONS.shield) + '</svg>';
 let ME = null, G = null, CID = null, UI = null, LANG = "fa";
 const $ = id => document.getElementById(id);
@@ -141,7 +150,7 @@ let PENDING_SEC = null;
 function openSec(k) { PENDING_SEC = k; go("group"); }
 async function loadGroup() {
   const box = $("s-group"); if (!G || G.id !== CID) { box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; try { G = await api("/wk/api/s/g/" + CID); } catch (e) { box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : "خطا") + ' <br><br><span class="btn3" onclick="G=null;loadGroup()">' + h(T("retry")) + '</span></div>'; return; } if (G.ui) UI = G.ui; LANG = G.lang; tabLabels(); }
-  $("ttl").textContent = G.title; $("sub").textContent = T("protect") + (G.can_edit ? "" : " · " + T("no_edit"));
+  $("ttl").textContent = G.title; $("sub").textContent = T("role_" + G.role) + (G.can_edit ? "" : " · " + T("no_edit"));
   const t = G.today;
   let x = '<div class="stat"><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div><div><b>' + G.safe + '</b><small>' + h(T("safe")) + '</small></div></div>';
   if (ME && ME.groups.length > 1) { x += '<div class="card"><div class="row"><div class="ic">' + I("user") + '</div><div class="lbl">' + h(T("my_groups")) + '</div><div class="seg" style="max-width:65%;overflow:auto">' + ME.groups.map(g => '<span class="' + (g.id === CID ? "on" : "") + '" onclick="openGroup(' + g.id + ')">' + h(g.title.slice(0, 10)) + '</span>').join("") + '</div></div></div>'; }
@@ -163,6 +172,7 @@ function item(it) {
   const lbl = '<div class="lbl">' + h(it.label) + (it.hint ? '<small>' + h(it.hint) + '</small>' : '') + '</div>';
   const dis = G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"';
   if (it.t === "t") return '<div class="row">' + lbl + '<div class="tg ' + (it.v ? "on" : "") + '" id="k-' + it.k + '" onclick="setv(\'' + it.k + '\', this.classList.contains(\'on\') ? 0 : 1, this)"' + dis + '></div></div>';
+  if (it.t === "c" && it.k === "preset") return '<div class="pre" id="k-preset"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div><div class="note">' + h(it.hint) + (it.v ? '' : ' · ' + h(T("custom"))) + '</div>';
   if (it.t === "c") {
     let x = '<div class="row">' + lbl + '<div class="seg" id="k-' + it.k + '"' + dis + '>' + it.opts.map(o => '<span class="' + (String(o[0]) === String(it.v) ? "on" : "") + '" onclick="setv(\'' + it.k + '\', ' + JSON.stringify(o[0]).replace(/"/g, "&quot;") + ', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div></div>';
     if (it.k === "join_mode" && it.link) x += '<div class="row" id="joinlink"><div class="lbl">' + h(T("link")) + '<small class="link">' + h(it.link) + '</small></div><span class="btn3" onclick="copyText(' + JSON.stringify(it.link).replace(/"/g, "&quot;") + ')">' + h(T("copy")) + '</span></div>';
@@ -171,10 +181,81 @@ function item(it) {
   if (it.t === "r") return '<div class="row">' + lbl + '<div class="stepper" id="k-' + it.k + '" data-min="' + it.min + '" data-max="' + it.max + '"' + dis + '><span onclick="step(\'' + it.k + '\',-1)">−</span><b>' + it.v + '</b><span onclick="step(\'' + it.k + '\',1)">+</span></div></div>';
   if (it.t === "x") return '<div class="row" style="flex-wrap:wrap">' + lbl + '<textarea id="k-' + it.k + '"' + (G.can_edit ? "" : " disabled") + '>' + h(it.v) + '</textarea>' + (G.can_edit ? '<span class="btn2" onclick="setv(\'' + it.k + '\', $(\'k-' + it.k + '\').value, null)">' + h(T("save_text")) + '</span>' : '') + '</div>';
   if (it.t === "L") return '<div class="note">' + h(it.hint) + '</div>' + it.locks.map(l => '<div class="lk"><div class="lbl">' + h(l.label) + '</div><div class="seg" id="k-locks.' + l.k + '"' + dis + '>' + it.states.map(s => '<span class="' + (s[0] === l.v ? "on" : "") + '" onclick="setv(\'locks.' + l.k + '\', \'' + s[0] + '\', this.parentNode)">' + h(s[1]) + '</span>').join("") + '</div></div>').join("");
-  if (it.t === "A") return it.admins.map(a => '<div class="ad"><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"))) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + '</div>').join("") + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
+  if (it.t === "A") return adminsHtml(it.admins);
+  if (it.t === "M") return listHtml(it);
+  if (it.t === "R") return repliesHtml(it);
+  if (it.t === "S") return logHtml(it, lbl);
+  if (it.t === "AX") return it.admins.map(a => '<div class="ad"><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"))) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + '</div>').join("") + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
   if (it.t === "S") return '<div class="row">' + lbl + '<span class="pill ' + (it.v ? "ok" : "w") + '">' + h(it.text) + '</span></div>';
   return "";
 }
+function adminsHtml(admins) {
+  let x = '';
+  for (const a of admins) {
+    const sub = a.owner ? T("owner_l") : (a.senior ? T("senior_l") + " · " : "") + (a.safe ? T("safe_l") : T("manual_l"));
+    const editable = G.can_grant && !a.owner;
+    x += '<div class="ad' + (editable ? '' : ' ro') + '" ' + (editable ? 'onclick="this.classList.toggle(\'open\')"' : '') + '><div class="av ' + (a.owner ? "o" : a.safe ? "s" : "m") + '">' + h(a.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(a.name) + (a.title ? ' <small>· ' + h(a.title) + '</small>' : '') + '</b><small>' + h(sub) + '</small></div>' + (a.owner ? '' : '<span class="pill ' + (a.safe ? "ok" : "w") + '">' + h(a.safe ? T("safe_l") : T("manual_l")) + '</span>') + (editable ? '<span class="chev">›</span>' : '') + '</div>';
+    if (editable) {
+      x += '<div class="rights"><div class="note">' + h(T("rights_hint")) + '</div><div class="chips" id="ar-' + a.id + '">' + RIGHTS.map(r => '<span class="chip ' + (a.rights.includes(r[0]) ? "on" : "") + '" onclick="adm(' + a.id + ',\'right\',\'' + r[0] + '\',this)">' + h(T("r_" + r[0])) + '</span>').join("") + '</div>';
+      if (G.is_owner) x += '<div class="chips"><span class="chip gold ' + (a.senior ? "on" : "") + '" onclick="adm(' + a.id + ',\'senior\',null,this)">★ ' + h(T("senior_l")) + '</span>' + (a.safe ? '<span class="chip danger" onclick="if(confirm(\'' + h(T("demote_q")) + '\'))adm(' + a.id + ',\'demote\',null,this)">' + h(T("demote")) + '</span>' : '') + '</div>';
+      x += '</div>';
+    }
+  }
+  return x + '<div class="note">' + h(T("manual_hint")) + '<br>' + h(T("promote_hint")) + '</div>';
+}
+async function adm(uid, action, right, el) {
+  haptic(); if (el) el.classList.add("busy");
+  const body = {uid: uid, action: action};
+  if (action === "right") { body.right = right; body.value = el.classList.contains("on") ? 0 : 1; }
+  if (action === "senior") body.value = el.classList.contains("on") ? 0 : 1;
+  try {
+    const r = await api("/wk/api/s/g/" + CID + "/admin", body);
+    if (!r.ok) { toast(T("e_" + (r.error || "fail")) === "e_" + (r.error || "fail") ? T("fail") : T("e_" + r.error)); }
+    else if (action === "demote") { toast(T("saved")); G = null; loadGroup(); return; }
+    else { el.classList.toggle("on", !!r.v); toast(T("saved")); if (action === "senior") { G = null; loadGroup(); return; } }
+  } catch (e) { toast(T("fail")); }
+  if (el) el.classList.remove("busy");
+}
+function listHtml(it) {
+  if (!it.rows.length) return '<div class="row"><div class="lbl">' + h(it.label) + '<small>' + h(it.hint || "") + '</small></div><span class="pill ok">' + h(T("empty_list")) + '</span></div>';
+  return '<div class="note"><b>' + h(it.label) + '</b> (' + it.rows.length + ')' + (it.hint ? ' · ' + h(it.hint) : '') + '</div>' + it.rows.map(r => '<div class="li"><div class="av ' + (it.kind === "mute" ? "m" : "o") + '" style="width:32px;height:32px;font-size:13px">' + h(r.name.trim()[0] || "?") + '</div><div class="gt"><b>' + h(r.name) + '</b><small>' + (it.kind === "mute" && r.left_h ? h(T("left_h", {h: r.left_h})) : (it.kind === "mute" ? h(T("mute_l")) : h(T("ban_l")))) + '</small></div>' + (it.can ? '<span class="btn3" onclick="freeOne(' + r.id + ',\'' + it.kind + '\',this)">' + h(T("free")) + '</span>' : '') + '</div>').join("");
+}
+async function freeOne(uid, kind, el) {
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/free", {uid: uid, kind: kind}); if (r.ok) { toast(T("freed")); el.closest(".li").remove(); return; } toast(r.error || T("fail")); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+function repliesHtml(it) {
+  let x = '<div class="note">' + h(it.hint) + ' · ' + it.rows.length + '/' + it.max + '</div>';
+  x += it.rows.map(r => '<div class="li"><div class="gt"><b>' + h(r.key) + (r.mode === "any" ? ' <small>· ' + h(T("mode_any")) + '</small>' : '') + '</b><small>' + h(r.kind === "text" ? r.answers.join(" | ").slice(0, 90) : T("media_reply")) + '</small></div>' + (G.can_edit ? '<span class="btn3" onclick="delReply(' + r.id + ',this)">' + I("trash") + '</span>' : '') + '</div>').join("");
+  if (G.can_edit) x += '<div class="form"><input id="rp-key" placeholder="' + h(T("rp_key")) + '" maxlength="60"><textarea id="rp-ans" rows="2" placeholder="' + h(T("rp_ans")) + '"></textarea><div class="act"><label style="font-size:12px;color:var(--mut)"><input type="checkbox" id="rp-any" style="width:auto;margin-left:6px">' + h(T("mode_any")) + '</label><span class="btn2" onclick="addReply(this)">' + h(T("rp_add")) + '</span></div></div>';
+  return x;
+}
+async function addReply(el) {
+  const key = $("rp-key").value.trim(), ans = $("rp-ans").value.trim(); if (!key || !ans) { toast(T("rp_need")); return; }
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/reply", {action: "add", key: key, answers: ans, mode: $("rp-any").checked ? "any" : "exact"}); if (r.ok) { toast(T("saved")); G = null; PENDING_SEC = "replies"; await loadGroup(); return; } toast(T("e_" + r.error) === "e_" + r.error ? T("fail") : T("e_" + r.error)); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+async function delReply(id, el) {
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/reply", {action: "del", id: id}); if (r.ok) { toast(T("deleted")); el.closest(".li").remove(); return; } } catch (e) {} toast(T("fail")); el.classList.remove("busy");
+}
+function logHtml(it, lbl) {
+  const dis = G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"';
+  let x = '<div class="row">' + lbl + '<span class="pill ' + (it.v ? "ok" : "w") + '">' + h(it.text) + '</span></div>';
+  if (it.v) {
+    x += '<div class="note">' + h(T("log_cats")) + '</div><div class="chips"' + dis + '>' + it.cats.map(c => '<span class="chip ' + (c.v ? "on" : "") + '" onclick="logCat(\'' + c.k + '\',this)">' + h(c.label) + '</span>').join("") + '</div>';
+    if (G.can_edit) x += '<div class="chips"><span class="btn3" onclick="TG.openTelegramLink?TG.openTelegramLink(\'' + it.pick + '\'):location.href=\'' + it.pick + '\'">' + h(T("log_change")) + '</span><span class="chip danger" onclick="if(confirm(\'' + h(T("log_off_q")) + '\'))setv(\'log_off\',1,null).then(()=>{G=null;PENDING_SEC=\'report\';loadGroup()})">' + h(T("log_off")) + '</span></div>';
+  } else if (G.can_edit) x += '<div class="note">' + h(T("log_hint")) + '</div><div class="chips"><span class="btn2" onclick="TG.openTelegramLink?TG.openTelegramLink(\'' + it.pick + '\'):location.href=\'' + it.pick + '\'">' + h(T("log_pick")) + '</span></div>';
+  return x;
+}
+async function logCat(k, el) {
+  haptic(); el.classList.add("busy");
+  try { const r = await api("/wk/api/s/g/" + CID + "/set", {key: "log_cats." + k, value: el.classList.contains("on") ? 0 : 1}); if (r.ok) { el.classList.toggle("on", !!r.v); toast(T("saved")); } else toast(T("fail")); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+const RIGHTS = [["ban"], ["mute"], ["warn"], ["purge"], ["settings"], ["special"], ["pin"], ["locks"], ["tag"]];
 function copyText(t) { try { navigator.clipboard.writeText(t); toast(T("copied")); } catch (e) { prompt("", t); } }
 async function step(k, d) {
   const el = $("k-" + k), b = el.querySelector("b"); const v = Math.max(+el.dataset.min, Math.min(+el.dataset.max, (+b.textContent) + d)); if (v === +b.textContent) return; b.textContent = v; await setv(k, v, el);
@@ -186,6 +267,7 @@ async function setv(k, v, el) {
     const r = await api("/wk/api/s/g/" + CID + "/set", {key: k, value: v});
     if (!r.ok) { toast(r.note || T("fail")); if (el) el.classList.remove("busy"); if (k === "join_mode") { G = null; loadGroup(); } return; }
     toast(r.note ? r.note.slice(0, 80) : T("saved"));
+    if (r.reload) { G = null; PENDING_SEC = "quick"; await loadGroup(); return; }
     if (el && el.classList.contains("tg")) el.classList.toggle("on", !!r.v);
     else if (el && el.classList.contains("seg")) { el.querySelectorAll("span").forEach(s => s.classList.remove("on")); [...el.querySelectorAll("span")].forEach(s => { if (s.textContent === optLabel(k, r.v)) s.classList.add("on"); }); }
     if (k === "lang" || k === "join_mode") { G = null; await loadGroup(); if (k === "lang") { try { UI = await api("/wk/api/s/ui?lang=" + r.v); } catch (e) {} tabLabels(); } }
