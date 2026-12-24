@@ -26,14 +26,18 @@ say "host=$(hostname) bot=$(systemctl is-active $SVC)"
 [ -f "$APP/wkhyper.py" ] && [ -f "$MD/siglip2v.onnx" ] && [ -f "$MD/hv_text.npz" ] || { say "${R}FAIL hyper 1 is not installed (wkhyper.py / models missing) — run hyper1 first${N}"; exit 1; }
 [ "$(sha "$APP/wkhyper.py")" = "$SHA_WKHYPER" ] || { say "${R}FAIL wkhyper.py on the server is not the hyper 1 version; nothing changed${N}"; exit 1; }
 CUR=$(sha "$MD/hv_text.npz")
-[ "$CUR" = "$SHA_NEW" ] && { say "${G}HYPER1C_LIVE already installed${N}"; exit 0; }
+if [ "$CUR" = "$SHA_NEW" ]; then
+  if systemctl is-active --quiet "$SVC"; then say "${G}HYPER1C_LIVE already installed${N}"; exit 0; fi
+  say "${R}FAIL new bank already in place but the service is not active — check: journalctl -u $SVC -n 30${N}"; exit 1
+fi
 [ "$CUR" = "$SHA_OLD" ] || { say "${R}FAIL models/hv_text.npz on the server is not the hyper 1 version; nothing changed${N}"; exit 1; }
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"; finish' EXIT
 curl --proto '=https' --tlsv1.2 -fsSL --max-time 180 -o "$TMP/hv_text.npz" "$RAW/$CODE_COMMIT/guardap/models/hv_text.npz" && [ "$(sha "$TMP/hv_text.npz")" = "$SHA_NEW" ] || { say "FAIL download/sha hv_text.npz"; exit 1; }
 # ---- preflight: the running code with the NEW bank, in a staging copy (nothing in $APP touched yet)
 mkdir -p "$TMP/stage/models" && cp -a "$APP"/*.py "$TMP/stage/" && ln -s "$MD/siglip2v.onnx" "$TMP/stage/models/siglip2v.onnx" && cp "$TMP/hv_text.npz" "$TMP/stage/models/hv_text.npz"
 chown -R "$OWN" "$TMP"
-PF=$(cd "$TMP/stage" && sudo -u "$U" env WK_PROMPTS="$PROMPTS" timeout 240 "$PY" - <<'PYF' 2>&1 | grep -E '^PF'
+RED='s/[0-9]{6,12}:[A-Za-z0-9_-]{30,}/<redacted>/g; s/AIza[0-9A-Za-z_-]{20,}/<redacted>/g; s/([?&](key|token)=)[^& ]+/\1<redacted>/g'
+PF=$(cd "$TMP/stage" && sudo -u "$U" env WK_PROMPTS="$PROMPTS" timeout 240 "$PY" - <<'PYF' 2>&1 | tee "$TMP/pf.log" | grep -E '^PF'
 import sys, os, time
 sys.path.insert(0, ".")
 import numpy as np
@@ -61,10 +65,15 @@ if ok:
 PYF
 )
 while IFS= read -r l; do say "$l"; done <<< "$PF"
-for k in bank cartoon_prompts vision noise_clean enrich verdict tobacco_guard; do grep -q "PF $k=OK" <<< "$PF" || { say "${R}PREFLIGHT_FAIL ($k) — nothing changed${N}"; exit 1; }; done
+for k in bank cartoon_prompts vision noise_clean enrich verdict tobacco_guard; do
+  grep -q "PF $k=OK" <<< "$PF" || { say "${R}PREFLIGHT_FAIL ($k) — nothing changed${N}"; while IFS= read -r l; do say "  $l"; done < <(grep -v '^PF' "$TMP/pf.log" | tail -3 | sed -E "$RED" | cut -c1-160); exit 1; }
+done
 # ---- install: backup the old bank, put the new one in place, restart, verify, roll back on failure
-TS=$(date +%Y%m%d-%H%M%S); BK="$APP/backup-hyper1c-$TS"; mkdir -p "$BK"; cp -a "$MD/hv_text.npz" "$BK/hv_text.npz"
-install -o "$U" -g "${OWN##*:}" -m 644 "$TMP/hv_text.npz" "$MD/hv_text.npz"
+TS=$(date +%Y%m%d-%H%M%S); BK="$APP/backup-hyper1c-$TS"
+mkdir -p "$BK" && cp -a "$MD/hv_text.npz" "$BK/hv_text.npz" && [ "$(sha "$BK/hv_text.npz")" = "$SHA_OLD" ] || { say "${R}FAIL backup; nothing changed${N}"; exit 1; }
+rollback(){ cp -a "$BK/hv_text.npz" "$MD/hv_text.npz"; chown "$OWN" "$MD/hv_text.npz"; chmod 644 "$MD/hv_text.npz"; }
+trap 'rollback; systemctl restart "$SVC"; say "${R}INTERRUPTED -> rollback${N} backup=$BK"; exit 1' INT TERM
+install -o "$U" -g "${OWN##*:}" -m 644 "$TMP/hv_text.npz" "$MD/hv_text.npz" || { rollback; say "${R}FAIL install; old bank restored${N}"; exit 1; }
 SINCE=$(date '+%Y-%m-%d %H:%M:%S')
 systemctl restart "$SVC"
 ok=0
@@ -74,8 +83,10 @@ for i in $(seq 1 45); do
   grep -q "Run polling for bot" <<< "$J" && ok=1 && break
   systemctl is-active --quiet "$SVC" || break
 done
-sleep 10
+# the model warms up in a background thread: wait for its own journal line instead of a fixed pause
+for i in $(seq 1 45); do journalctl -u "$SVC" --since "$SINCE" --no-pager -o cat 2>/dev/null | grep -E "hyper vision (ready|unavailable)" >/dev/null && break; sleep 2; done; sleep 5
 J=$(journalctl -u "$SVC" --since "$SINCE" --no-pager -o cat 2>/dev/null)
+trap - INT TERM
 TB=$(grep -c Traceback <<< "$J")
 HV=$(grep -c "hyper vision ready (siglip2 base/16-256, $PROMPTS prompts, rev 1)" <<< "$J")
 HU=$(grep -c "hyper vision unavailable" <<< "$J")
@@ -85,8 +96,8 @@ if [ $ok = 1 ] && systemctl is-active --quiet "$SVC" && [ "$TB" = 0 ] && [ "$HV"
   say "${Y}NEXT: send the cocaine cartoon again to the test group (from a non-admin account) — it should be removed; the cigarette photo must stay${N}"
 else
   say "${R}START_FAIL -> ROLLBACK${N}"
-  grep -E "Error|Traceback|hyper" <<< "$J" | tail -6 | sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{30,}/<redacted>/g' | cut -c1-160 | while IFS= read -r l; do say "  $l"; done
-  cp -a "$BK/hv_text.npz" "$MD/hv_text.npz"; chown "$OWN" "$MD/hv_text.npz"; systemctl restart "$SVC"; sleep 8
-  say "rollback=$(systemctl is-active $SVC) (old prompt bank restored)"
+  while IFS= read -r l; do say "  $l"; done < <(grep -E "Error|Traceback|hyper" <<< "$J" | tail -6 | sed -E "$RED" | cut -c1-160)
+  rollback; systemctl restart "$SVC"; sleep 8
+  if [ "$(sha "$MD/hv_text.npz")" = "$SHA_OLD" ]; then say "rollback=$(systemctl is-active $SVC) (old prompt bank restored)"; else say "${R}ROLLBACK_FAILED backup=$BK${N}"; fi
   exit 1
 fi
