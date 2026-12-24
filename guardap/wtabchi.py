@@ -11,7 +11,9 @@ Admins, the group's exempt list, whitelisted people, bots, channels and staff ar
 v2 (face control + fingerprints, modelled on the big anti-spam bots): the global spammer database (api.lols.bot) at the door and on a
 newcomer's first ad, joins through shared chat folders, bots added by members (removed), custom-emoji spam, referral links to bots
 (deleted + 10 min silence), machine-speed posting across groups, and «hot» ads several accounts spread at once (every sender scored).
-Settings (g["s"]): tb_lols, tb_folder, tb_nobots, tb_selfpromo, tb_emoji (all default on), tb_uidmax (0 = off).
+Settings (g["s"]): tb_lols, tb_folder, tb_nobots, tb_selfpromo, tb_emoji, tb_ocr (all default on), tb_uidmax (0 = off).
+image_text(bot, m, g, text) — called by wkhyper.branch with the OCR text of a newcomer's photo (ads rendered as pictures).
+on_edited(m, g) — the edited-message path (a harmless text edited into an ad).
 """
 import asyncio, hashlib, html, logging, re, time, unicodedata
 from collections import OrderedDict, deque
@@ -19,7 +21,7 @@ from collections import OrderedDict, deque
 from aiogram import Router, F
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup as KM, InlineKeyboardButton as KB
 
-VERSION = "tabchi-v2.0"
+VERSION = "tabchi-v2.1"
 LOG = logging.getLogger("wakhan.tabchi")
 APP = None
 WINDOW = 86400
@@ -30,7 +32,7 @@ NEW_ID = 8_900_000_000          # ids above this were created in the last months
 
 POINTS = {"dup": 60, "promo": 45, "adult": 60, "adds": 60, "hop": 40, "hop_day": 60, "hit_run": 50,
           "bio": 50, "reports": 40, "admin_mark": 50, "staff_mark": 100, "name": 20, "fresh": 15, "empty": 10,
-          "lols": 100, "lols_warn": 40, "folder": 45, "machine": 40, "hot": 60, "emoji": 45}
+          "lols": 100, "lols_warn": 40, "folder": 45, "machine": 40, "hot": 60, "emoji": 45, "ocr": 45}
 REASON = {"dup": "یک پیام را در چند گروپ واخان فرستاد", "promo": "تازه‌وارد و پیام تبلیغی (لینک/آیدی/فوروارد)",
           "adult": "تبلیغ جنسی یا چت ناشناس", "adds": "اد کردن دسته‌جمعی اعضا", "hop": "پیوستن پشت‌سرهم به چند گروپ",
           "hop_day": "پیوستن به گروپ‌های زیاد در یک روز", "hit_run": "پیوست و زود بیرون شد (در چند گروپ)",
@@ -38,7 +40,7 @@ REASON = {"dup": "یک پیام را در چند گروپ واخان فرستا�
           "staff_mark": "تیم واخان تبچی تشخیص داد", "name": "اسم تبلیغاتی", "fresh": "حساب خیلی تازه",
           "empty": "بدون عکس و یوزرنیم", "lols": "در پایگاه جهانی اسپمرها (LolsBot) ثبت است", "lols_warn": "سابقهٔ مشکوک در پایگاه جهانی اسپمرها",
           "folder": "از طریق پوشهٔ مشترک چت‌ها وارد شد (روش رایج تبچی‌ها)", "machine": "با سرعت ماشین در چند گروپ پیام داد",
-          "hot": "همان تبلیغی که چند حساب دیگر همین حالا پخش می‌کنند", "emoji": "اسپم ایموجی سفارشی"}
+          "hot": "همان تبلیغی که چند حساب دیگر همین حالا پخش می‌کنند", "emoji": "اسپم ایموجی سفارشی", "ocr": "تبلیغِ نوشته‌شده روی عکس"}
 HELPERS = ("name", "fresh", "empty")
 LOLS_URL = "https://api.lols.bot/account?id=%d"
 LOLS_TTL = 6 * 3600
@@ -534,28 +536,7 @@ async def on_message(m, g):
     if not key:
         key = _media_key(m)
     if key:
-        dq = DUP.setdefault(key, deque(maxlen=200))
-        dq.append((now, user.id, cid, promo))
-        DUP.move_to_end(key)
-        _bound(DUP, 20000)
-        recent = [x for x in dq if now - x[0] <= 900]
-        mine = [x for x in recent if x[1] == user.id]
-        hot = HOT.get(key, 0) and now - HOT[key] <= HOT_TTL
-        if hot:
-            _add(user.id, "hot", cid)
-        # the same ad in 2+ groups; plain long texts only count for newcomers (a greeting in two groups is normal)
-        if len({x[2] for x in mine}) >= 2 and (any(x[3] for x in mine) or (len(nt) >= 80 and newcomer)):
-            _add(user.id, "dup", cid)
-        if promo:
-            posters = {x[1] for x in recent if x[3]}
-            chats = {x[2] for x in recent if x[3]}
-            if len(posters) >= 3 and len(chats) >= 2:
-                if not hot:                                   # several accounts spread this ad right now: remember it, act on all of them
-                    HOT[key] = now
-                    HOT.move_to_end(key)
-                    _bound(HOT, 5000)
-                    asyncio.ensure_future(_act_on_hot(bot, [(u_, c_) for _t, u_, c_, _p in recent if u_ != user.id and _p]))
-                _add(user.id, "hot" if not newcomer else "dup", cid, None if not newcomer else 40)
+        _fingerprint(bot, user, cid, key, promo, newcomer, nt, now)
     if promo and newcomer:
         _add(user.id, "adult" if adult else "promo", cid)
         if "lols" not in SCORES.get(user.id, {}):
@@ -574,6 +555,71 @@ async def on_message(m, g):
             await APP["_del"](bot, cid, m.message_id)
             return True
     return False
+
+
+def _fingerprint(bot, user, cid, key, promo, newcomer, nt, now):
+    """the same content across groups / accounts: dup for one account, «hot» for an ad several accounts spread at once"""
+    dq = DUP.setdefault(key, deque(maxlen=200))
+    dq.append((now, user.id, cid, promo))
+    DUP.move_to_end(key)
+    _bound(DUP, 20000)
+    recent = [x for x in dq if now - x[0] <= 900]
+    mine = [x for x in recent if x[1] == user.id]
+    hot = HOT.get(key, 0) and now - HOT[key] <= HOT_TTL
+    if hot:
+        _add(user.id, "hot", cid)
+    # the same ad in 2+ groups; plain long texts only count for newcomers (a greeting in two groups is normal)
+    if len({x[2] for x in mine}) >= 2 and (any(x[3] for x in mine) or (len(nt) >= 80 and newcomer)):
+        _add(user.id, "dup", cid)
+    if promo:
+        posters = {x[1] for x in recent if x[3]}
+        chats = {x[2] for x in recent if x[3]}
+        if len(posters) >= 3 and len(chats) >= 2:
+            if not hot:                                       # several accounts spread this ad right now: remember it, act on all of them
+                HOT[key] = now
+                HOT.move_to_end(key)
+                _bound(HOT, 5000)
+                asyncio.ensure_future(_act_on_hot(bot, [(u_, c_) for _t, u_, c_, _p in recent if u_ != user.id and _p]))
+            _add(user.id, "hot" if not newcomer else "dup", cid, None if not newcomer else 40)
+
+
+OCR_AD_RX = re.compile(r"(t\.me/|telegram\.me|https?://|www\.|@[a-z0-9_]{4,}|(?<!\d)\d{9,13}(?!\d)|whatsapp|واتساپ|واتس\s*اپ)", re.I)
+
+
+async def image_text(bot, m, g, text):
+    """text that was read off a photo (OCR) — an ad rendered as a picture scores like a typed ad. True = acted"""
+    try:
+        if not _on(g) or not m.from_user or m.sender_chat or not _opt(g, "tb_ocr", 1):
+            return False
+        user, cid = m.from_user, g["id"]
+        if await _protected(bot, g, user):
+            return False
+        nt = _norm(text)
+        if len(nt) < 8:
+            return False
+        adult = False
+        try:
+            import wprofile_guard as PG
+            adult = bool(PG.evidence(text, "message"))
+        except Exception:
+            pass
+        promo = bool(adult or OCR_AD_RX.search(nt) or PROMO_RX.search(nt) or _refbot(m, text))
+        now = time.time()
+        newcomer = _newcomer(cid, user.id)
+        key = "o:" + hashlib.blake2b(nt.encode(), digest_size=12).hexdigest()
+        if len(nt) >= 20 or promo:
+            _fingerprint(bot, user, cid, key, promo, newcomer, nt, now)
+        if promo and newcomer:
+            _add(user.id, "adult" if adult else "ocr", cid)
+        if score(user.id)[1] < WATCH_AT:
+            return False
+        lvl = await decide(bot, g, user, m.message_id)
+        return lvl in ("ban", "mute")
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        LOG.info("tabchi image_text: %s", type(e).__name__)
+        return False
 
 
 async def _act_on_hot(bot, pairs):
@@ -598,6 +644,17 @@ async def _act_on_hot(bot, pairs):
         except Exception as e:  # noqa: BLE001
             LOG.info("tabchi hot: %s", type(e).__name__)
         await asyncio.sleep(0.05)
+
+
+async def on_edited(m, g):
+    """an edited message runs through the same checks (a harmless text edited into an ad a minute later)"""
+    try:
+        return await on_message(m, g)
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        LOG.info("tabchi edited: %s", type(e).__name__)
+        return False
 
 
 async def _member_report(m, g):

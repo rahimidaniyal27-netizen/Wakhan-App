@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 13
+MINI_REV = 14
 import asyncio
 import html
 import json
@@ -63,6 +63,7 @@ MODEL = [
         ("tb_nobots", "t", "ربات فقط با ادمین", "رباتی که عضو عادی اضافه کند حذف می‌شود", 1),
         ("tb_selfpromo", "t", "لینک رفرال ربات", "t.me/…bot?start=… پاک + 10 دقیقه سکوت", 1),
         ("tb_emoji", "t", "اسپم ایموجی سفارشی", "10 ایموجی سفارشی و بیشتر در یک پیام پاک می‌شود", 1),
+        ("tb_ocr", "t", "تبلیغ روی عکس", "متنِ نوشته‌شده روی عکس خوانده می‌شود؛ تبلیغِ تصویریِ تازه‌وارد مثل تبلیغ متنی امتیاز می‌گیرد", 1),
         ("gban", "t", "لیست سیاه", "", 1),
         ("newbie_h", "c", "دورهٔ تازه‌وارد", "", 24, [(0, "خاموش"), (6, "6 ساعت"), (24, "24 ساعت"), (72, "3 روز")]),
         ("nb_link", "t", "تازه‌وارد: لینک بسته", "", 1),

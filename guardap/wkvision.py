@@ -192,20 +192,29 @@ def remember(images, scores):
 
 
 def _read_text(data):
-    """Porn advert written inside the photo (Tesseract); None when Tesseract is not installed."""
+    """Text written inside the photo (Tesseract) -> (porn-advert reason or None, raw text or ""); (None, "") when Tesseract is missing.
+    The raw text also feeds the anti-tabchi layer (ads rendered as pictures)."""
     try:
         import wkocr
     except ImportError:
-        return None
+        return None, ""
     if not wkocr.available():
-        return None
+        return None, ""
     lookup = None
     try:
         import wkdomains
         lookup = wkdomains.lookup
     except ImportError:
         pass
-    return wkocr.scan(data, lookup)
+    try:
+        text = wkocr.read(data) or ""
+        reason = wkocr.judge(text, lookup)
+        if reason:
+            wkocr.STATS["hits"] += 1
+        return reason, text
+    except Exception:  # noqa: BLE001
+        wkocr.STATS["errors"] += 1
+        return None, ""
 
 
 def _wrap_classify():
@@ -226,9 +235,13 @@ def _wrap_classify():
             if verdict(scores, level)[0]:
                 remember(images, scores)
             elif len(images) == 1 and kind == "photo":
-                reason = _read_text(images[0])
+                reason, text = _read_text(images[0])
+                if reason or text.strip():
+                    scores = dict(scores)
                 if reason:
-                    scores = dict(scores); scores["__OCR__"] = reason
+                    scores["__OCR__"] = reason
+                if text.strip():
+                    scores["__OCRTEXT__"] = text.strip()[:600]
         except Exception as exc:  # noqa: BLE001
             log.warning("fingerprint/text step failed: %s", type(exc).__name__)
         return scores

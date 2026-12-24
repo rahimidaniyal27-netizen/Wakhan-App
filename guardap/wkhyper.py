@@ -18,7 +18,7 @@ Settings per group (g["s"]): hv_gore, hv_violence, hv_child, hv_animal, hv_drugs
 import asyncio, html, json, logging, os, re, threading, time
 import numpy as np
 
-HYPER_REV = 3
+HYPER_REV = 4
 log = logging.getLogger("wakhan.hyper")
 APP = {}
 P = None
@@ -726,8 +726,8 @@ async def branch(bot, m, g, med):
         import nsfw, wexceptions as E
         fresh = APP["group"](m.chat.id)
         s = fresh["s"]
-        if not enabled(s) or not APP["active"](fresh) or not ready():
-            return False
+        if not APP["active"](fresh) or not (enabled(s) or APP["porn_on"](fresh)):
+            return False                                    # nothing here would analyse this media anyway
         if not E.current(m) or getattr(m, "from_user", None) is None:
             return False
         key = (med[1], med[2], nsfw.REVISION)
@@ -738,6 +738,18 @@ async def branch(bot, m, g, med):
             return False
         item = nsfw.CACHE.get(key)
         if not item:
+            return False
+        ocr = item[1].get("__OCRTEXT__") if isinstance(item[1], dict) else None
+        if ocr and E.current(m):                           # text read off the picture → anti-tabchi (ads rendered as images)
+            try:
+                import wtabchi
+                if await wtabchi.image_text(bot, m, fresh, str(ocr)):
+                    return True
+            except ImportError:
+                pass
+            except Exception as exc:  # noqa: BLE001
+                log.info("hyper ocr→tabchi: %s", type(exc).__name__)
+        if not enabled(s) or not ready():
             return False
         STATS["media"] += 1
         tc = text_boost((getattr(m, "caption", None) or "") + " " + (getattr(m, "text", None) or ""))
