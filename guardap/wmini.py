@@ -824,10 +824,10 @@ async def user_pic(req):
     if not v or v[0] < now:                       # (good until, picture); no picture or an error: asked again after 10 minutes
         img = b""
         try:
-            ph = await _bot().get_user_profile_photos(uid, limit=1)
+            ph = await asyncio.wait_for(_bot().get_user_profile_photos(uid, limit=1), 8)      # the page never waits long for a picture
             if ph.photos:
                 sizes, buf = ph.photos[0], io.BytesIO()
-                await _bot().download(next((z for z in sizes if (getattr(z, "width", 0) or 0) >= 160), sizes[-1]).file_id, destination=buf)
+                await asyncio.wait_for(_bot().download(next((z for z in sizes if (getattr(z, "width", 0) or 0) >= 160), sizes[-1]).file_id, destination=buf), 10)
                 img = buf.getvalue()
         except Exception as e:
             _log("picture: %s" % type(e).__name__)

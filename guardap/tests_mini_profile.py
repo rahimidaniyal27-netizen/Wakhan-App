@@ -12,7 +12,7 @@ import web as WEB, aiohttp
 B.TOKEN="123456:TESTtokenTESTtokenTESTtokenTESTtoken"; B.ME.update(id=123456,username="WakhanGuardBot")
 CID=-1001234567; OWN=B.OWNER or 777
 g=B.group(CID,"Test"); g["paid_until"]=int(time.time())+864000; B.save(g)
-ROLE={}; UPH=set(); NPH=[]; INV=[]; SENT=[]; GONE=set(); FLAKY=set(); PHOTO={}
+ROLE={}; UPH=set(); SLOWU=5151; NPH=[]; INV=[]; SENT=[]; GONE=set(); FLAKY=set(); PHOTO={}
 class TelegramForbiddenError(Exception): pass
 import io as _io
 from PIL import Image as _I, ImageDraw as _D
@@ -24,6 +24,7 @@ class FB:
     token=B.TOKEN; id=123456
     def __getattr__(s,n):
         async def f(*a,**k):
+            if n=="get_user_profile_photos" and a[0]==SLOWU: await asyncio.sleep(60)
             if n=="get_user_profile_photos": NPH.append(a[0]); return types.SimpleNamespace(photos=[[types.SimpleNamespace(file_id="f9",width=160)]] if a[0] in UPH else [])
             if n=="get_chat_member" and a[0] in GONE: raise TelegramForbiddenError("Forbidden: bot was kicked from the supergroup chat")
             if n=="get_chat_member" and a[0] in FLAKY: raise asyncio.TimeoutError()
@@ -164,6 +165,7 @@ async def br():
         import io as _i
         PHOTO[9]=2; UPH.add(OWN); WM._UPIC.clear(); NPH.clear(); await J_(me["pic"],uid=None,raw=True); st,b_,h_=await J_(me["pic"],uid=None,raw=True); ck(st==200 and h_["Content-Type"]=="image/jpeg","picture, asked from Telegram once",st,len(NPH)); ck(len(NPH)==1,"one request to Telegram")
         st,b_,h_=await J_("/wk/mp/%d/%s"%(OTHER,me["pic"].split("/")[-1]),uid=None,raw=True); ck(st==404,"the signature does not open another person's picture",st)
+        t0=time.time(); st,b_,h_=await J_(WM._user_pic(OTHER),uid=None,raw=True); ck(st==204 and time.time()-t0<10,"Telegram does not answer: the page goes on",st,round(time.time()-t0,1))
         # staff payments
         st,r=await J_("/wk/api/s/staff/orders?f=new"); ids=[o["oid"] for o in r["orders"]]; ck(ids==["x1","r1","n1"],"waiting: receipts first, then transfers without receipt; no Stars, nothing old",ids)
         st,ov=await J_("/wk/api/s/staff/overview"); ck(ov["pending_orders"]==2,"red number = receipts waiting",ov["pending_orders"])
