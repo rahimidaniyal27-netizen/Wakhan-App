@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 24
+MINI_REV = 25
 import asyncio
 import contextvars
 import html
@@ -448,13 +448,13 @@ async def page(req):
 
 
 def _wants_old(q):
-    """the old page keeps what only it can do: games, private chats and the invite links of rooms / chess / chats / clean-up"""
+    """the old page keeps what only it can do: games, calls and the invite links of rooms / chess / calls / clean-up"""
     if q.get("old"):
         return True
-    if q.get("p") in ("arena", "pc"):
+    if q.get("p") == "arena":
         return True
     sp = q.get("tgWebAppStartParam") or ""
-    return bool(sp) and not re.fullmatch(r"gm?\d+", sp)
+    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}", sp)
 
 
 @web.middleware
@@ -840,6 +840,9 @@ async def user_pic(req):
     return web.Response(body=v[1], content_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
 
+PC_KEEP = 7 * 86400
+
+
 def _pc_counts(uid):
     """(open private chats, unread messages in them)"""
     try:
@@ -847,8 +850,8 @@ def _pc_counts(uid):
             n = c.execute("select count(*) from pcmem m join pchats p on p.id=m.id where m.uid=? and p.closed=0", (uid,)).fetchone()[0]
             if not n:
                 return 0, 0
-            x = c.execute("select count(*) from pcmem m join pchats p on p.id=m.id join pcmsg s on s.id=m.id and s.n>m.seen where m.uid=? and p.closed=0 and s.uid not in (0, ?)",
-                          (uid, uid)).fetchone()[0]
+            x = c.execute("select count(*) from pcmem m join pchats p on p.id=m.id join pcmsg s on s.id=m.id and s.n>m.seen where m.uid=? and p.closed=0 and s.uid not in (0, ?) and s.ts>=?",
+                          (uid, uid, int(time.time()) - PC_KEEP)).fetchone()[0]
         return int(n), int(x)
     except Exception as e:
         _log("chats: %s" % type(e).__name__)
@@ -971,6 +974,346 @@ async def api_profile_act(req):
     return J({"week": week, "rank": rank, "total": max(total, week), "days": [{"w": (x.weekday() + 2) % 7, "n": by.get(x.strftime("%Y-%m-%d"), 0)} for x in span],
               "level": cur[1], "next": nxt[1] if nxt else "", "left": max(0, nxt[0] - xp) if nxt else 0,
               "pct": 100 if not nxt else max(2, min(99, int((xp - cur[0]) * 100 / max(1, nxt[0] - cur[0]))))})
+
+
+# ---------------- api: private chats ----------------
+# The same rooms and tables as before (bot.py: pchats / pcmem / pcmsg / pcinv, web.py: leave, end, invite, call); new here: answers, deleting,
+# «read», pictures over signed addresses, one message once even when the phone sends it twice.
+_PCK = {}                      # (room, person, key made by the phone) -> message number
+_PCN = {}                      # message number -> that key (so the phone finds its own bubble again)
+PC_WAIT = 20
+PC_LATE = 45
+
+
+def _pc_tables():
+    with B.db() as c:
+        if "re" not in {x[1] for x in c.execute("pragma table_info(pcmsg)")}:
+            c.execute("alter table pcmsg add column re integer default 0")
+
+
+def _pc_in(req, u):
+    rid = req.match_info.get("rid") or ""
+    if not re.fullmatch(r"[0-9a-f]{12}", rid) or not B.pc_is(rid, u["id"]):
+        raise _Gone()
+    return rid
+
+
+class _Gone(Exception):
+    pass
+
+
+def _pc_api(f):
+    """a room that ended, or that this person left, answers {"error": "gone"} instead of an error page"""
+    async def h(req):
+        u = await _user(req)
+        try:
+            return await f(req, u)
+        except _Gone:
+            return J({"ok": False, "error": "gone"}, 403)
+    return h
+
+
+def _pm_url(rid, uid, name):
+    import hashlib, hmac
+    key = _skey()
+    return "/wk/pm/%s/%d/%s/%s" % (rid, uid, name, hmac.new(key, ("pm:%s:%d:%s" % (rid, uid, name)).encode(), hashlib.sha256).hexdigest()[:24]) if key else ""
+
+
+async def pc_image(req):
+    """a picture of a private chat: only the address made for this person, and only as long as this person is in the chat"""
+    import hmac
+    m = req.match_info
+    rid, name = m["rid"], m["name"]
+    if not re.fullmatch(r"[0-9a-f]{12}", rid) or not re.fullmatch(r"[0-9a-f]{20}\.jpg", name) or not re.fullmatch(r"\d{1,16}", m["uid"]):
+        raise web.HTTPNotFound()
+    want = _pm_url(rid, int(m["uid"]), name)
+    f = os.path.join(W["PC_DIR"], rid, name)
+    if not want or not hmac.compare_digest(want.rsplit("/", 1)[1], m["sig"]) or not B.pc_is(rid, int(m["uid"])) or not os.path.exists(f):
+        raise web.HTTPNotFound()
+    return web.FileResponse(f, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+
+
+def _pc_msg(rid, uid, x, quoted=None):
+    """a stored line -> what the page shows"""
+    t, d = x["text"] or "", {"n": x["n"], "uid": x["uid"], "name": x["name"] or "", "ts": x["ts"]}
+    if x["uid"] and t.startswith("\x01img:"):
+        d.update(text="", img=_pm_url(rid, uid, t[5:]))
+    else:
+        d["text"] = t
+    if x["uid"] == uid and x["n"] in _PCN:
+        d["k"] = _PCN[x["n"]]
+    if x["re"]:
+        q = (quoted or {}).get(x["re"])
+        d["re"] = {"n": x["re"], "gone": 1} if q is None else {"n": x["re"], "uid": q["uid"], "name": q["name"] or "", "img": 1 if (q["text"] or "").startswith("\x01img:") else 0,
+                                                              "text": "" if (q["text"] or "").startswith("\x01img:") else (q["text"] or "")[:90]}
+    return d
+
+
+def _pc_msgs(c, rid, uid, where, args, limit):
+    rows = c.execute("select n, uid, name, text, ts, re from pcmsg where id=? and ts>=? and %s order by n desc limit ?" % where, (rid, int(time.time()) - PC_KEEP, *args, limit)).fetchall()[::-1]
+    want = sorted({x["re"] for x in rows if x["re"]})
+    quoted = {q["n"]: q for q in c.execute("select n, uid, name, text from pcmsg where id=? and ts>=? and n in (%s)" % ",".join("?" * len(want)), (rid, int(time.time()) - PC_KEEP, *want))} if want else {}
+    return [_pc_msg(rid, uid, x, quoted) for x in rows]
+
+
+def _pc_call(rid):
+    try:
+        return len(W["v_room"]("p:" + rid)["peers"]) if W["VROOMS"].get("p:" + rid) else 0
+    except Exception:
+        return 0
+
+
+def _pc_look(c, rid, uid):
+    """who is here, what is still there -> (room, state without the messages)"""
+    room = B.pc_room(rid)
+    if not room or not any(x["uid"] == uid for x in room["mem"]):
+        raise _Gone()
+    alive = [x[0] for x in c.execute("select n from pcmsg where id=? and ts>=? order by n desc limit 400", (rid, int(time.time()) - PC_KEEP))][::-1]
+    top = (c.execute("select seq from sqlite_sequence where name='pcmsg'").fetchone() or [0])[0]
+    call = _pc_call(rid)
+    sig = "%s|%d|%d|%d|%d" % (",".join("%d:%d" % (x["uid"], x["seen"]) for x in room["mem"]), room["owner"], call, len(alive), sum(alive))
+    return room, {"id": rid, "me": uid, "owner": room["owner"], "max": B.PC_MAX, "call": call, "sig": sig, "alive": alive, "top": top, "now": int(time.time()),
+                  "mem": [{"uid": x["uid"], "name": x["name"] or str(x["uid"]), "seen": x["seen"], "pic": _user_pic(x["uid"])} for x in room["mem"]]}
+
+
+def _pc_clean(rid):
+    """messages older than 7 days leave for good, with their pictures"""
+    old = int(time.time()) - PC_KEEP
+    with B.db() as c:
+        rows = c.execute("select text from pcmsg where id=? and ts<? and uid<>0 and text like ?", (rid, old, "\x01img:%")).fetchall()
+        n = c.execute("delete from pcmsg where id=? and ts<?", (rid, old)).rowcount
+    for x in rows:
+        _pc_unlink(rid, x[0])
+    return n
+
+
+def _pc_unlink(rid, text):
+    name = (text or "")[5:]
+    if re.fullmatch(r"[0-9a-f]{20}\.jpg", name):
+        try:
+            os.remove(os.path.join(W["PC_DIR"], rid, name))
+        except OSError:
+            pass
+
+
+@_pc_api
+async def api_pc_list(req, u):
+    uid, out, since = u["id"], [], int(time.time()) - PC_KEEP
+    with B.db() as c:
+        rows = c.execute("select p.id, p.cid, p.ts, m.seen from pcmem m join pchats p on p.id=m.id where m.uid=? and p.closed=0", (uid,)).fetchall()
+        for x in rows:
+            mem = [{"uid": y["uid"], "name": y["name"] or str(y["uid"]), "pic": _user_pic(y["uid"])} for y in c.execute("select uid, name from pcmem where id=? order by ts, uid", (x["id"],))]
+            last = c.execute("select n, uid, name, text, ts from pcmsg where id=? and ts>=? order by n desc limit 1", (x["id"], since)).fetchone()
+            unread = c.execute("select count(*) from pcmsg where id=? and n>? and ts>=? and uid not in (0, ?)", (x["id"], x["seen"], since, uid)).fetchone()[0]
+            img = bool(last and last["uid"] and (last["text"] or "").startswith("\x01img:"))
+            out.append({"id": x["id"], "mem": mem, "unread": unread, "call": _pc_call(x["id"]), "ts": last["ts"] if last else x["ts"],
+                        "last": {"uid": last["uid"], "name": last["name"] or "", "text": "" if img else (last["text"] or "")[:120], "img": 1 if img else 0} if last else None})
+    out.sort(key=lambda z: -z["ts"])
+    return J({"rooms": out})
+
+
+@_pc_api
+async def api_pc_get(req, u):
+    uid, rid, q = u["id"], _pc_in(req, u), req.query
+
+    def num(k):
+        try:
+            return max(0, int(q.get(k) or 0))
+        except ValueError:
+            return 0
+    after, before, seen = num("after"), num("before"), num("seen")
+    if before:
+        with B.db() as c:
+            old = _pc_msgs(c, rid, uid, "n<?", (before,), 80)
+        return J({"old": old, "more": len(old) == 80})
+    B.PCSEEN[(rid, uid)] = time.time()                   # the chat is open on the screen: no «new message» note from the bot
+    if not after:
+        _pc_clean(rid)
+    with B.db() as c:
+        mine = c.execute("select seen from pcmem where id=? and uid=?", (rid, uid)).fetchone()
+        was = int(mine["seen"] or 0) if mine else 0
+        if seen > was:                                   # the phone tells what was really on the screen
+            top = c.execute("select max(n) from pcmsg where id=?", (rid,)).fetchone()[0] or 0
+            if min(seen, top) > was:
+                c.execute("update pcmem set seen=? where id=? and uid=? and seen<?", (min(seen, top), rid, uid, min(seen, top)))
+                was = -1
+    if was == -1:
+        B.pc_bump(rid)                                   # the others see their two ticks at once
+        was = seen
+    if q.get("wait") and after:
+        with B.db() as c:
+            _r, st = _pc_look(c, rid, uid)
+            fresh = c.execute("select 1 from pcmsg where id=? and n>? limit 1", (rid, after)).fetchone()
+        if not fresh and st["sig"] == q.get("sig", ""):
+            ev, end, call = B.PCEV.setdefault(rid, asyncio.Event()), time.time() + PC_WAIT, st["call"]
+            while time.time() < end:                     # a call that starts or ends does not ring this bell: looked at every 3 seconds
+                try:
+                    await asyncio.wait_for(ev.wait(), 3)
+                    break
+                except asyncio.TimeoutError:
+                    if _pc_call(rid) != call:
+                        break
+    with B.db() as c:
+        room, st = _pc_look(c, rid, uid)
+        st["msgs"] = _pc_msgs(c, rid, uid, "n>?", (after,), 120)
+        if not after:
+            g = c.execute("select title from groups where chat_id=?", (room["cid"],)).fetchone()
+            st.update(more=len(st["msgs"]) == 120, seen0=was, group=(g["title"] or "") if g and covered(room["cid"]) else "")
+        elif len(st["msgs"]) == 120:
+            st.update(gap=1, more=True)                  # away for very long: the page starts again from these
+    return J(st)
+
+
+def _pc_put(rid, uid, name, text, key, answer=0):
+    """store a message once -> its number"""
+    now = int(time.time())
+    with B.db() as c:
+        if answer and not c.execute("select 1 from pcmsg where id=? and n=? and uid<>0", (rid, answer)).fetchone():
+            answer = 0
+        n = c.execute("insert into pcmsg(id,uid,name,text,ts,re) values(?,?,?,?,?,?)", (rid, uid, name, text, now, answer)).lastrowid
+        c.execute("update pcmem set name=? where id=? and uid=?", (name, rid, uid))
+    if key:
+        if len(_PCK) > 6000:
+            for k in list(_PCK)[:3000]:
+                _PCN.pop(_PCK.pop(k), None)
+        _PCK[(rid, uid, key)] = n
+        _PCN[n] = key
+    return n, now
+
+
+def _pc_wait_for(rid):
+    """who has something unread here -> [(person, name of the last sender, looking at the chat right now)]"""
+    room, now, out = B.pc_room(rid), time.time(), []
+    for x in (room or {}).get("mem", []):
+        with B.db() as c:
+            m = c.execute("select name from pcmsg where id=? and n>? and uid not in (0, ?) order by n desc limit 1", (rid, x["seen"], x["uid"])).fetchone()
+        if m:
+            out.append((x["uid"], m["name"] or "", now - (B.PCSEEN.get((rid, x["uid"])) or 0) < 40))
+    return out
+
+
+async def _pc_tell(rid, sender=0, name=""):
+    """the bot's note «new message» (at most one in 5 minutes, never to somebody who is looking at the chat)"""
+    for uid, nm, looks in _pc_wait_for(rid):
+        if uid == sender or looks or time.time() - B.PCNOTE.get((rid, uid), 0) < 300:
+            continue
+        B.PCNOTE[(rid, uid)] = time.time()
+        lg = B.ulang(uid) or "fa"
+        try:
+            await _bot().send_message(uid, B.gt(lg, "pc_new", n=re.sub(r"[<>&]", "", name or nm)[:30]),
+                                      reply_markup=B.KM(inline_keyboard=[[B.btn(B.gt(lg, "pc_go"), style="success", url=B.pc_link(rid))]]))
+        except Exception:
+            pass                                         # this person never started the bot, or blocked it
+
+
+async def _pc_late(rid):
+    """somebody closed the app a moment before a message came: the server still thought this person was looking"""
+    for _ in range(8):
+        await asyncio.sleep(PC_LATE)
+        await _pc_tell(rid)
+        if not any(looks for _u, _n, looks in _pc_wait_for(rid)):
+            return
+
+
+def _pc_key(d):
+    k = str(d.get("k") or "")
+    return k if re.fullmatch(r"[A-Za-z0-9]{6,24}", k) else ""
+
+
+def _pc_int(v):
+    try:
+        return max(0, int(v or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+async def _pc_body(req):
+    try:
+        d = await req.json()
+    except Exception:
+        d = None
+    if not isinstance(d, dict):
+        raise web.HTTPBadRequest()
+    return d
+
+
+@_pc_api
+async def api_pc_send(req, u):
+    uid, rid, d = u["id"], _pc_in(req, u), await _pc_body(req)
+    key, img = _pc_key(d), d.get("image")
+    if key and (rid, uid, key) in _PCK:                  # the phone did not get our first answer and asks again
+        n = _PCK[(rid, uid, key)]
+        with B.db() as c:
+            x = c.execute("select text, ts from pcmsg where id=? and n=?", (rid, n)).fetchone()
+        return J({"ok": True, "n": n, "ts": x["ts"] if x else int(time.time()), "again": 1, "img": _pm_url(rid, uid, x["text"][5:]) if x and x["text"].startswith("\x01img:") else ""})
+    now, sk = time.time(), (rid, uid, "s")
+    q = [t for t in (B.PCSEEN.get(sk) or []) if now - t < 10] if isinstance(B.PCSEEN.get(sk), list) else []
+    if len(q) >= 12:
+        return J({"ok": False, "error": "slow"}, 429)
+    name = W["_uname"](u)
+    if img:
+        import base64
+        raw = str(img)
+        try:
+            data = base64.b64decode(raw.split(",", 1)[1] if raw.startswith("data:") else raw, validate=False)
+        except Exception:
+            return J({"ok": False, "error": "bad"}, 400)
+        if not 500 < len(data) < 4 * 1024 * 1024 or data[:3] != b"\xff\xd8\xff":
+            return J({"ok": False, "error": "bad"}, 400)
+        f = os.urandom(10).hex() + ".jpg"
+        os.makedirs(os.path.join(W["PC_DIR"], rid), exist_ok=True)
+        with open(os.path.join(W["PC_DIR"], rid, f), "wb") as fh:
+            fh.write(data)
+        text = "\x01img:" + f
+    else:
+        text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", str(d.get("text") or "")).strip()[:1000]
+        if not text:
+            return J({"ok": False, "error": "empty"}, 400)
+    B.PCSEEN[sk] = q + [now]
+    n, ts = _pc_put(rid, uid, name, text, key, _pc_int(d.get("re")))
+    B.pc_bump(rid)
+    _spawn(("pc", rid, n), _pc_tell(rid, uid, name))
+    _spawn(("pclate", rid), _pc_late(rid))
+    return J({"ok": True, "n": n, "ts": ts, "img": _pm_url(rid, uid, text[5:]) if img else ""})
+
+
+@_pc_api
+async def api_pc_del(req, u):
+    uid, rid, d = u["id"], _pc_in(req, u), await _pc_body(req)
+    with B.db() as c:
+        x = c.execute("select text from pcmsg where id=? and n=? and uid=?", (rid, _pc_int(d.get("n")), uid)).fetchone()
+        if x:
+            c.execute("delete from pcmsg where id=? and n=? and uid=?", (rid, _pc_int(d.get("n")), uid))
+    if x:
+        if (x["text"] or "").startswith("\x01img:"):
+            _pc_unlink(rid, x["text"])
+        B.pc_bump(rid)
+    return J({"ok": True})
+
+
+@_pc_api
+async def api_pc_away(req, u):
+    """the chat was closed or the app was minimised: from now on the bot may tell about new messages again"""
+    B.PCSEEN.pop((_pc_in(req, u), u["id"]), None)
+    return J({"ok": True})
+
+
+@_pc_api
+async def api_pc_do(req, u):
+    """leave (or take somebody out), end, invite, the people who can be invited: web.py's own functions with their own checks"""
+    rid, act = _pc_in(req, u), req.match_info["act"]
+    fn = {"leave": "pc_leave", "end": "pc_end", "invite": "pc_invite", "cands": "pc_cands"}.get(act)
+    if not fn or (act == "cands") != (req.method == "GET"):
+        raise web.HTTPNotFound()
+    if act == "end" and (B.pc_room(rid) or {}).get("owner") != u["id"]:
+        return J({"ok": False, "error": "owner"}, 403)     # ending deletes everybody's messages: only the person who made the chat
+    s = _Shim(u, dict(req.query), await _pc_body(req) if req.method == "POST" else {})
+    s.match_info = {"rid": rid}
+    d = json.loads((await W[fn](s)).text)
+    if act == "cands":
+        for x in d.get("list") or []:
+            x["pic"] = _user_pic(x["uid"]) if x["uid"] in _UPIC else ""       # only pictures that are at hand: 40 questions to Telegram for a list would be too much
+    return J(d)
 
 
 # ---------------- api: group ----------------
@@ -1137,7 +1480,8 @@ async def api_group(req):
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"pf_t": "پروفایل من", "pf_id": "آیدی عددی", "pf_r_developer": "سازندهٔ ربات", "pf_r_assistant": "دستیار ربات", "pf_r_owner": "مالک گروپ", "pf_r_admin": "ادمین", "pf_r_member": "عضو", "pf_chats": "چت‌های خصوصی", "pf_chats_n": "{n} چت فعال", "pf_chats_0": "هنوز چت خصوصی نداری", "pf_act": "فعالیت من", "pf_other": "دیدن گروپ دیگر", "pf_since": "عضویت از", "pf_week": "پیام این هفته", "pf_rank": "رتبه در گروپ", "pf_total": "همهٔ پیام‌ها", "pf_next": "{n} امتیاز تا «{t}»", "pf_top": "بالاترین مقام", "pf_buy": "خریدهای من", "pf_all": "دیدن هر {n} خرید", "pf_o_done": "فعال شد", "pf_o_new": "در انتظار تأیید", "pf_o_unpaid": "رسید نفرستاده‌ای", "pf_o_no": "رد شد", "pf_o_back": "پس داده شد", "pf_help": "راهنمای دستورها", "pf_help_h": "همهٔ دستورهای ربات با مثال", "wd_0": "ش", "wd_1": "ی", "wd_2": "د", "wd_3": "س", "wd_4": "چ", "wd_5": "پ", "wd_6": "ج", "o_unpaid": "بی رسید", "o_no": "رد شد", "o_back": "پس داده شد", "cu_USD": "دالر", "cu_EUR": "یورو",
+UI = {"d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you2": "خودت", "pc_photo": "عکس", "pc_draft": "پیش‌نویس:", "pc_call_on": "تماس در جریان · {n} نفر", "pc_new": "شروع چت تازه", "pc_new_h": "در گروپ روی پیام شخص ریپلای کن و این را بنویس. وقتی قبول کند، چت اینجا می‌آید", "pc_priv": "فقط اعضای همین چت می‌بینند · پیام‌ها بعد از 7 روز پاک می‌شوند", "pc_sub": "{n} نفر", "pc_join": "پیوستن", "pc_re": "جواب به {n}", "pc_ph": "پیام بنویس…", "pc_newl": "پیام‌های تازه", "pc_s_new": "چت خصوصی ساخته شد", "pc_s_join": "{n} آمد", "pc_s_leave": "{n} رفت", "pc_s_kick": "{n} بیرون شد", "pc_s_callinv": "{n} به تماس دعوت کرد", "pc_reply": "جواب دادن", "pc_del": "پاک کردن برای همه", "pc_del0": "پاک کردن", "pc_mem": "اعضای چت · {n} از {m}", "pc_owner": "سازندهٔ چت", "pc_add": "افزودن عضو", "pc_add_h": "دعوت در گروپ می‌رود و باید قبول کند", "pc_leave": "بیرون شدن", "pc_end": "پایان چت برای همه", "pc_gone": "پیام پاک شده", "pc_over": "این چت دیگر باز نیست", "pc_fail": "نرسید؛ دوباره بفرست", "pc_fail2": "فرستاده نشد؛ دوباره", "pc_off": "در حال وصل شدن…", "pc_kick_q": "{n} از چت بیرون شود؟", "pc_leave_q": "از این چت بیرون می‌شوی؟", "pc_end_q": "چت برای همه بسته و همهٔ پیام‌ها پاک شود؟", "pc_leave_ok": "از چت بیرون شدی", "pc_end_ok": "چت بسته شد", "pc_inv": "دعوت", "pc_inv_ok": "دعوت شد", "pc_inv_sent": "دعوت در گروپ فرستاده شد", "pc_find": "نام یا آیدی عددی…", "pc_full": "چت پر است", "pc_notm": "این شخص دیگر در گروپ نیست", "pc_nobody": "کسی پیدا نشد", "pc_badpic": "این عکس باز نشد",
+      "pf_t": "پروفایل من", "pf_id": "آیدی عددی", "pf_r_developer": "سازندهٔ ربات", "pf_r_assistant": "دستیار ربات", "pf_r_owner": "مالک گروپ", "pf_r_admin": "ادمین", "pf_r_member": "عضو", "pf_chats": "چت‌های خصوصی", "pf_chats_n": "{n} چت فعال", "pf_chats_0": "هنوز چت خصوصی نداری", "pf_act": "فعالیت من", "pf_other": "دیدن گروپ دیگر", "pf_since": "عضویت از", "pf_week": "پیام این هفته", "pf_rank": "رتبه در گروپ", "pf_total": "همهٔ پیام‌ها", "pf_next": "{n} امتیاز تا «{t}»", "pf_top": "بالاترین مقام", "pf_buy": "خریدهای من", "pf_all": "دیدن هر {n} خرید", "pf_o_done": "فعال شد", "pf_o_new": "در انتظار تأیید", "pf_o_unpaid": "رسید نفرستاده‌ای", "pf_o_no": "رد شد", "pf_o_back": "پس داده شد", "pf_help": "راهنمای دستورها", "pf_help_h": "همهٔ دستورهای ربات با مثال", "wd_0": "ش", "wd_1": "ی", "wd_2": "د", "wd_3": "س", "wd_4": "چ", "wd_5": "پ", "wd_6": "ج", "o_unpaid": "بی رسید", "o_no": "رد شد", "o_back": "پس داده شد", "cu_USD": "دالر", "cu_EUR": "یورو",
       "app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "pr_this": "تنظیمات این گروپ", "pr_other": "تنظیمات گروپ دیگر", "sh_this": "اشتراک برای این گروپ", "sh_other_g": "اشتراک برای گروپ دیگر", "sh_more": "بزن و از {n} گروپ دیگرت انتخاب کن", "sh_for": "برای {g}", "sh_till_s": "تا {d}", "sh_star_s": "{n} ستاره", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
       "sh_own": "مالک", "sh_adm": "ادمین", "sh_new": "افزودن گروپ تازه", "sh_new_h": "ربات را به گروپت اضافه و ادمین کن", "sh_change": "عوض کردن", "sh_none": "هنوز گروپی نیست که مالک یا ادمینش باشی",
       "sh_cur": "ارز پرداخت", "sh_dur": "مدت اشتراک", "sh_m": "{n} ماه", "sh_other": "مدت دیگر", "sh_off": "{n}% تخفیف", "sh_porn": "ضد پورن", "sh_porn_h": "+ {p} برای {m}", "sh_porn_on": "تا {d} فعال است",
@@ -3479,8 +3823,9 @@ def install(app, wglobals):
     app.router.add_get("/wk/font/{name}", font)
     app.router.add_get("/wk/gp/{cid}/{uid}/{sig}", group_photo)
     app.router.add_get("/wk/mp/{uid}/{sig}", user_pic)
+    app.router.add_get("/wk/pm/{rid}/{uid}/{name}/{sig}", pc_image)
     try:
-        _tables(); _cov_tables()
+        _tables(); _cov_tables(); _pc_tables()
     except Exception as e:
         _log("tables: %s" % e)
     try:
@@ -3491,6 +3836,13 @@ def install(app, wglobals):
     app.router.add_post("/wk/api/s/lang", api_lang)
     app.router.add_get("/wk/api/s/profile", api_profile)
     app.router.add_get("/wk/api/s/profile/{cid}", api_profile_act)
+    app.router.add_get("/wk/api/s/pc", api_pc_list)
+    app.router.add_get("/wk/api/s/pc/{rid}", api_pc_get)
+    app.router.add_post("/wk/api/s/pc/{rid}/send", api_pc_send)
+    app.router.add_post("/wk/api/s/pc/{rid}/del", api_pc_del)
+    app.router.add_post("/wk/api/s/pc/{rid}/away", api_pc_away)
+    app.router.add_get("/wk/api/s/pc/{rid}/{act}", api_pc_do)
+    app.router.add_post("/wk/api/s/pc/{rid}/{act}", api_pc_do)
     app.router.add_get("/wk/api/s/shop", api_shop)
     app.router.add_post("/wk/api/s/shop/{act}", api_shop_do)
     app.router.add_get("/wk/api/s/ui", api_ui)

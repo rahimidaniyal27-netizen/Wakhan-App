@@ -3,6 +3,53 @@ UI: key|ps|en for wmini.UI. LAB: Dari text|ps|en for every other label ("#" stan
 import re
 
 _UI = """
+d_today|نن|Today
+d_yday|پرون|Yesterday
+pc_you|ته|You
+pc_you2|ځان|yourself
+pc_photo|انځور|Photo
+pc_draft|مسوده:|Draft:
+pc_call_on|زنګ روان دی · {n} کسان|Call in progress · {n}
+pc_new|نوې خبرې پیل کړه|Start a new chat
+pc_new_h|په ګروپ کې د چا پیغام ته ځواب ورکړه او دا ولیکه. چې ومني، خبرې دلته راځي|In the group, reply to the person's message and write this. When they accept, the chat appears here
+pc_priv|یوازې د همدې خبرو غړي یې ویني · پیغامونه له 7 ورځو وروسته پاکېږي|Only members of this chat can see it · messages are deleted after 7 days
+pc_sub|{n} کسان|{n} people
+pc_join|ګډون|Join
+pc_re|{n} ته ځواب|Reply to {n}
+pc_ph|پیغام ولیکه…|Write a message…
+pc_newl|نوي پیغامونه|New messages
+pc_s_new|شخصي خبرې جوړې شوې|Private chat created
+pc_s_join|{n} راغی|{n} joined
+pc_s_leave|{n} ولاړ|{n} left
+pc_s_kick|{n} وویستل شو|{n} was removed
+pc_s_callinv|{n} زنګ ته بلنه ورکړه|{n} invited to the call
+pc_reply|ځواب ورکول|Reply
+pc_del|د ټولو لپاره پاکول|Delete for everyone
+pc_del0|پاکول|Delete
+pc_mem|د خبرو غړي · {n} له {m} څخه|Chat members · {n} of {m}
+pc_owner|د خبرو جوړوونکی|Chat creator
+pc_add|غړی زیاتول|Add a member
+pc_add_h|بلنه ګروپ ته ځي او باید ویې مني|The invitation goes to the group and has to be accepted
+pc_leave|وتل|Leave
+pc_end|د ټولو لپاره پای|End chat for everyone
+pc_gone|پیغام پاک شوی|Message deleted
+pc_over|دا خبرې نورې پرانیستې نه دي|This chat is no longer open
+pc_fail|ونه رسېد؛ بیا یې ولېږه|Not delivered; send again
+pc_fail2|ونه لېږل شو؛ بیا|Not sent; try again
+pc_off|نښلېږي…|Connecting…
+pc_kick_q|{n} له خبرو وویستل شي؟|Remove {n} from the chat?
+pc_leave_q|له دې خبرو وځې؟|Leave this chat?
+pc_end_q|خبرې د ټولو لپاره وتړل شي او ټول پیغامونه پاک شي؟|Close the chat for everyone and delete all messages?
+pc_leave_ok|له خبرو ووتلې|You left the chat
+pc_end_ok|خبرې وتړل شوې|Chat closed
+pc_inv|بلنه|Invite
+pc_inv_ok|بلل شوی|Invited
+pc_inv_sent|بلنه ګروپ ته ولېږل شوه|Invitation sent in the group
+pc_find|نوم یا شمېرنیز آیډي…|Name or numeric ID…
+pc_full|خبرې ډکې دي|The chat is full
+pc_notm|دا کس نور په ګروپ کې نشته|This person is no longer in the group
+pc_nobody|څوک ونه موندل شول|Nobody found
+pc_badpic|دا انځور پرانیستل نه شو|This picture could not be opened
 pf_t|زما پروفایل|My profile
 pf_id|شمېرنیز آیډي|Numeric ID
 pf_r_developer|د بوټ جوړوونکی|Bot creator
