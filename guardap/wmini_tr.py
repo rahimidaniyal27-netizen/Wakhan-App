@@ -3,6 +3,45 @@ UI: key|ps|en for wmini.UI. LAB: Dari text|ps|en for every other label ("#" stan
 import re
 
 _UI = """
+pf_t|زما پروفایل|My profile
+pf_id|شمېرنیز آیډي|Numeric ID
+pf_r_developer|د بوټ جوړوونکی|Bot creator
+pf_r_assistant|د بوټ مرستیال|Bot assistant
+pf_r_owner|د ګروپ څښتن|Group owner
+pf_r_admin|اډمین|Admin
+pf_r_member|غړی|Member
+pf_chats|خصوصي چټونه|Private chats
+pf_chats_n|{n} فعال چټونه|{n} open
+pf_chats_0|لا خصوصي چټ نه لرې|No private chats yet
+pf_act|زما فعالیت|My activity
+pf_other|بل ګروپ وګوره|See another group
+pf_since|غړیتوب له|member since
+pf_week|د دې اوونۍ پیغامونه|This week
+pf_rank|په ګروپ کې درجه|Rank in group
+pf_total|ټول پیغامونه|All messages
+pf_next|{n} امتیازه تر «{t}»|{n} points to “{t}”
+pf_top|تر ټولو لوړ مقام|Highest level
+pf_buy|زما پېرودنې|My purchases
+pf_all|ټولې {n} پېرودنې|Show all {n}
+pf_o_done|فعال شو|Activated
+pf_o_new|د تایید په تمه|Waiting for approval
+pf_o_unpaid|رسید دې نه دی لېږلی|No receipt sent
+pf_o_no|رد شو|Declined
+pf_o_back|بېرته ورکړل شو|Refunded
+pf_help|د امرونو لارښود|Command guide
+pf_help_h|د بوټ ټول امرونه له بېلګو سره|Every bot command with examples
+wd_0|ش|Sa
+wd_1|ی|Su
+wd_2|د|Mo
+wd_3|س|Tu
+wd_4|چ|We
+wd_5|پ|Th
+wd_6|ج|Fr
+o_unpaid|بې رسیده|No receipt
+o_no|رد شو|Declined
+o_back|بېرته ورکړل شو|Refunded
+cu_USD|ډالر|USD
+cu_EUR|یورو|EUR
 home|کور|Home
 protect|ساتنه|Protection
 sub|ګډون|Plan

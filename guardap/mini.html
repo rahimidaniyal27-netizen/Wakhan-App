@@ -17,7 +17,7 @@ input,textarea,select{max-width:100%;min-width:0;-webkit-appearance:none;appeara
 html{height:100%}
 body{background:#0b0809;min-height:100%;touch-action:manipulation;overflow-x:hidden;font-family:Vz,-apple-system,sans-serif;color:var(--txt);font-weight:300;font-size:14px;padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 50% at 50% -10%,#3a0f15 0%,#120a0c 45%,#0b0809 100%);pointer-events:none}
-#s-home,#s-group,#s-staff,#s-sub,#s-games{overflow-wrap:anywhere}
+#s-home,#s-group,#s-staff,#s-sub,#s-games,#s-me{overflow-wrap:anywhere}
 b,h1,.b{font-weight:700}
 .top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}
 .top h1{font-size:17px}.top small{display:block;font-size:11.5px;color:var(--mut)}
@@ -158,6 +158,24 @@ mark{background:#f2b13444;color:#ffd166;border-radius:4px;padding:0 2px}
 .stp{width:24px;height:24px;border-radius:50%;background:#e3323f2b;color:var(--red2);display:grid;place-items:center;font-size:12.5px;font-weight:700;flex:none}
 .big{font-size:25px;font-weight:700;color:#ffd166;font-variant-numeric:tabular-nums}
 .wide{display:block;text-align:center;padding:12px;font-size:14px;border-radius:12px;margin:4px 0 8px}
+/* ---- profile ---- */
+.gt small b,.gt small b[dir]{display:inline;font-size:inherit;line-height:inherit;overflow:visible;text-align:inherit}
+.meb{position:relative;flex:none;cursor:pointer;display:none}.meb.on{display:block}.meb .av{width:38px;height:38px;font-size:15px}.meb:active{opacity:.65}
+.meb i{position:absolute;bottom:-4px;left:-5px;min-width:19px;height:19px;border-radius:10px;padding:0 3px;background:#ff3b48;border:2px solid #150c0e;color:#fff;font-size:10.5px;font-weight:700;font-style:normal;display:grid;place-items:center;line-height:1}
+.pid{display:flex;align-items:center;gap:13px;position:relative;z-index:1}.pid .av{width:62px;height:62px;font-size:25px;background:#5d121b;box-shadow:0 0 0 2.5px #ffffffd9}
+.pid .gt b{font-size:18.5px;line-height:1.35;unicode-bidi:plaintext;text-align:right}[dir=ltr] .pid .gt b{text-align:left}.pid .gt small{color:#ffffffd0;font-size:12.5px}
+.prl{display:inline-flex;align-items:center;gap:5px;background:#ffffff26;border-radius:999px;padding:3px 10px 3px 9px;font-size:12px;font-weight:700;margin-top:6px;white-space:nowrap}.prl svg{width:14px;height:14px}
+.pno{display:flex;align-items:center;gap:8px;position:relative;z-index:1;margin-top:13px;background:#00000038;border-radius:12px;padding:0 12px;min-height:40px;font-size:12.5px;cursor:pointer}.pno:active{opacity:.65}
+.pno b{font-size:14px;letter-spacing:.3px;margin-inline-start:auto;font-variant-numeric:tabular-nums}.pno svg{width:16px;height:16px}
+.nb{min-width:22px;height:22px;border-radius:11px;background:var(--red);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 6px;flex:none}
+.kv.p3{padding:12px 0 4px}.kv.p3 div{padding:9px 6px 8px}.kv.p3 b{white-space:nowrap;font-size:18px;font-variant-numeric:tabular-nums}.kv.p3 div.g b{color:#ffd166}.kv.p3.sm b{font-size:14px;line-height:27px}
+.wk7{display:flex;align-items:flex-end;gap:7px;height:74px;padding:8px 0 2px}.wk7 div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:10.5px;color:var(--mut)}
+.wk7 i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#ff6b6b,#8f1e28);min-height:3px}.wk7 .t{color:var(--txt);font-weight:700}.wk7 .t i{background:linear-gradient(180deg,#ffd166,#b8862a)}
+.lv{padding:11px 0 13px;border-top:1px solid var(--line);margin-top:9px}.lv .r1{display:flex;align-items:center;gap:10px}.lv .prog{margin:10px 0 0;height:7px}.lv .prog i{background:linear-gradient(90deg,#b8862a,#ffd166);border-radius:4px}[dir=rtl] .lv .prog i{background:linear-gradient(270deg,#b8862a,#ffd166)}
+.lv .ic{background:#f2b13422;color:#ffd166}
+.ord{display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 0}.ord+.ord{border-top:1px solid var(--line)}.gt>b[dir]{text-align:right}[dir=ltr] .gt>b[dir]{text-align:left}.ord .am{text-align:end;flex:none}.ord .am b{display:block;font-size:13.5px;color:#ffd166;white-space:nowrap}.ord .am small{font-size:11.5px}.ord .am .ok{color:#7ee2a8}.ord .am .w{color:var(--warn)}.ord .am .bad{color:#ff9a9a}
+.more{text-align:center;color:var(--red2);font-size:12.5px;font-weight:700;min-height:42px;display:grid;place-items:center;border-top:1px solid var(--line);cursor:pointer}.more:active{opacity:.65}
+.ver{text-align:center;color:#8a7f81;font-size:11px;letter-spacing:.6px;padding:6px 0 4px;direction:ltr}
 /* ---- half-page sheet ---- */
 .shade{position:fixed;inset:0;background:#000a;opacity:0;pointer-events:none;transition:opacity .22s;z-index:30}.shade.on{opacity:1;pointer-events:auto}
 .sheet{position:fixed;left:0;right:0;bottom:0;height:58vh;max-height:92vh;background:#191113;border-radius:24px 24px 0 0;border-top:1px solid #ffffff26;z-index:31;display:flex;flex-direction:column;transform:translateY(102%);visibility:hidden;transition:transform .28s cubic-bezier(.32,.72,0,1),height .24s cubic-bezier(.32,.72,0,1),visibility 0s .28s}
@@ -191,12 +209,13 @@ html.lock{overflow:hidden}
 [dir=ltr] .chev{transform:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<div class="top"><div class="hd2"><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><div class="lg" id="lg" onclick="langMenu(event)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div></div>
+<div class="top"><div class="hd2"><div class="meb" id="meb" role="button" onclick="go('me')"></div><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><div class="lg" id="lg" onclick="langMenu(event)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div></div>
 <div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
 <div class="scr" id="s-group"></div>
 <div class="scr" id="s-staff"></div>
 <div class="scr" id="s-sub"></div>
 <div class="scr" id="s-games"></div>
+<div class="scr" id="s-me"></div>
 <div class="dock"><div class="pbar" id="pbar"></div>
 <div class="tab">
  <div id="t-home" class="on" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10H3z"/></svg><span>خانه</span></div>
@@ -271,24 +290,24 @@ function go(tab) {
   if (tab !== "sub") $("pbar").classList.remove("on");
   if (tab === "staff" && !(ME && ME.staff)) return;
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
-  $("s-" + tab).classList.add("on"); $("t-" + tab).classList.add("on");
+  $("s-" + tab).classList.add("on"); $("t-" + (tab === "me" ? "home" : tab)).classList.add("on"); meBtn(tab === "home");
   if (tab === "group") { if (!G || G.id !== CID) G = GC[CID] || null; const old = G; loadGroup(); if (old) freshGroup(CID, old); } if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "staff") loadStaff();
   $("lg").classList.toggle("on", tab === "home" && !!ME); $("lgm").classList.remove("on");
   if (tab === "home") { HTOPIC = null; SUB = null; setBack(false); headHome(); if (ME && !$("help-card")) renderHome(); }
   else { HTOPIC = null; if (tab !== "group") SUB = null; if (tab !== "staff") SSUB = null; setBack(false); }
-  if (tab === "sub" && SH.ord) setBack(true);
+  if (tab === "sub" && SH.ord) setBack(true); if (tab === "me") renderMe();
   window.scrollTo(0, 0);
 }
 function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games"), staff: T("staff")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
 async function loadMe() {
   const K = "wk_me_" + UID0, old = UID0 ? LS.get(K) : null; let shown = false;
-  if (old && old.v === 20 && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
+  if (old && old.v === 24 && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
   const was = shown ? JSON.stringify(ME) : "";
   try {
     const first = window.WK0 && WK0.init === INIT ? await WK0.p : null; window.WK0 = null;
     const me = first || await api("/wk/api/s/me"); if (!me || !me.groups) throw new Error("bad");
     const tok = me.tok; delete me.tok; if (tok && UID0) LS.set("wk_tok_" + UID0, tok);
-    ME = me; if (UID0) LS.set(K, {v: 20, me: ME});
+    ME = me; if (UID0) LS.set(K, {v: 24, me: ME});
   } catch (e) {
     if (shown && e.message !== "auth") { toast(T("err")); return; }
     if (shown) { LS.del(K); ME = null; go("home"); $("s-home").innerHTML = '<div class="center" id="home-loading"></div>'; }
@@ -303,7 +322,7 @@ async function loadMe() {
   UI = ME.ui; LANG = ME.lang || "fa"; langUi();
   if (shown) { if (!same && curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); headHome(); scrollTo(0, y); } else showStaffTab(); }
   else { renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st); }
-  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: 20, me: ME}); if (curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
+  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: 24, me: ME}); if (curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
   setTimeout(() => { const g = ME.groups[0]; if (g && !G && curTab() === "home") fetchGroup(g.id).catch(() => {}); }, 350);
 }
 const curTab = () => { const e = document.querySelector(".scr.on"); return e ? e.id.slice(2) : "home"; };
@@ -321,7 +340,7 @@ async function setLang(l) {
   if (l === LANG) return; haptic(); $("lg").style.opacity = .5;
   try {
     const r = await api("/wk/api/s/lang", {lang: l}); if (!r.ok) throw new Error("no");
-    UI = r.ui; LANG = l; ME.ui = r.ui; ME.lang = l; G = null; for (const k in GC) delete GC[k]; HELP = null; if (UID0) LS.set("wk_me_" + UID0, {v: 20, me: ME});
+    UI = r.ui; LANG = l; ME.ui = r.ui; ME.lang = l; G = null; for (const k in GC) delete GC[k]; HELP = null; if (UID0) LS.set("wk_me_" + UID0, {v: 24, me: ME});
     langUi(); renderHome(); go("home");
   } catch (e) { toast(T("fail")); }
   $("lg").style.opacity = "";
@@ -336,7 +355,7 @@ function renderHome() {
   for (const g of ME.groups) {
     const pill = g.health === "ok" ? '<span class="pill ok">' + h(T("ok")) + '</span>' : g.health === "renew" ? '<span class="pill bad" onclick="event.stopPropagation();shopFor(' + g.id + ')">' + h(T("renew")) + '</span>' : '<span class="pill w">' + h(T("rights")) + '</span>';
     const sub = g.sub && g.sub.active ? '<i>' + h(T("sub_until")) + ' <bdi dir="ltr">' + h(g.sub.until_text || g.sub.until || "") + '</bdi></i>' + (g.sub.days != null ? ' · <i>' + g.sub.days + ' ' + h(T("days")) + '</i>' : '') : '<i>' + h(T(g.sub && g.sub.wait ? "sub_wait" : "sub_off")) + '</i>';
-    x += '<div class="gp" onclick="openGroup(' + g.id + ')">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + sub + '<br><i>' + h(g.porn ? T("porn_on") : T("porn_off")) + '</i>' + (g.manual ? ' · <i>' + g.manual + ' ' + h(T("manual_l")) + '</i>' : '') + '</small></div>' + pill + '<span class="dot' + (g.health === "ok" ? "" : " w") + '"></span></div>';
+    x += '<div class="gp" onclick="openGroup(' + g.id + ')">' + av(g) + '<div class="gt"><b dir="auto">' + h(g.title) + '</b><small>' + sub + '<br><i>' + h(g.porn ? T("porn_on") : T("porn_off")) + '</i>' + (g.manual ? ' · <i>' + g.manual + ' ' + h(T("manual_l")) + '</i>' : '') + '</small></div>' + pill + '<span class="dot' + (g.health === "ok" ? "" : " w") + '"></span></div>';
   }
   x += '</div><div class="h2">' + h(T("shortcuts")) + '</div><div class="grid">' +
     '<div class="tile" onclick="go(\'group\')"><div class="ic">' + I("shield") + '</div><div><b>' + h(T("protect")) + '</b><small>' + h(T("abm")) + '</small></div></div>' +
@@ -580,7 +599,7 @@ async function stGroups(f) {
   let r; try { r = await api("/wk/api/s/staff/groups?f=" + SGF + "&q=" + encodeURIComponent(SGQ)); } catch (e) { toast(T("fail")); return; }
   if (SSUB !== T("st_tool_groups")) return;
   if (!r.groups.length) { $("sgbox").innerHTML = '<div class="note">' + h(T("none")) + '</div>'; return; }
-  $("sgbox").innerHTML = r.groups.map(g => '<div class="gl" id="sg-' + g.id + '" onclick="this.classList.toggle(\'open\')">' + av(g, (g.status === "active" ? "s" : g.status === "exp7" ? "m" : "")) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + (g.days ? h(T("g_days", {n: g.days})) : h(T("g_expired"))) + ' · ' + h(T("g_msgs", {n: g.msgs_today})) + (g.last ? ' · ' + h(T("g_last")) + ' ' + h(g.last) : '') + ' · ' + g.id + '</small></div><span class="pill ' + (g.status === "active" ? "ok" : g.status === "exp7" ? "w" : "bad") + '">' + h(g.status === "active" ? T("st_active") : g.status === "exp7" ? T("st_exp7") : T("st_expired")) + '</span>' +
+  $("sgbox").innerHTML = r.groups.map(g => '<div class="gl" id="sg-' + g.id + '" onclick="this.classList.toggle(\'open\')">' + av(g, (g.status === "active" ? "s" : g.status === "exp7" ? "m" : "")) + '<div class="gt"><b dir="auto">' + h(g.title) + '</b><small>' + (g.days ? h(T("g_days", {n: g.days})) : h(T("g_expired"))) + ' · ' + h(T("g_msgs", {n: g.msgs_today})) + (g.last ? ' · ' + h(T("g_last")) + ' ' + h(g.last) : '') + ' · ' + g.id + '</small></div><span class="pill ' + (g.status === "active" ? "ok" : g.status === "exp7" ? "w" : "bad") + '">' + h(g.status === "active" ? T("st_active") : g.status === "exp7" ? T("st_exp7") : T("st_expired")) + '</span>' +
     '<div class="acts2"><span class="btn3" onclick="event.stopPropagation();openGroup(' + g.id + ')">' + h(T("g_open")) + '</span>' + (r.is_dev ? [7, 30, 90].map(n => '<span class="chip" onclick="event.stopPropagation();stCredit(' + g.id + ',' + n + ',this)">' + h(T("g_credit")) + ' +' + n + '</span>').join("") + '<span class="chip danger" onclick="event.stopPropagation();if(confirm(\'' + h(T("g_leave_q")) + '\'))stGroupAct(' + g.id + ',{action:\'leave\'},this)">' + h(T("g_leave")) + '</span>' : '') + '</div></div>').join("");
 }
 async function stCredit(cid, n, el) { await stGroupAct(cid, {action: "credit", days: n}, el); }
@@ -623,8 +642,8 @@ async function stOrders(f) {
   let r; try { r = await api("/wk/api/s/staff/orders?f=" + OF); } catch (e) { toast(T("fail")); return; }
   if (SSUB !== T("st_tool_orders")) return;
   if (!r.available || !r.orders.length) { $("sobox").innerHTML = '<div class="note">' + h(T("o_none")) + '</div>'; return; }
-  $("sobox").innerHTML = r.orders.map(o => '<div class="qi" id="so-' + h(o.oid) + '"><div class="r1"><div class="av ' + (o.status === "done" ? "s" : o.status === "new" ? "m" : "") + '">' + h(ini(o.group)) + '</div><div class="gt"><b>' + h(o.group) + '</b><small>' + h(o.plan) + ' · ' + o.days + ' ' + h(T("days")) + ' · <b dir="ltr">' + h(o.amount + " " + o.cur) + '</b> · ' + h(o.method) + (o.porn ? ' · ' + h(T("o_porn")) : '') + (o.promo ? ' · ' + h(T("o_promo")) + ' ' + h(o.promo) : '') + '<br>' + h(T("o_buyer")) + ': ' + h(o.buyer || o.uid) + ' · ' + h(o.day) + ' ' + h(o.t) + '</small></div><span class="pill ' + (o.status === "done" ? "ok" : o.status === "new" ? "w" : "bad") + '">' + h(o.status === "new" ? T("o_new") : o.status === "done" ? T("o_done") : o.status) + '</span></div>' +
-    (o.status === "new" && r.is_dev ? '<div class="acts"><span class="ok" onclick="if(confirm(\'' + h(T("sure")) + '\'))stOrderAct(this,\'' + h(o.oid) + '\',\'approve\')">' + h(T("o_approve")) + ' · ' + o.days + '</span><span class="bad" onclick="if(confirm(\'' + h(T("sure")) + '\'))stOrderAct(this,\'' + h(o.oid) + '\',\'reject\')">' + h(T("o_reject")) + '</span><span class="btn3" onclick="openGroup(' + o.cid + ')">' + h(T("g_open")) + '</span></div>' : '') + '</div>').join("");
+  $("sobox").innerHTML = r.orders.map(o => '<div class="qi" id="so-' + h(o.oid) + '"><div class="r1"><div class="av ' + (o.status === "done" ? "s" : o.status === "review" ? "m" : "") + '">' + h(ini(o.group)) + '</div><div class="gt"><b>' + h(o.group) + '</b><small>' + h(o.plan) + ' · ' + o.days + ' ' + h(T("days")) + ' · <b dir="ltr">' + h(o.amount + " " + o.cur) + '</b> · ' + h(o.method) + (o.porn ? ' · ' + h(T("o_porn")) : '') + (o.promo ? ' · ' + h(T("o_promo")) + ' ' + h(o.promo) : '') + '<br>' + h(T("o_buyer")) + ': ' + h(o.buyer || o.uid) + ' · ' + h(o.day) + ' ' + h(o.t) + '</small></div><span class="pill ' + (o.status === "done" ? "ok" : o.status === "review" || o.status === "new" ? "w" : "bad") + '">' + h(T({review: "o_new", "new": o.manual ? "o_unpaid" : "o_new", done: "o_done", canceled: "o_no", rejected: "o_no", refunded: "o_back"}[o.status] || o.status)) + '</span></div>' +
+    ((o.status === "review" || o.status === "new") && o.manual && r.is_dev ? '<div class="acts"><span class="ok" onclick="if(confirm(\'' + h(T("sure")) + '\'))stOrderAct(this,\'' + h(o.oid) + '\',\'approve\')">' + h(T("o_approve")) + ' · ' + o.days + '</span><span class="bad" onclick="if(confirm(\'' + h(T("sure")) + '\'))stOrderAct(this,\'' + h(o.oid) + '\',\'reject\')">' + h(T("o_reject")) + '</span><span class="btn3" onclick="openGroup(' + o.cid + ')">' + h(T("g_open")) + '</span></div>' : '') + '</div>').join("");
 }
 async function stOrderAct(el, oid, act) {
   haptic(); el.classList.add("busy");
@@ -827,7 +846,7 @@ async function logCat(k, el) {
 const HELP_MAP = {quick: "l", porn: "p", admins: "r", join: "p", spam: "l", warn: "m", modes: "l", xp: "f", replies: "w", lists: "m", report: "w", lang: "t"};
 const RIGHTS = [["ban"], ["mute"], ["warn"], ["purge"], ["settings"], ["special"], ["pin"], ["locks"], ["tag"]];
 let HELP = null, HQ = "", HTOPIC = null;
-function topBtn() { if (curTab() === "sub" && SH.ord) { SH.ord = null; drawShop(); return; } if (SSUB) { loadStaff(); return; } if (SUB) { closeSub(); return; } if (HTOPIC) { closeTopic(); return; } go("group"); }
+function topBtn() { if (curTab() === "me") { go("home"); return; } if (curTab() === "sub" && SH.ord) { SH.ord = null; drawShop(); return; } if (SSUB) { loadStaff(); return; } if (SUB) { closeSub(); return; } if (HTOPIC) { closeTopic(); return; } go("group"); }
 function setBack(on) { $("topico").innerHTML = on ? '<path d="M15 5l-7 7 7 7"/>' : '<path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/>'; }
 async function ensureHelp() {
   if (HELP && HELP.lang === LANG) return true;
@@ -993,11 +1012,11 @@ function payBar() {
 function shopSet(o) { haptic(); Object.assign(SH, o); if (o.cur) LS.set(CUR0, o.cur); const y = scrollY; drawShop(); scrollTo(0, y); }
 function otherM(n) { const v = Math.max(1, Math.min(SH.d.max, (SH.other || 2) + n)); shopSet({other: v, m: v}); }
 function groupCard(g, line, title, other, more, act) {
-  return '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T(title)) + '</span></div><div class="sgrp">' + av(g) + '<div class="gt"><b>' + h(g.title) + '</b><small>' + line + '</small></div></div>' +
+  return '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T(title)) + '</span></div><div class="sgrp">' + av(g) + '<div class="gt"><b dir="auto">' + h(g.title) + '</b><small>' + line + '</small></div></div>' +
     '<div class="gother" role="button" onclick="' + act + '"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T(other)) + '<small>' + h(more ? T("sh_more", {n: more}) : T("sh_new_h")) + '</small></div><span class="chev">›</span></div></div>';
 }
 function groupSheet(parts, cur, fn) {
-  haptic(); const all = parts.reduce((n, p) => n + p[1].length, 0), line = z => '<div class="sr' + (z.id === cur ? " on" : "") + '" data-t="' + h((z.title + " " + z.title.normalize("NFKC")).toLowerCase()) + '" onclick="' + fn + '(' + z.id + ')">' + av(z) + '<div class="gt"><b>' + h(z.title) + '</b><small>' + subLine(z) + '</small></div><span class="ck">' + I("ok") + '</span></div>';
+  haptic(); const all = parts.reduce((n, p) => n + p[1].length, 0), line = z => '<div class="sr' + (z.id === cur ? " on" : "") + '" data-t="' + h((z.title + " " + z.title.normalize("NFKC")).toLowerCase()) + '" onclick="' + fn + '(' + z.id + ')">' + av(z) + '<div class="gt"><b dir="auto">' + h(z.title) + '</b><small>' + (z.line || subLine(z)) + '</small></div><span class="ck">' + I("ok") + '</span></div>';
   let x = all > 7 ? '<div class="hq"><span class="mg">' + I("search") + '</span><input placeholder="' + h(T("search")) + '" oninput="const q=this.value.trim().toLowerCase();document.querySelectorAll(\'#sheet .sr[data-t]\').forEach(e=>e.style.display=e.dataset.t.includes(q)?\'\':\'none\')" onfocus="$(\'sheet\').classList.add(\'full\')"></div>' : '';
   for (const [k, l] of parts) if (l.length) x += (k ? '<div class="k">' + h(T(k)) + '</div>' : '') + l.map(line).join("");
   if (!all) x += '<div class="shint">' + h(T("sh_none")) + '</div>';
@@ -1043,16 +1062,60 @@ async function shopSend(el) {
   try { const r = await api("/wk/api/s/shop/receipt", {oid: SH.ord.oid, image: SH.img, note: note}); if (!r.ok) throw new Error("no"); SH.ord.done = true; SH.img = ""; drawOrder(); return; } catch (e) { toast(T("err")); }
   el.classList.remove("busy");
 }
+/* ---- profile: who I am, my chats, what I did in each group, what I bought ---- */
+let PF = null, PA = {}, PG = null, PALL = false;
+const pav = (n, p) => '<div class="av">' + h(ini(n)) + (p ? '<img src="' + h(p) + '" onerror="this.remove()">' : '') + '</div>';
+function meBtn(on) { const e = $("meb"); if (!ME) return; e.classList.toggle("on", !!on); e.innerHTML = pav(ME.name, ME.pic) + (ME.unread ? '<i>' + (ME.unread > 9 ? "9+" : ME.unread) + '</i>' : ''); }
+const roleIc = {developer: "crown", assistant: "headset", owner: "crown", admin: "shield", member: "user"};
+async function renderMe() {
+  SUB = null; setBack(true); $("ttl").textContent = T("pf_t"); $("sub").textContent = "";
+  if (PF) drawMe(); else $("s-me").innerHTML = '<div class="center">' + h(T("loading")) + '</div>';
+  try { const d = await api("/wk/api/s/profile"); if (!d || !d.uid) throw new Error("bad"); const same = JSON.stringify(d) === JSON.stringify(PF); PF = d; if (same) return; }
+  catch (e) { if (!PF) $("s-me").innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + '<br><br><span class="btn3" onclick="renderMe()">' + h(T("retry")) + '</span></div>'; return; }
+  if (curTab() === "me") drawMe();
+}
+function pfGroup() { const gs = PF.groups; if (!gs.length) return null; if (!gs.some(g => g.id === PG)) { const l = LS.get("wk_pg_" + UID0); PG = gs.some(g => g.id === l) ? l : gs[0].id; } return gs.find(g => g.id === PG); }
+const pfLine = g => '<i>' + h(T("pf_r_" + g.role)) + '</i>' + (g.since ? ' · <i>' + h(T("pf_since")) + ' <bdi dir="ltr">' + h(g.since) + '</bdi></i>' : '');
+function drawMe() {
+  const d = PF, g = pfGroup(); let x = '';
+  x += '<div class="hero"><div class="pid">' + pav(d.name, d.pic) + '<div class="gt"><b dir="auto">' + h(d.name) + '</b>' + (d.username ? '<small dir="ltr">@' + h(d.username) + '</small><br>' : '') + '<span class="prl">' + I(roleIc[d.role]) + h(T("pf_r_" + d.role)) + '</span></div></div>' +
+    '<div class="pno" role="button" onclick="haptic();copyText(\'' + d.uid + '\')"><span>' + h(T("pf_id")) + '</span><b dir="ltr">' + d.uid + '</b>' + I("copy") + '</div></div>';
+  x += '<div class="card"><div class="row" role="button" onclick="oldApp(\'pc\')"><div class="ic">' + I("chat") + '</div><div class="lbl b">' + h(T("pf_chats")) + '<small>' + h(d.chats.n ? T("pf_chats_n", {n: d.chats.n}) : T("pf_chats_0")) + '</small></div>' + (d.chats.unread ? '<span class="nb">' + d.chats.unread + '</span>' : '') + '<span class="chev">›</span></div></div>';
+  if (g) {
+    
+    x += groupCard(g, pfLine(g), "pf_act", "pf_other", d.groups.length - 1, "pickMe()").replace(/<\/div>$/, '') + '<div id="pact">' + actHtml(PA[g.id]) + '</div></div>';
+  }
+  if (d.orders.length) {
+    const l = PALL ? d.orders : d.orders.slice(0, 2), st = {done: ["ok", "pf_o_done"], "new": ["w", "pf_o_new"], unpaid: ["w", "pf_o_unpaid"], no: ["bad", "pf_o_no"], back: ["bad", "pf_o_back"]};
+    x += '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T("pf_buy")) + '</span></div>' + l.map(o => { const s = st[o.st] || st["new"]; return '<div class="ord"><div class="ic">' + I("premium") + '</div><div class="gt"><b dir="auto">' + h(o.title) + '</b><small>' + h(mon(o.m)) + (o.porn ? ' + ' + h(T("sh_porn")) : '') + ' · <bdi dir="ltr">' + h(o.day) + '</bdi></small></div><div class="am"><b>' + h(money(o.v, o.cur)) + '</b><small class="' + s[0] + '">' + h(T(s[1])) + '</small></div></div>'; }).join("") +
+      (d.orders.length > 2 && !PALL ? '<div class="more" onclick="haptic();PALL=true;drawMe()">' + h(T("pf_all", {n: d.orders.length})) + '</div>' : '') + '</div>';
+  }
+  const li = (ic, k, sm, act) => '<div class="row" role="button" onclick="' + act + '"><div class="ic">' + I(ic) + '</div><div class="lbl">' + h(T(k)) + (sm ? '<small>' + sm + '</small>' : '') + '</div><span class="chev">›</span></div>';
+  x += '<div class="card">' + (d.help ? li("headset", "sh_support", '<bdi dir="ltr">@' + h(d.help) + '</bdi>', "tgLink('https://t.me/" + h(d.help) + "')") : '') + li("help", "pf_help", h(T("pf_help_h")), "openGuide()") + li("plus", "sh_new", h(T("sh_new_h")), "addGroup()") + '</div><div class="ver">WAKHAN GUARD</div>';
+  $("s-me").innerHTML = x; if (g && !PA[g.id]) loadAct(g.id);
+}
+function actHtml(a) {
+  if (!a) return '<div class="center" style="padding:44px 0">' + h(T("loading")) + '</div>';
+  const mx = Math.max(1, ...a.days.map(z => z.n)), N = v => Number(v).toLocaleString("en-US");
+  const big = Math.max(a.week, a.total) >= 1e5; let x = '<div class="kv p3' + (big ? " sm" : "") + '"><div><b>' + N(a.week) + '</b><small>' + h(T("pf_week")) + '</small></div><div class="g"><b>' + (a.rank ? N(a.rank) : "—") + '</b><small>' + h(T("pf_rank")) + '</small></div><div><b>' + N(a.total) + '</b><small>' + h(T("pf_total")) + '</small></div></div>';
+  x += '<div class="wk7">' + a.days.map((z, i) => '<div class="' + (i === a.days.length - 1 ? "t" : "") + '"><i style="height:' + Math.round(z.n / mx * 100) + '%"></i><span>' + h(T("wd_" + z.w)) + '</span></div>').join("") + '</div>';
+  x += '<div class="lv"><div class="r1"><div class="ic">' + I("star") + '</div><div class="lbl b">' + h(a.level) + '<small>' + h(a.next ? T("pf_next", {n: N(a.left), t: a.next}) : T("pf_top")) + '</small></div></div><div class="prog"><i style="width:' + a.pct + '%"></i></div></div>';
+  return x;
+}
+async function loadAct(id) { try { const a = await api("/wk/api/s/profile/" + id); PA[id] = a; if (curTab() === "me" && PG === id && $("pact")) $("pact").innerHTML = actHtml(a); } catch (e) { if ($("pact") && PG === id) $("pact").innerHTML = '<div class="note">' + h(T("err")) + '</div>'; } }
+function pickMe() { groupSheet([["", PF.groups.map(g => Object.assign({}, g, {line: pfLine(g)}))]], PG, "mePick"); }
+function mePick(id) { haptic("medium"); PG = id; LS.set("wk_pg_" + UID0, id); closeSheet(); drawMe(); }
+async function openGuide() { go("home"); if (await ensureHelp()) { const e = $("help-card"); if (e) e.scrollIntoView({block: "start"}); } }
 function renderGames() {
   $("ttl").textContent = T("games"); $("sub").textContent = "";
-  $("s-games").innerHTML = '<div class="card"><div class="row"><div class="ic">' + I("game") + '</div><div class="lbl">' + h(T("games")) + '</div><span class="btn2" onclick="oldApp(\'arena\')">' + h(T("open_games")) + '</span></div><div class="row"><div class="ic">' + I("chat") + '</div><div class="lbl">' + h(T("old_more")) + '<small>' + h(T("old_more_h")) + '</small></div><span class="btn2" onclick="oldApp(\'\')">' + h(T("open")) + '</span></div></div>';
+  $("s-games").innerHTML = '<div class="card"><div class="row"><div class="ic">' + I("game") + '</div><div class="lbl">' + h(T("games")) + '</div><span class="btn2" onclick="oldApp(\'arena\')">' + h(T("open_games")) + '</span></div></div>';
 }
 function startParam() { const q = new URLSearchParams(location.search); return (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || q.get("p") || ""; }
 function startTab() {
   const q = new URLSearchParams(location.search), sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || "";
   if (/^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }
   if (sp) { location.replace("/wk/?old=1&tgWebAppStartParam=" + encodeURIComponent(sp) + location.hash); return "home"; }
-  return q.get("p") === "staff" && ME.staff ? "staff" : q.get("p") === "plan" ? "sub" : "home";
+  return q.get("p") === "staff" && ME.staff ? "staff" : q.get("p") === "plan" ? "sub" : q.get("p") === "me" ? "me" : "home";
 }
 loadMe();
 </script></body></html>

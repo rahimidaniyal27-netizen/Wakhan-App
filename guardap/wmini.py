@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 23
+MINI_REV = 24
 import asyncio
 import contextvars
 import html
@@ -448,10 +448,10 @@ async def page(req):
 
 
 def _wants_old(q):
-    """the old page keeps what only it can do: games, profile and the invite links of rooms / chess / chats / clean-up"""
+    """the old page keeps what only it can do: games, private chats and the invite links of rooms / chess / chats / clean-up"""
     if q.get("old"):
         return True
-    if q.get("p") in ("arena", "me"):
+    if q.get("p") in ("arena", "pc"):
         return True
     sp = q.get("tgWebAppStartParam") or ""
     return bool(sp) and not re.fullmatch(r"gm?\d+", sp)
@@ -785,11 +785,192 @@ async def api_me(req):
     _photos_later([g["id"] for g in gs])
     lang = _pref_lang(uid) or (gs[0]["lang"] if gs and gs[0]["lang"] in ("ps", "en") else "fa")
     tok = _session_token(u) if not u.get("session") else None
-    resp = J({"lang": lang, "ui": await _ui_strings(lang), "tok": tok, "uid": uid, "name": u.get("first_name", ""), "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""),
+    resp = J({"lang": lang, "ui": await _ui_strings(lang), "tok": tok, "uid": uid, "name": u.get("first_name", ""), "pic": _user_pic(uid), "unread": _pc_counts(uid)[1], "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""),
               "old": (W.get("WEBAPP_URL") or getattr(B, "WEBAPP_URL", "") or ""), "session": bool(u.get("session"))})
     if tok:                                         # signed in with fresh Telegram data: (re)issue the session cookie
         resp.set_cookie("wk_s", tok, max_age=SESSION_DAYS * 86400, path="/wk/", secure=True, httponly=True, samesite="Lax")
     return resp
+
+
+# ---------------- api: profile (only this person's own data) ----------------
+def _pic_sig(uid):
+    import hashlib, hmac
+    key = _skey()
+    return hmac.new(key, ("mp:%d" % int(uid)).encode(), hashlib.sha256).hexdigest()[:24] if key else None
+
+
+def _user_pic(uid):
+    v = _UPIC.get(uid)
+    if v and not v[1] and v[0] > time.time():
+        return ""                                  # we already know there is no picture
+    sig = _pic_sig(uid)
+    return "/wk/mp/%d/%s" % (int(uid), sig) if sig else ""
+
+
+_UPIC = {}
+
+
+async def user_pic(req):
+    """a person's Telegram picture: an <img> cannot send the login, so the address is signed (made only for that person's own page)"""
+    import hmac, io
+    try:
+        uid = int(req.match_info["uid"])
+    except Exception:
+        raise web.HTTPNotFound()
+    sig = _pic_sig(uid)
+    if not sig or not hmac.compare_digest(sig, req.match_info["sig"]):
+        raise web.HTTPNotFound()
+    now, v = time.time(), _UPIC.get(uid)
+    if not v or v[0] < now:                       # (good until, picture); no picture or an error: asked again after 10 minutes
+        img = b""
+        try:
+            ph = await _bot().get_user_profile_photos(uid, limit=1)
+            if ph.photos:
+                sizes, buf = ph.photos[0], io.BytesIO()
+                await _bot().download(next((z for z in sizes if (getattr(z, "width", 0) or 0) >= 160), sizes[-1]).file_id, destination=buf)
+                img = buf.getvalue()
+        except Exception as e:
+            _log("picture: %s" % type(e).__name__)
+            img = v[1] if v else b""
+        if len(_UPIC) > 800:
+            _UPIC.clear()
+        v = _UPIC[uid] = (now + (21600 if img else 600), img)
+    if not v[1]:
+        return web.Response(status=204, headers={"Cache-Control": "no-store"})      # no picture: the letter stays
+    return web.Response(body=v[1], content_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+
+
+def _pc_counts(uid):
+    """(open private chats, unread messages in them)"""
+    try:
+        with B.db() as c:
+            n = c.execute("select count(*) from pcmem m join pchats p on p.id=m.id where m.uid=? and p.closed=0", (uid,)).fetchone()[0]
+            if not n:
+                return 0, 0
+            x = c.execute("select count(*) from pcmem m join pchats p on p.id=m.id join pcmsg s on s.id=m.id and s.n>m.seen where m.uid=? and p.closed=0 and s.uid not in (0, ?)",
+                          (uid, uid)).fetchone()[0]
+        return int(n), int(x)
+    except Exception as e:
+        _log("chats: %s" % type(e).__name__)
+        return 0, 0
+
+
+def _active_in(uid):
+    """groups the bot still guards where this person is admin or wrote / was seen in the last 90 days -> {cid: (joined, seen there)}"""
+    now, ids = int(time.time()), {}
+    with B.db() as c:
+        for q, a in (("select chat_id, 0 from admins where user_id=?", (uid,)),
+                     ("select chat_id, joined from wk_seen where user_id=? and ts>=?", (uid, now - 90 * 86400)),
+                     ("select distinct chat_id, 0 from wk_stat_user where user_id=? and day>=?", (uid, time.strftime("%Y-%m-%d", time.gmtime(now - 90 * 86400))))):
+            try:
+                for x in c.execute(q, a).fetchall():
+                    old = ids.get(x[0], (0, False))
+                    ids[x[0]] = (max(int(x[1] or 0), old[0]), old[1] or "from admins" not in q)
+            except Exception:
+                pass
+        known = {x[0] for x in c.execute("select chat_id from groups")}
+    return {k: v for k, v in ids.items() if k < 0 and k in known and covered(k)}
+
+
+ORDER_ST = {"done": "done", "review": "new", "new": "unpaid", "canceled": "no", "rejected": "no", "refunded": "back"}
+
+
+def _my_orders(uid):
+    """what this person bought; a Stars invoice that was only opened, or a transfer never sent, is not a purchase and disappears"""
+    if not _orders_ok():
+        return []
+    now = int(time.time())
+    with B.db() as c:
+        rows = c.execute("select cid, days, months, cur, amount, method, status, ts, porn from orders where uid=? order by ts desc limit 60", (uid,)).fetchall()
+        names = {x["chat_id"]: x["title"] for x in c.execute("select chat_id, title from groups")}
+    out = []
+    for x in rows:
+        st, ts = ORDER_ST.get(x["status"] or ""), int(x["ts"] or 0)
+        if st is None or (st == "unpaid" and ((x["method"] or "").startswith("stars") or ts < now - 3 * 86400)):
+            continue
+        out.append({"title": names.get(x["cid"]) or str(x["cid"]), "m": int(x["months"] or 0) or max(1, round(int(x["days"] or 30) / 30)), "porn": 1 if x["porn"] else 0,
+                    "day": time.strftime("%Y-%m-%d", time.gmtime(ts + 16200)), "v": x["amount"], "cur": x["cur"] or "", "st": st})
+    return out[:30]
+
+
+async def api_profile(req):
+    u = await _user(req)
+    uid = u["id"]
+    await _cover(list(_active_in(uid))[:120], 4)          # is the bot still there? (Telegram is asked only where it is not known)
+    mine = _active_in(uid)
+    now = int(time.time())
+    day0 = time.strftime("%Y-%m-%d", time.gmtime(now - 6 * 86400 + 16200))
+    week, seen = {}, None
+    with B.db() as c:
+        try:
+            week = {x[0]: int(x[1] or 0) for x in c.execute("select chat_id, sum(n) from wk_stat_user where user_id=? and day>=? group by chat_id", (uid, day0))}
+        except Exception:
+            pass
+        try:
+            seen = c.execute("select name, username from wk_seen where user_id=? order by ts desc limit 1", (uid,)).fetchone()
+        except Exception:
+            pass
+    ids = sorted(mine, key=lambda k: -week.get(k, 0))[:60]
+    await _warm(ids, 6 * 3600)
+    gs = []
+    for cid in ids:
+        cm = ((P._ADMS.get(cid) or (0, {}))[1] or {}).get(uid)
+        st = str(getattr(getattr(cm, "status", ""), "value", getattr(cm, "status", ""))) if cm is not None else ""
+        joined, there = mine[cid]
+        if not there and st not in ("creator", "administrator"):
+            continue                               # an old admin note only: not this person's group any more
+        g = B.group(cid)
+        gs.append({"id": cid, "title": g["title"] or str(cid), "photo": _photo_url(cid) or "", "role": "owner" if st == "creator" else "admin" if st == "administrator" else "member",
+                   "since": _when(cid, joined, now)[2] if joined else ""})
+    _photos_later(ids)
+    role = "developer" if _is_dev(uid) else "assistant" if await _is_staff(uid) else next((k for k in ("owner", "admin") if any(g["role"] == k for g in gs)), "member")
+    name = ("%s %s" % (u.get("first_name") or "", u.get("last_name") or "")).strip() or ((seen["name"] if seen else "") or str(uid))
+    n, unread = _pc_counts(uid)
+    return J({"uid": uid, "name": name[:40], "username": (u.get("username") or (seen["username"] if seen else "") or "")[:32], "role": role, "pic": _user_pic(uid),
+              "help": getattr(B, "OWNER_USER", "") or "", "chats": {"n": n, "unread": unread}, "groups": gs, "orders": _my_orders(uid)})
+
+
+async def api_profile_act(req):
+    """what this person did in one group: seven days, place among the members, all messages, level"""
+    import datetime
+    u = await _user(req)
+    uid = u["id"]
+    try:
+        cid = int(req.match_info["cid"])
+    except Exception:
+        raise web.HTTPBadRequest()
+    if cid not in _active_in(uid):
+        raise web.HTTPForbidden()
+    try:
+        import wstats
+        wstats.flush()
+        d = wstats.now_local(cid).date()
+    except Exception:
+        d = datetime.datetime.utcfromtimestamp(time.time() + 16200).date()
+    span = [d - datetime.timedelta(days=i) for i in range(6, -1, -1)]
+    day0 = span[0].strftime("%Y-%m-%d")
+    by, rank, xp, total = {}, 0, 0, 0
+    with B.db() as c:
+        try:
+            by = {x[0]: int(x[1] or 0) for x in c.execute("select day, sum(n) from wk_stat_user where chat_id=? and user_id=? and day>=? group by day", (cid, uid, day0))}
+            if sum(by.values()):
+                rank = c.execute("select count(*) from (select sum(n) s from wk_stat_user where chat_id=? and day>=? group by user_id) where s>?", (cid, day0, sum(by.values()))).fetchone()[0] + 1
+        except Exception as e:
+            _log("activity: %s" % type(e).__name__)
+        try:
+            x = c.execute("select xp, msgs from xp where chat_id=? and user_id=?", (cid, uid)).fetchone()
+            xp, total = (int(x["xp"] or 0), int(x["msgs"] or 0)) if x else (0, 0)
+        except Exception:
+            pass
+    lang = _pref_lang(uid) or _lang(cid)
+    try:
+        cur, nxt = B.title_of(lang if lang in ("ps", "en") else "fa", xp)
+    except Exception:
+        cur, nxt = (0, ""), None
+    week = sum(by.values())
+    return J({"week": week, "rank": rank, "total": max(total, week), "days": [{"w": (x.weekday() + 2) % 7, "n": by.get(x.strftime("%Y-%m-%d"), 0)} for x in span],
+              "level": cur[1], "next": nxt[1] if nxt else "", "left": max(0, nxt[0] - xp) if nxt else 0,
+              "pct": 100 if not nxt else max(2, min(99, int((xp - cur[0]) * 100 / max(1, nxt[0] - cur[0]))))})
 
 
 # ---------------- api: group ----------------
@@ -956,7 +1137,8 @@ async def api_group(req):
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "pr_this": "تنظیمات این گروپ", "pr_other": "تنظیمات گروپ دیگر", "sh_this": "اشتراک برای این گروپ", "sh_other_g": "اشتراک برای گروپ دیگر", "sh_more": "بزن و از {n} گروپ دیگرت انتخاب کن", "sh_for": "برای {g}", "sh_till_s": "تا {d}", "sh_star_s": "{n} ستاره", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
+UI = {"pf_t": "پروفایل من", "pf_id": "آیدی عددی", "pf_r_developer": "سازندهٔ ربات", "pf_r_assistant": "دستیار ربات", "pf_r_owner": "مالک گروپ", "pf_r_admin": "ادمین", "pf_r_member": "عضو", "pf_chats": "چت‌های خصوصی", "pf_chats_n": "{n} چت فعال", "pf_chats_0": "هنوز چت خصوصی نداری", "pf_act": "فعالیت من", "pf_other": "دیدن گروپ دیگر", "pf_since": "عضویت از", "pf_week": "پیام این هفته", "pf_rank": "رتبه در گروپ", "pf_total": "همهٔ پیام‌ها", "pf_next": "{n} امتیاز تا «{t}»", "pf_top": "بالاترین مقام", "pf_buy": "خریدهای من", "pf_all": "دیدن هر {n} خرید", "pf_o_done": "فعال شد", "pf_o_new": "در انتظار تأیید", "pf_o_unpaid": "رسید نفرستاده‌ای", "pf_o_no": "رد شد", "pf_o_back": "پس داده شد", "pf_help": "راهنمای دستورها", "pf_help_h": "همهٔ دستورهای ربات با مثال", "wd_0": "ش", "wd_1": "ی", "wd_2": "د", "wd_3": "س", "wd_4": "چ", "wd_5": "پ", "wd_6": "ج", "o_unpaid": "بی رسید", "o_no": "رد شد", "o_back": "پس داده شد", "cu_USD": "دالر", "cu_EUR": "یورو",
+      "app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "pr_this": "تنظیمات این گروپ", "pr_other": "تنظیمات گروپ دیگر", "sh_this": "اشتراک برای این گروپ", "sh_other_g": "اشتراک برای گروپ دیگر", "sh_more": "بزن و از {n} گروپ دیگرت انتخاب کن", "sh_for": "برای {g}", "sh_till_s": "تا {d}", "sh_star_s": "{n} ستاره", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
       "sh_own": "مالک", "sh_adm": "ادمین", "sh_new": "افزودن گروپ تازه", "sh_new_h": "ربات را به گروپت اضافه و ادمین کن", "sh_change": "عوض کردن", "sh_none": "هنوز گروپی نیست که مالک یا ادمینش باشی",
       "sh_cur": "ارز پرداخت", "sh_dur": "مدت اشتراک", "sh_m": "{n} ماه", "sh_other": "مدت دیگر", "sh_off": "{n}% تخفیف", "sh_porn": "ضد پورن", "sh_porn_h": "+ {p} برای {m}", "sh_porn_on": "تا {d} فعال است",
       "sh_code": "کد تخفیف داری؟", "sh_apply": "اعمال", "sh_code_ok": "کد {c}: {n}% تخفیف", "sh_code_bad": "کد درست نیست یا تمام شده", "sh_total": "جمع", "sh_until": "فعال تا {d}", "sh_pay": "پرداخت", "sh_stars": "از راه تلگرام · {n} ستاره",
@@ -2230,7 +2412,7 @@ def _revenue():
             for key, since in (("today", now - 86400), ("d7", now - 7 * 86400), ("d30", now - 30 * 86400)):
                 rows = c.execute("select cur, coalesce(sum(amount),0), count(*) from orders where status='done' and ts>=? group by cur", (since,)).fetchall()
                 out[key] = {"n": sum(int(r[2] or 0) for r in rows), "by": {str(r[0] or "?"): round(float(r[1] or 0), 2) for r in rows}}
-            out["pending"] = c.execute("select count(*) from orders where status='new' and method<>'stars' and ts>=?", (now - 30 * 86400,)).fetchone()[0]
+            out["pending"] = c.execute("select count(*) from orders where status='review'").fetchone()[0]
     except Exception as e:
         _log("revenue: %s" % e)
         return None
@@ -2445,7 +2627,7 @@ async def api_staff_orders(req):
     import wlog
     with B.db() as c:
         if flt == "new":
-            rows = c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn, months, promo from orders where status='new' order by ts desc limit 60").fetchall()
+            rows = c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn, months, promo from orders where status='review' or (status='new' and method not like 'stars%' and ts>=?) order by status='review' desc, ts desc limit 60", (now - 3 * 86400,)).fetchall()
         elif flt == "done":
             rows = c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn, months, promo from orders where status='done' order by ts desc limit 60").fetchall()
         else:
@@ -2454,8 +2636,8 @@ async def api_staff_orders(req):
     for r in rows:
         hm, day, _iso = _when(r["cid"] or 0, int(r["ts"] or now), now) if r["cid"] in titles else (time.strftime("%H:%M", time.gmtime(int(r["ts"] or now) + 16200)), time.strftime("%Y-%m-%d", time.gmtime(int(r["ts"] or now) + 16200)), "")
         out.append({"oid": str(r["oid"]), "uid": r["uid"], "buyer": wlog._name(r["cid"] or 0, r["uid"]) if r["uid"] else "", "cid": r["cid"], "group": titles.get(r["cid"], str(r["cid"]))[:28],
-                    "plan": PLAN_FA.get(r["plan"] or "", r["plan"] or ""), "days": int(r["days"] or 0), "cur": r["cur"] or "", "amount": r["amount"], "method": METHOD_FA.get((r["method"] or "").lower(), r["method"] or ""),
-                    "manual": (r["method"] or "").lower() not in ("stars",), "status": r["status"], "t": hm, "day": day, "porn": bool(r["porn"]), "promo": r["promo"] or "", "age_h": int((now - int(r["ts"] or now)) / 3600)})
+                    "plan": PLAN_FA.get(r["plan"] or "", r["plan"] or ""), "days": int(r["days"] or 0), "cur": r["cur"] or "", "amount": r["amount"], "method": METHOD_FA.get((r["method"] or "").lower().split(":")[0], (r["method"] or "").split(":")[0]),
+                    "manual": not (r["method"] or "").lower().startswith("stars"), "status": r["status"], "t": hm, "day": day, "porn": bool(r["porn"]), "promo": r["promo"] or "", "age_h": int((now - int(r["ts"] or now)) / 3600)})
     return J({"orders": out, "available": True, "is_dev": _is_dev(u["id"])})
 
 
@@ -2473,38 +2655,30 @@ async def api_staff_order_act(req):
         r = c.execute("select oid, uid, cid, plan, days, cur, amount, method, status, ts, porn from orders where oid=?", (oid,)).fetchone()
     if not r:
         return J({"ok": False, "error": "gone"}, 400)
-    if act == "approve":
-        if r["status"] != "new":
+    if act in ("approve", "reject") and (r["status"] not in ("new", "review") or (r["method"] or "").lower().startswith("stars")):
+        return J({"ok": False, "error": "done"}, 400)                 # Stars are booked by Telegram's own payment message only
+    if act == "approve":                                              # the same way as the button under the receipt in the bot's chat
+        got = B.fulfill(oid)                                          # books the days and closes the order in one step: a second tap finds it closed
+        if not got:
             return J({"ok": False, "error": "done"}, 400)
-        days_ = int(r["days"] or 0) or int(d.get("days") or 0)
-        if days_ <= 0:
-            return J({"ok": False, "error": "bad_value"}, 400)
-        res = await _credit(u["id"], int(r["cid"]), days_, porn=bool(r["porn"]), source="miniapp-order")
-        if not res.get("ok"):
-            return J(res, 400)
-        with B.db() as c:
-            c.execute("update orders set status='done' where oid=?", (oid,))
         try:
             import wstaff
-            if callable(getattr(wstaff, "mark_approved", None)):
-                x = wstaff.mark_approved(int(r["cid"]), u["id"], "miniapp")
-                if asyncio.iscoroutine(x):
-                    await x
+            wstaff.mark_approved(int(r["cid"]), u["id"], "payment approved in the mini app")
         except Exception as e:
             _log("mark_approved: %s" % e)
-        B.logit(int(r["cid"]), u["id"], "panel", "پرداخت %s تأیید شد: %d روز" % (oid, days_))
+        _spawn(("paid", oid), B.after_paid(_bot(), *got))             # tells the buyer and the group
+        B.logit(int(r["cid"]), u["id"], "panel", "پرداخت %s تأیید شد: %d روز" % (oid, int(r["days"] or 0)))
+        return J({"ok": True})
+    if act == "reject":
+        with B.db() as c:
+            c.execute("update orders set status='canceled' where oid=? and status in ('new','review')", (oid,))
+        B.logit(int(r["cid"]), u["id"], "panel", "پرداخت %s رد شد" % oid)
         try:
-            if r["uid"]:
-                await P.api(_bot(), "sendMessage", chat_id=int(r["uid"]), text="%s پرداخت شما تأیید شد؛ اشتراک <b>%d روز</b> اضافه شد." % (P.E("ok", "✅"), days_), parse_mode="HTML")
+            txt = getattr(B, "REJ", {}).get(B.ulang(int(r["uid"])) or "fa")
+            if txt:
+                await _bot().send_message(int(r["uid"]), txt.format(o=oid, w=getattr(B, "OWNER_USER", "") or "admin"))
         except Exception:
             pass
-        return J({"ok": True, "note": res.get("note", "")})
-    if act == "reject":
-        if r["status"] != "new":
-            return J({"ok": False, "error": "done"}, 400)
-        with B.db() as c:
-            c.execute("update orders set status='rejected' where oid=?", (oid,))
-        B.logit(int(r["cid"]), u["id"], "panel", "پرداخت %s رد شد" % oid)
         return J({"ok": True})
     return J({"ok": False, "error": "bad_action"}, 400)
 
@@ -3304,6 +3478,7 @@ def install(app, wglobals):
     app.router.add_get("/wk/s/", page)
     app.router.add_get("/wk/font/{name}", font)
     app.router.add_get("/wk/gp/{cid}/{uid}/{sig}", group_photo)
+    app.router.add_get("/wk/mp/{uid}/{sig}", user_pic)
     try:
         _tables(); _cov_tables()
     except Exception as e:
@@ -3314,6 +3489,8 @@ def install(app, wglobals):
         pass                                   # no loop yet (preflight)
     app.router.add_get("/wk/api/s/me", api_me)
     app.router.add_post("/wk/api/s/lang", api_lang)
+    app.router.add_get("/wk/api/s/profile", api_profile)
+    app.router.add_get("/wk/api/s/profile/{cid}", api_profile_act)
     app.router.add_get("/wk/api/s/shop", api_shop)
     app.router.add_post("/wk/api/s/shop/{act}", api_shop_do)
     app.router.add_get("/wk/api/s/ui", api_ui)
