@@ -80,6 +80,8 @@ def part(kind, name, v):
     ref = np.array(j["ref_vIdxs"]); w = np.array(j["weights"]); off = np.array(j["offsets"])
     pv = (v[ref] * w[:, :, None]).sum(1) + off
     pw = (B[7][ref] * np.clip(w, 0, 1)[:, :, None]).sum(1); pw /= np.maximum(pw.sum(1, keepdims=True), 1e-9)
+    q, inv = np.unique(np.round(pv, 3), axis=0, return_inverse=True); inv = inv.ravel(); n_ = np.bincount(inv, minlength=len(q))      # points lying on each other move together: no slits at the seams
+    if n_.max() > 1: m_ = np.zeros((len(q), pw.shape[1])); np.add.at(m_, inv, pw); pw = (m_ / n_[:, None])[inv]
     uv = np.array(j["uvs"][0]).reshape(-1, 2); f, ft = [], []
     a = j["faces"]; i = 0
     while i < len(a):

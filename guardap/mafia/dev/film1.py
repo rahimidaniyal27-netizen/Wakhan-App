@@ -1,0 +1,32 @@
+import asyncio, sys
+from film import *
+async def main(out, role='doctor'):
+    async with async_playwright() as p:
+        b = await chrome(p); d = await Dev().start(); a = await Page.new(b, d, 0, h=844); pg = a.p; await pg.evaluate('1'); S = asyncio.sleep
+        host = d.uid(7); d.bots.add(host); r = M.new_room('KABUL7', host, NAMES[7], d.st.clock(), 0); d.st.rooms['KABUL7'] = r; d.st.where[host] = 'KABUL7'; d.st.after(r); d.do(host, do='opts', opts={'size': 12, 'intro': False, 'reveal': True, 'talk': 45})
+        for i, s in ((2, 1), (12, 5), (8, 6), (13, 9)): d.add(r, i, s)
+        for i in (1, 3, 6, 9, 11, 14, 15): d.add(r, i)
+        d.do(host, do='seat', t=3); await pg.evaluate(DOT); await pg.evaluate('window._snd = []; window.mfPlayed = {push(n) { _snd.push([n, Date.now() / 1000]); }}'); f = Film(pg); await f.start(); U = d.uid; tap = lambda q: a.tap(q)
+        await pg.fill('#hc', 'KABUL7'); f.roll(); await S(1.0); await tap('[data-a=join]'); await S(1.6)
+        for i, s in ((6, 2), (9, 10)): d.do(U(i), do='seat', t=s); d.st.after(r); await S(.7)
+        await a.seat(7); await S(1.4)
+        for i, s in ((1, 0), (3, 4), (11, 8), (14, 11)): d.do(U(i), do='seat', t=s); d.st.after(r); await S(.42)
+        await S(.8); d.do(host, do='start'); g = r['g']; d.give(7, role); g['first'] = 9; M._bump(r); d.st.after(r); await S(1.7); await pg.mouse.click(195, 380); await S(4.2); f.roll(False)
+        await pg.mouse.click(195, 700); await S(.4); await d.to('talk'); await S(.6); g['turn']['seat'] = 9; g['queue'] = [10, 11, 7, 0, 1]; M._bump(r); d.st.after(r); await S(.5); f.roll(); await S(1.0); await tap('[data-a=sign][data-v="1"]'); await S(.6); d.do(U(8), do='sign', v=-1); d.do(U(13), do='say', text='کامران از اول ساکت است. من به او شک دارم.'); d.st.after(r); await S(.8); d.do(r['seats'][3]['uid'], do='sign', v=1); d.do(r['seats'][5]['uid'], do='hand', on=True); d.st.after(r); await S(2.2); f.roll(False)
+        await d.jump(g['turn']['until'] - d.st.clock() + .1); g['turn']['seat'] = 7; g['queue'] = [0, 1]; M._bump(r); d.st.after(r); await S(.5); f.roll(); await S(.8); await tap('[data-a=mic]'); await S(2.6); f.roll(False)
+        await d.to('vote')
+        while g['vote']['cand'] != 1: await d.jump(4.1)
+        await S(.4); f.roll(); await S(.5)
+        for s in (0, 2, 5): d.do(r['seats'][s]['uid'], do='vote', t=1, on=True); d.st.after(r); await S(.3)
+        await tap('[data-a=vote]'); await S(.35)
+        for s in (9, 11, 6): d.do(r['seats'][s]['uid'], do='vote', t=1, on=True); d.st.after(r); await S(.25)
+        await S(1.1); f.roll(False); await d.to('vote2')
+        for s in (0, 2, 5, 9, 11, 6, 10): d.do(r['seats'][s]['uid'], do='vote2', t=1)
+        await d.to('out'); f.roll(); await S(2.4); f.roll(False)
+        await d.to('night'); await S(.3); f.roll(); await S(1.4); await a.seat(10); await S(1.0); await a.seat(4); await S(1.6); f.roll(False)
+        cp = M.decider(g); v = next(s for s in g['live'] if M.side(g, s) == 'c' and s not in (7, 10, 4)); d.do(r['seats'][cp]['uid'], do='night', k='shot', t=v); await d.to('morning'); f.roll(); await S(2.8); f.roll(False)
+        await d.to('talk'); s0 = g['turn']['seat']; x = next(s for s in g['live'] if s not in (7, s0) and M.side(g, s) == 'm'); g['guns'] = [{'s': s0, 'real': True, 'ghost': False, 'dud': False}]; M._bump(r); d.st.after(r); await S(.6); f.roll(); await S(.8)
+        if s0 != 7: d.do(r['seats'][s0]['uid'], do='shoot', t=x); d.st.after(r)
+        await S(2.0); d.skew += 1.0; await S(3.0); f.roll(False)
+        g['win'] = 'c'; M._over(r, d.st.clock()); d.st.after(r); await S(.3); f.roll(); await S(3.4); f.roll(False); print(a.er[:2], r['phase']); await f.end(out, await pg.evaluate('_snd')); await b.close(); await d.stop()
+asyncio.run(main(sys.argv[1]))

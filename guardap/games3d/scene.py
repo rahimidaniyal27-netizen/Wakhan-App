@@ -67,6 +67,8 @@ def person(spec, at=(0, 0, 0), yaw=0., name="p"):
     dress("eyebrows", spec.get("brow", "eyebrow001"), lambda p: mat("brow", tex=p["tex"] + sorted(x for x in os.listdir(p["tex"]))[0], alpha=True, rough=.6, tint=spec.get("browtint"), spec=.1))
     dress("eyelashes", "eyelashes02", lambda p: mat("lash", tex=p["tex"] + sorted(x for x in os.listdir(p["tex"]))[0], alpha=True, rough=.6, spec=.1))
     dress("eyes", "HighPolyEyes", lambda p: mat("eye", tex=p["tex"] + spec.get("eye", "brown_eye.png"), alpha=True, rough=.06, spec=.7))
+    if spec.get("teeth"):
+        dress("teeth", "Teeth_Base", lambda p: mat("teeth", tex=p["tex"] + "teeth.png", rough=.25, spec=.6)); dress("tongue", "tongue01", lambda p: mat("tongue", tex=p["tex"] + sorted(os.listdir(p["tex"]))[0], rough=.35))
     bv = b.skin(b.vz, B[7]); f = [x for x in B[2]]; ft = B[3]
     keep = [i for i, x in enumerate(f) if not hide[x].any()]
     sk = M + "skins/" + spec["skin"] + "/textures/"; t = sk + sorted(os.listdir(sk))[0]
