@@ -40,7 +40,7 @@ export function createVoice({ me, send, ice = [], onLevel = () => {}, onState = 
   let cidSeq = 0, closed = false, suspended = false, blocked = false;
 
   let ctx = null, micStream = null, micTrack = null, micSource = null, analyser = null, samples = null;
-  let micWanted = false, micAsking = false, micDenied = false, micLost = false;
+  let micWanted = false, micKeep = false, micAsking = false, micDenied = false, micLost = false;
 
   const key = (u) => { const k = String(u); if (!ids.has(k)) ids.set(k, u); return k; };
   // exactly one side starts a connection: the smaller uid
@@ -200,7 +200,7 @@ export function createVoice({ me, send, ice = [], onLevel = () => {}, onState = 
     } catch (e) { req = Promise.reject(e); }
     req.then((stream) => {
       micAsking = false;
-      if (closed) { stream.getTracks().forEach((t) => t.stop()); return; }
+      if (closed || !micWanted && !micKeep) { stream.getTracks().forEach((t) => t.stop()); report(); return; }
       micStream = stream;
       micTrack = stream.getAudioTracks()[0];
       micTrack.enabled = false;
@@ -637,12 +637,14 @@ export function createVoice({ me, send, ice = [], onLevel = () => {}, onState = 
       report();
     },
 
-    mic(on) {
+    // keep: off, but needed again soon (a turn to come): the phone need not be asked again. Otherwise the microphone is given back
+    mic(on, keep = false) {
       if (closed) return;
-      micWanted = !!on;
+      micWanted = !!on; micKeep = !!keep;
       if (micWanted) { ensureCtx(); if (!micTrack) openMic(); }
       else { micDenied = false; micLost = false; }
       applyMic();
+      if (!micWanted && !micKeep && micTrack) dropMic();
       report();
     },
 

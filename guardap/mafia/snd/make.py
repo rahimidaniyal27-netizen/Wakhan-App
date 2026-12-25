@@ -29,11 +29,10 @@ S = {
  'dead': room(mix(1.6, (0, thump(92, 40, 1.0, 5) * 1.5), (.02, bell(110, 1.5, 2.4, .8) * .55), (.02, bell(116.5, 1.5, 2.6, .8) * .5), (0, noise(.2, 24, 1200) * .8)), 1.2, .35, 1300),
  'win': room(mix(2.4, *[(i * .12, bell(f, 1.9, 2.2, .7) * .42) for i, f in enumerate((392, 523.3, 659.3, 784, 1046.5))], (.62, bell(261.6, 1.7, 1.8, .4) * .6)), 1.3, .3, 4600),
  'lose': room(mix(2.1, *[(i * .2, bell(f, 1.6, 2.4, .5) * .5) for i, f in enumerate((392, 370, 311.1, 233.1))]), 1.3, .3, 2200),
- 'sit': room(mix(.3, (0, thump(120, 62, .2, 20)), (0, noise(.14, 26, 1500) * .7), (.09, noise(.1, 34, 900) * .4)), .4, .15, 1800),
  'card': mix(.34, (0, lp(rng.randn(int(R * .24)), 5200) * np.sin(np.pi * t(.24) / .24) ** 2 * .55), (.2, wood(700, .07, 70) * .35)),
  'msg': mix(.16, (0, np.sin(2 * np.pi * (620 + 900 * t(.12)) * t(.12)) * env(.12, .004, 34))),
 }
-L = dict(tick=.35, msg=.35, sit=.5, card=.45, vote=.6, bomb=.5, click=.6, turn=.6, safe=.6, morning=.55, night=.7, win=.7, lose=.65, dead=.8, shot=.95, boom=.95)
+L = dict(tick=.35, msg=.35, card=.45, vote=.6, bomb=.5, click=.6, turn=.6, safe=.6, morning=.55, night=.7, win=.7, lose=.65, dead=.8, shot=.95, boom=.95)
 for n, x in S.items():
     x = hp(x, 30); x = x / np.abs(x).max() * L[n]; e = np.abs(x) > .0015; x = x[:len(x) - np.argmax(e[::-1])]; k = min(len(x), 900); x[-k:] *= np.linspace(1, 0, k); f = '/tmp/%s.raw' % n; (x * 32767).astype('<i2').tofile(f)
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(R), '-ac', '1', '-i', f, '-ar', '32000', '-b:a', '56k', O + n + '.mp3'], check=True); print(n, '%.2f s' % (len(x) / R), os.path.getsize(O + n + '.mp3'))

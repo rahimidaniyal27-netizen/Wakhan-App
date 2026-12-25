@@ -5,6 +5,7 @@ Part 1, the engine: functions on one plain JSON-able dict per room. The caller p
 saving, and the routes /wk/api/s/mf/... (web.py calls wmafia.install(app, globals())).
 The contract is SPEC.md, the rules it leaves open are in NOTES.md. People get codes and numbers from here, never sentences."""
 import asyncio
+import atexit
 import json
 import logging
 import math
@@ -1096,8 +1097,10 @@ def links(r, uid):
 
 def may_connect(r, a, b):
     """may a send signals for the voice to b now? By night only the mafia among themselves: a changed page of somebody else must not
-    get itself into their talk"""
-    return b in links(r, a)["all"]
+    get itself into their talk. By day one of the two must be the one who speaks now or next: whoever answers an offer shows the
+    address of the phone, so nobody gets offers from people they need not hear"""
+    x = links(r, a)
+    return b in x["all"] and not {a, b}.isdisjoint(x["talk"] + x["next"])
 
 
 def _mine(r, uid):
@@ -1214,12 +1217,13 @@ def view(r, uid, now, pub=None, since=0):
 TICK, POLL, POLL_MIN = 0.25, 20, 2       # ticker while a game runs; longest wait of a poll, and what a page may shorten it to
 GATHER, GAP = 0.04, 0.25                 # news wait a moment for more news; least time between two answers to one person: without it
                                          # one player who keeps switching a hand on and off would eat up the request limit of all
-SAVE, SWEEP, STALL = 5, 15, 3            # save at most so often; look for dead rooms so often; a longer gap of the ticker is a stall
+SAVE, SOON, SWEEP, STALL = 5, 1, 15, 3   # save at most so often, after a change of phase so often; look for dead rooms so often; a longer gap of the ticker is a stall
 IDLE = {"lobby": 1800, "over": 600}
 RATE_N, RATE_T, POLLS = 400, 60, 4       # requests per person and minute; polls that one person may hold open
 BODY, SIG_BODY = 8 * 1024, 64 * 1024
-SIG_N, SIG_BYTES, SIG_T = 200, 1024 * 1024, 60
-MEMBER_T = 60                            # Telegram is asked again after so long whether somebody is in the group
+SIG_N, SIG_BYTES, SIG_T, PARTS = 200, 1024 * 1024, 60, 60
+MEMBER_T, MEMBER_NO, ASKS = 60, 15, 12   # Telegram is asked again after so long whether somebody is in the group (after a no: may have joined now); so often per person
+ROOMS, MADE, MADE_T = 400, 12, 600       # rooms altogether; new ones per person in so many seconds
 LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 STATE = 2                                # layout of the saved rooms; others are dropped
 
@@ -1268,6 +1272,11 @@ def _since(x):
     return x if 0 < x < 1e12 else 0
 
 
+def _parts(x):
+    """how many values are in it: 64 kB of empty lists are 1.4 MB of memory. A real offer has four, a real candidate about ten"""
+    return 1 + sum(map(_parts, x.values() if isinstance(x, dict) else x if isinstance(x, list) else ()))
+
+
 def _plain(x, deep=4):
     """JSON that can safely be sent on: a deep nest, a broken character or an endless number would break the poll of the receiver"""
     if isinstance(x, dict):
@@ -1309,7 +1318,8 @@ class Store:
         self.told, self.pubs = {}, {}                    # code -> mark() when the polls were woken, code -> (version, public part)
         self.box, self.hits, self.last = {}, {}, {}      # uid -> signals waiting for them, times of their requests, last answer
         self.members = {}                                # (chat, uid) -> when Telegram said yes
-        self.task, self.closing, self.saved, self.swept = None, False, 0, 0
+        self.asks, self.made = {}, {}                    # uid -> times: Telegram asked for them, rooms opened by them
+        self.task, self.closing, self.saved, self.swept, self.late = None, False, 0, 0, False
 
     # ---- file ----
     async def open(self, app=None):
@@ -1341,7 +1351,7 @@ class Store:
 
     def save(self):
         d = {"state": STATE, "at": self.clock(), "rooms": list(self.rooms.values())}
-        self.saved, self.marks = d["at"], {c: self.mark(r) for c, r in self.rooms.items()}
+        self.saved, self.late, self.marks = d["at"], False, {c: self.mark(r) for c, r in self.rooms.items()}
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             with open(self.path + ".tmp", "w", encoding="utf-8") as f:
@@ -1361,6 +1371,11 @@ class Store:
         if self.task:
             self.task.cancel()
         if self.rooms:
+            self.save()
+
+    def bye(self):
+        """the process ends, and nobody shut the web part down before: what happened since the last save"""
+        if not self.closing and (self.rooms or self.late):
             self.save()
 
     # ---- time ----
@@ -1408,8 +1423,8 @@ class Store:
         if self.rooms.get(code) is not r:
             return
         old, new = self.marks.get(code, (None, 0)), self.mark(r)
-        if new[0] != old[0] or new != old and self.clock() - self.saved >= SAVE:
-            self.save()
+        if new != old and self.clock() - self.saved >= (SOON if new[0] != old[0] else SAVE):
+            self.save()                                              # a new phase soon, everything else later; what waits is seen by the next one
         self._run()
         if self.told.get(code) == new:                               # most of the time nothing has happened
             return
@@ -1430,18 +1445,25 @@ class Store:
             self.present(r)
             if now - r["ts"] > IDLE.get(r["phase"], 3600):
                 self.drop(r)
+        if self.late:
+            self.save()
         self.hits = {u: q for u, q in self.hits.items() if q and now - q[-1] < RATE_T}
-        self.members = {k: t for k, t in self.members.items() if now - t < MEMBER_T}
+        self.members = {k: x for k, x in self.members.items() if now - x[0] < MEMBER_T}
+        for d, secs in (self.asks, MEMBER_T), (self.made, MADE_T):
+            for u in [u for u, q in d.items() if not q or now - q[-1] >= secs]:
+                del d[u]
 
     def drop(self, r):
-        for uid in [u for u, c in self.where.items() if c == r["code"]]:
-            self.unlink(uid)
+        """closes a room. The file follows with the next save: a room that comes back after a crash dies again by itself"""
+        for uid in self.folk.get(r["code"], ()):
+            if self.where.get(uid) == r["code"]:
+                self.unlink(uid)
         del self.rooms[r["code"]]
         for d in (self.folk, self.told, self.pubs):
             d.pop(r["code"], None)
         for p in self.polls.pop(r["code"], []):
             p.wake()
-        self.save()
+        self.late = True
 
     def unlink(self, uid):
         for d in (self.where, self.box, self.last):
@@ -1524,15 +1546,30 @@ class Store:
         return r
 
     def enter(self, r, uid, old):
-        if old:
+        if old and self.rooms.get(old["code"]) is old:               # it may have been the one that made room
             self.do(old, uid, {"do": "leave"})
         self.rooms[r["code"]], self.where[uid] = r, r["code"]
 
     async def member(self, chat, uid):
-        if chat and self.clock() - self.members.get((chat, uid), -MEMBER_T) >= MEMBER_T:
-            if not await self.W["v_member"](chat, uid):
+        if not chat:
+            return
+        now, ours, x = self.clock(), self.W.get("_mini_cov"), self.members.get((chat, uid))
+        if not x or now - x[0] >= (MEMBER_T if x[1] else MEMBER_NO):
+            if ours and not ours(chat):
                 raise Refuse("not_member")
-            self.members[chat, uid] = self.clock()
+            self.often(self.asks, uid, ASKS, MEMBER_T)
+            x = self.members[chat, uid] = now, bool(await self.W["v_member"](chat, uid))
+        if not x[1]:
+            raise Refuse("not_member")
+
+    def often(self, d, uid, n, secs):
+        """at most n times in secs"""
+        now, q = self.clock(), d.setdefault(uid, deque())
+        while q and now - q[0] >= secs:
+            q.popleft()
+        if len(q) >= n:
+            raise Refuse("rate")
+        q.append(now)
 
     def do(self, r, uid, a):
         err = act(r, uid, a, self.present(r), self.rng)
@@ -1552,12 +1589,15 @@ class Store:
             raise Refuse("bad")
         await self.member(chat, uid)
         old = self.held(uid)
+        self.often(self.made, uid, MADE, MADE_T)
         code = "".join(self.rng.choice(LETTERS) for _ in range(6))
         while code in self.rooms:
             code = "".join(self.rng.choice(LETTERS) for _ in range(6))
         r = new_room(code, uid, name, self.clock(), chat)
         if d.get("opts") is not None and set_opts(r, d["opts"]):
             raise Refuse("bad")
+        if len(self.rooms) >= ROOMS and not self.make_way():
+            raise Refuse("busy")
         self.enter(r, uid, old)
         self.after(r)
         return self.answer(r, uid, ice=self.W["ice_servers"](uid))
@@ -1581,6 +1621,17 @@ class Store:
         self.step(r)
         return self.answer(r, uid, ice=self.W["ice_servers"](uid))
 
+    def make_way(self):
+        """the house is full: the oldest lobby or finished game in which nobody is any more has to go"""
+        now = self.clock()
+        for r in self.rooms.values():
+            self.present(r)                                          # an open poll is somebody who waits there
+        r = min((r for r in self.rooms.values() if not running(r) and not any(now - p["seen"] <= AWAY for p in everybody(r))),
+                key=lambda r: r["ts"], default=None)
+        if r:
+            self.drop(r)
+        return r is not None
+
     def brief(self, r):
         """a room from outside. Only who is really there counts: ghosts stay until somebody comes in"""
         here = set(people(r)) - set(ghosts(r, self.clock()))
@@ -1603,7 +1654,7 @@ class Store:
 
     async def on_sig(self, req, uid, d, name, size):
         r, to, kind, data = self.room(d.get("code"), uid), d.get("to"), d.get("type"), d.get("data")
-        if kind not in ("offer", "answer", "ice", "bye") or type(to) is not int or to == uid or not _plain(data):
+        if kind not in ("offer", "answer", "ice", "bye") or type(to) is not int or to == uid or not _plain(data) or _parts(data) > PARTS:
             raise Refuse("bad")
         if person(r, to) is None:
             raise Refuse("not_in_room")
@@ -1636,16 +1687,15 @@ class Store:
         r, loop = self.room(d.get("code"), uid), asyncio.get_running_loop()
         p = Poll(uid, _number(d.get("v")), _number(d.get("s")), req)
         polls = self.polls.setdefault(r["code"], [])
-        mine = [x for x in polls if x.uid == uid]
-        if len(mine) >= POLLS:
-            mine[0].stop = True
-            mine[0].wake()
+        for x in [x for x in polls if x.uid == uid and not x.stop][:-(POLLS - 1)]:
+            x.stop = True
+            x.wake()
         polls.append(p)
         touch(r, (uid,), self.clock())
         end = loop.time() + min(max(_number(d.get("w", POLL)), POLL_MIN), POLL)
         try:
             self.step(r)
-            while not self.closing:
+            while not self.closing and not p.stop:
                 if self.news(r, p):
                     wait = self.last.get(uid, 0) + GAP - loop.time()
                     if wait <= 0:
@@ -1661,6 +1711,8 @@ class Store:
                 self.step(r)                                         # a lobby has no ticker: its polls look who is away
         finally:
             polls.remove(p)
+        if p.stop:
+            return {"ok": True, "v": None, "sig": [], "s": p.s}
         self.last[uid] = loop.time()
         sig, ver = self.signals(uid, p.s), version(r, uid)
         out = {"ok": True, "v": self.shown(r, uid, _since(d.get("t"))) if ver != p.v else None, "sig": sig, "s": sig[-1]["id"] if sig else p.s}
@@ -1676,4 +1728,5 @@ def install(app, W, path=None):
         app.router.add_route(verb, "/wk/api/s/mf/" + name, st.handler(name))
     app.on_startup.append(st.open)
     app.on_shutdown.append(st.close)
+    atexit.register(st.bye)
     return st

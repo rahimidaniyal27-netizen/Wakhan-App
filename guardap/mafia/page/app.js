@@ -29,14 +29,14 @@ async function act(a) {
 async function loop(g) {      /* one open question at a time; the answer comes when something is new */
   let bad = 0, lost = false; off = null;
   while (g === run) {
-    const at = Date.now(); let r = null; try { r = await H.request(API + "state?code=" + C + "&v=" + (V ? V.ver : 0) + "&s=" + sid + "&w=" + W + "&t=" + U.at); } catch (e) { const s = (Date.now() - at) / 1000; if (s >= 3 && s < W) W = Math.max(3, Math.floor(s) - 2); }      /* a proxy that cuts long answers: ask for shorter ones */
+    const at = Date.now(); let r = null; try { r = await Promise.race([H.request(API + "state?code=" + C + "&v=" + (V ? V.ver : 0) + "&s=" + sid + "&w=" + W + "&t=" + U.at), wait((W + 8) * 1000).then(() => { throw 0; })]); } catch (e) { const s = (Date.now() - at) / 1000; if (s >= 3 && s < W) W = Math.max(3, Math.floor(s) - 2); }      /* a proxy that cuts long answers: ask for shorter ones */
     if (g !== run) return; if (!r) { if (++bad > 1) banner("recon"); await wait(Math.min(4000, 250 * bad * bad)); continue; }
     if (bad) { bad = 0; banner(); } if (!r.ok) {
       if (r.err === "rate" || r.err === "server") { await wait(2500); continue; } if (r.err !== "not_in_room" || lost) return gone(r.err);
       lost = true; const q = await ask("join", {code: C}); if (g !== run) return; if (!q.ok || !q.v) return gone(q.err === "net" ? r.err : q.err); take(q.v); continue;      /* the phone slept too long and lost its place: come in again as a spectator, once */
     } lost = false;
     if (r.ice && !voice) talkOn(r.ice); for (const m of r.sig || []) if (voice) voice.onSignal({from: m.from, type: m.type, data: m.data}); if (r.s != null) sid = r.s;
-    if (r.v) take(r.v); else if (Date.now() - at < 700) await wait(1200);
+    if (r.v) take(r.v); else if (!(r.sig || []).length && Date.now() - at < 700) await wait(1200);
   }
 }
 function enter(r) { C = r.v.code; sid = 0; V = null; Object.assign(U, {at: 0, fresh: true, unread: 0, bub: [], line: null, aim: null, tab: null, bomb: {}, notes: {}, mic: false, dealt: ""}); $("#home").hidden = true; shut(); if (r.ice) talkOn(r.ice); take(r.v); loop(++run); stayAwake(true); }
@@ -46,7 +46,7 @@ async function create(chat) { const r = await once(() => ask("new", chat ? {chat
 async function resume(code) { const r = await ask("state?code=" + code + "&v=0"); if (r.ok && r.v) return enter(r); home(); }
 function quit() { stayAwake(false); run++; C = null; V = null; if (voice) voice.close(); voice = null; card(false); shut(); $("#net").hidden = true; }
 function gone(err) { if (!C) return; quit(); toast(t(has("e_" + err) ? "e_" + err : "e_no_room")); home(); }
-const ingame = code => sheet('<div class="ask"><b>' + h(t("e_in_room")) + '</b><div class="row"><button class="bt q" data-a="shut">' + h(t("no")) + '</button><button class="bt main" data-a="resume" data-v="' + h(code) + '">' + h(t("back")) + "</button></div></div>");
+const ingame = code => { if (!C) home(); return sheet('<div class="ask"><b>' + h(t("e_in_room")) + '</b><div class="row"><button class="bt q" data-a="shut">' + h(t("no")) + '</button><button class="bt main" data-a="resume" data-v="' + h(code) + '">' + h(t("back")) + "</button></div></div>"); };
 
 /* ---------------- voice ---------------- */
 function talkOn(ice) {
@@ -57,13 +57,14 @@ function talkOn(ice) {
 }
 const banner = k => { const e = $("#net"), x = k || (vs.blocked ? "hear" : ""); e.hidden = !x; if (x) e.textContent = t(x); };      /* a line at the top: no connection, or the phone wants a tap before it plays voices */
 const onAir = () => !!(V && V.links && (V.links.talk || []).some(u => Number(u) === ME));
-function mics() { if (voice) voice.mic(U.mic && onAir()); }      /* the microphone is only open while the table may hear me */
+const playing = () => !!(V && V.me != null && (V.mine.alive || !!V.out && V.out.seat === V.me) && V.phase !== "lobby" && V.phase !== "over");
+function mics() { if (voice) voice.mic(U.mic && onAir(), playing() || U.mic && !!V && (V.phase === "lobby" || V.phase === "over")); }      /* the microphone is only open while the table may hear me; whoever still has a turn to come keeps it ready, for everybody else it is given back to the phone */
 
 /* ---------------- sounds of the game (own ones, short); can be switched off beside the messages ---------------- */
 let AC = null, snd = true; const BUF = {}; try { snd = localStorage.getItem("mf_snd") !== "0"; } catch (e) {}
 function sounds() {      /* a phone only plays after a tap */
   if (AC) { if (AC.state === "suspended" || AC.state === "interrupted") AC.resume().catch(() => {}); return; } const K = window.AudioContext || window.webkitAudioContext; if (!K) return; try { AC = new K(); } catch (e) { return; }
-  for (const n of ["turn", "tick", "vote", "click", "shot", "boom", "bomb", "safe", "night", "morning", "dead", "win", "lose", "sit", "card", "msg"]) fetch(A + "s/" + n + ".mp3").then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(b => { BUF[n] = b; }).catch(() => {});
+  for (const n of ["turn", "tick", "vote", "click", "shot", "boom", "bomb", "safe", "night", "morning", "dead", "win", "lose", "card", "msg"]) fetch(A + "s/" + n + ".mp3").then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => AC.decodeAudioData(b, ok, no))).then(b => { BUF[n] = b; }).catch(() => {});
 }
 function play(n, v = 1) { if (!snd || !AC || !BUF[n] || document.hidden || AC.state !== "running") return; try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = BUF[n]; g.gain.value = .6 * v; s.connect(g); g.connect(AC.destination); s.start(); if (window.mfPlayed) window.mfPlayed.push(n); } catch (e) {} }
 
@@ -74,13 +75,13 @@ function take(v) {
   CAN = {}; NI = []; for (const c of v.mine.can || []) if (c.do === "night") NI.push(c); else CAN[c.do] = c;
   if (!o || o.phase !== v.phase || o.day !== v.day || o.night !== v.night) changed(o, v); if (U.aim != null && !CAN.shoot) U.aim = null; if (!NI.some(c => c.k === U.tab)) U.tab = NI.length ? NI[0].k : null;
   const mine = x => x && x.turn && x.turn.seat === x.me; if (mine(v) && !(mine(o) && o.turn.kind === v.turn.kind)) { buzz("success"); play("turn"); if (U.card) card(false); if (U.sheet && U.sheet !== "chat") shut(); }
-  if (o && v.phase === "lobby" && o.phase === "lobby" && v.seats.some((p, s) => p && !(o.seats[s] && o.seats[s].uid === p.uid))) play("sit"); if (v.vote && o && !(o.vote && o.vote.cand === v.vote.cand)) play("vote", .7); if (v.bomb && v.bomb.step === "end" && o && o.bomb && o.bomb.step !== "end") play(v.bomb.ok ? "safe" : "boom"); if (v.shot && !(o && o.shot)) play("click");
+  if (v.vote && o && !(o.vote && o.vote.cand === v.vote.cand)) play("vote", .7); if (v.bomb && v.bomb.step === "end" && o && o.bomb && o.bomb.step !== "end") play(v.bomb.ok ? "safe" : "boom"); if (v.shot && !(o && o.shot)) play("click");
   texts(news); if (voice) { voice.plan({talk: [], next: [], all: [], room: "none", ...v.links}); mics(); } draw();
 }
 function changed(o, v) {
   U.bomb = {}; U.tab = null; if (v.phase !== "deal") { if (U.card && o && o.phase === "deal") card(false); } else if (v.mine.role && U.dealt !== v.code + v.until) { U.dealt = v.code + v.until; card(true, true); }
   if (o && o.phase !== "over" && v.phase === "lobby") U.notes = {}; if (o && ["night", "morning", "vote", "over"].includes(v.phase)) buzz(v.phase === "over" ? "success" : "light"); if (o) { const w = v.over && v.over.win; play(v.phase === "over" ? v.me == null || w === v.mine.side ? "win" : "lose" : v.phase === "morning" ? (v.died || []).length ? "dead" : "morning" : v.phase === "out" && v.out.seat != null ? "dead" : v.phase === "night" ? "night" : ""); } if (o && U.sheet && U.sheet !== "chat" && (v.phase === "deal" || v.phase === "lobby")) shut();
-  if (v.phase === "night") { U.keep = U.mic; U.mic = false; } else if (o && o.phase === "night" && U.keep) { U.mic = true; U.keep = false; }      /* by night the microphone starts closed, even among the mafia */
+  if (v.phase === "night") { U.keep = U.mic; U.mic = false; } else if (o && o.phase === "night") { U.mic = !!U.keep; U.keep = false; } if (o && o.phase !== v.phase && (v.phase === "over" || o.phase === "over")) U.mic = false;      /* by night the microphone starts closed, even among the mafia */
 }
 function texts(l) {
   const was = U.at, first = U.fresh; U.fresh = false; for (const m of l) U.at = Math.max(U.at, m.at); if (first) return;      /* what was written before I came is no news */
@@ -149,7 +150,7 @@ const PH = {
   chaos(X, v) { X.total = 90; X.title = t("ch_t"); const c = CAN.shake, hs = v.chaos.hands; X.sub = c ? t("ch_s") : t("ch_w"); for (const a in hs) if (hs[a] != null) X.lines.push({a: Number(a), b: hs[a], k: "hand"}); for (let s = 0; s < X.n; s++) if (P(s) && P(s).alive) X.cls(s, "cand"); if (c) { X.tip = c.cur != null ? t("ch_y", {x: N(c.cur)}) : ""; if (c.cur != null) X.chip(c.cur, "hd"); X.row = [role(), mb("grow"), CAN.say ? bt("q s", "pen", t("write"), "chat") : ""]; } },
   night(X, v, m) {
     X.total = v.night ? 35 : v.opts.intro ? 25 : 20; const nt = v.night ? t("night", {d: v.night}) : t("night_0"), team = (m.team || []).filter(q => P(q.s) && P(q.s).alive); X.title = nt; X.sub = t("sleep"); if (!m.alive) return;
-    if (m.team) { for (const q of m.team) { X.cls(q.s, "maf"); X.tag(q.s, t("R_" + q.role), "m"); } X.title = nt + " · " + t("team_a"); const o = team.filter(q => q.s !== v.me).map(q => q.s); X.sub = v.night ? "" : t("team_0"); X.tip = o.length ? t("only_t", {x: names(o)}) : t("only"); const k = m.picks || {}; if (k.shot != null) X.cls(k.shot, "tgt"); if (k.block != null) X.chip(k.block, "block"); if (k.bomb != null) X.chip(k.bomb, "bomb"); }
+    if (m.team) { for (const q of m.team) { X.cls(q.s, "maf"); X.tag(q.s, t("R_" + q.role), "m"); } for (let s = 0; s < X.n; s++) if (X.seats[s] && !X.seats[s].out && !m.team.some(q => q.s === s)) X.cls(s, "slp"); X.title = nt + " · " + t("team_a"); const o = team.filter(q => q.s !== v.me).map(q => q.s); X.sub = v.night ? "" : t("team_0"); X.tip = o.length ? t("only_t", {x: names(o)}) : t("only"); const k = m.picks || {}; if (k.shot != null) X.cls(k.shot, "tgt"); if (k.block != null) X.chip(k.block, "block"); if (k.bomb != null) X.chip(k.bomb, "bomb"); }
     for (const s of m.allies || []) { X.cls(s, "ally"); X.tag(s, t("side_c"), "c"); } for (const q of m.checks || []) if (q.r !== "blocked") X.tag(q.t, t(q.r === "mafia" ? "c_y" : "c_n"), q.r === "mafia" ? "m" : "c");
     const c = NI.find(q => q.k === U.tab); if (!c) { if (m.team) X.row = [role(), mb("grow"), talkRoom()]; else X.row = [role(), '<div class="pk zz"><i>' + ic(IC.moon) + "</i><div><b>" + h(t("sleep")) + "</b><small>" + h(t("sleep_t")) + "</small></div></div>", CAN.say ? bt("q s", "chat", t("chat"), "chat") : ""]; if (m.team && !X.sub) X.sub = t("sleep"); return; }
     X.sub = t("k_" + c.k); if (!m.team) { X.title = nt + " · " + t("R_" + m.role); X.tip = t(has("r1_" + c.k) ? "r1_" + c.k : "only"); } if (c.k === "guns") X.tip = t("gun_tip", {n: Math.max(0, c.stock - (c.real || []).filter(Boolean).length)});

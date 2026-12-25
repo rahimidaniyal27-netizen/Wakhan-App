@@ -2,10 +2,11 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 27
+MINI_REV = 28
 import asyncio
 import contextvars
 import html
+import importlib
 import json
 import os
 import re
@@ -452,7 +453,7 @@ def _wants_old(q):
     if q.get("old"):
         return True
     sp = q.get("tgWebAppStartParam") or ""
-    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}|ludo_[A-Za-z0-9_-]{16,60}|ludog_m\d{5,20}", sp)
+    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}|ludo_[A-Za-z0-9_-]{16,60}|ludog_m\d{5,20}|mafia_[A-HJ-KM-NP-Z2-9]{6}|mafiag_m\d{5,20}", sp)
 
 
 @web.middleware
@@ -806,21 +807,17 @@ def _user_pic(uid):
 
 
 _UPIC = {}
+_UPIC_JOB = {}
+_UPIC_GATE = []
 
 
-async def user_pic(req):
-    """a person's Telegram picture: an <img> cannot send the login, so the address is signed (made only for that person's own page)"""
-    import hmac, io
-    try:
-        uid = int(req.match_info["uid"])
-    except Exception:
-        raise web.HTTPNotFound()
-    sig = _pic_sig(uid)
-    if not sig or not hmac.compare_digest(sig, req.match_info["sig"]):
-        raise web.HTTPNotFound()
-    now, v = time.time(), _UPIC.get(uid)
-    if not v or v[0] < now:                       # (good until, picture); no picture or an error: asked again after 10 minutes
-        img = b""
+async def _pic_fetch(uid):
+    """asks Telegram for one picture; four at a time, so the guard keeps its connections. (good until, picture); no picture or an error: asked again after 10 minutes"""
+    import io
+    if not _UPIC_GATE:
+        _UPIC_GATE.append(asyncio.Semaphore(4))
+    v, img = _UPIC.get(uid), b""
+    async with _UPIC_GATE[0]:
         try:
             ph = await asyncio.wait_for(_bot().get_user_profile_photos(uid, limit=1), 8)      # the page never waits long for a picture
             if ph.photos:
@@ -830,9 +827,32 @@ async def user_pic(req):
         except Exception as e:
             _log("picture: %s" % type(e).__name__)
             img = v[1] if v else b""
-        if len(_UPIC) > 800:
-            _UPIC.clear()
-        v = _UPIC[uid] = (now + (21600 if img else 600), img)
+    if len(_UPIC) > 800:
+        _UPIC.clear()
+    v = _UPIC[uid] = (time.time() + (21600 if img else 600), img)
+    return v
+
+
+async def user_pic(req):
+    """a person's Telegram picture: an <img> cannot send the login, so the address is signed (made only for that person's own page)"""
+    import hmac
+    try:
+        uid = int(req.match_info["uid"])
+    except Exception:
+        raise web.HTTPNotFound()
+    sig = _pic_sig(uid)
+    if not sig or not hmac.compare_digest(sig, req.match_info["sig"]):
+        raise web.HTTPNotFound()
+    v = _UPIC.get(uid)
+    if not v or v[0] < time.time():               # many phones ask for the same person at once (a table fills up): Telegram is asked once
+        job = _UPIC_JOB.get(uid)
+        if not job:
+            job = _UPIC_JOB[uid] = asyncio.ensure_future(_pic_fetch(uid))
+            job.add_done_callback(lambda _: _UPIC_JOB.pop(uid, None))
+        try:                                      # one phone goes away: the others still get it. Telegram hangs: the letter stays for now
+            v = await asyncio.wait_for(asyncio.shield(job), 10)
+        except asyncio.TimeoutError:
+            v = v or (0, b"")
     if not v[1]:
         return web.Response(status=204, headers={"Cache-Control": "no-store"})      # no picture: the letter stays
     return web.Response(body=v[1], content_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
@@ -1496,7 +1516,7 @@ UI = {"d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you
       "safe_l": "امن", "manual_l": "دستی", "owner_l": "مالک", "senior_l": "ارشد", "manual_hint": "ادمین دستی را ربات نمی‌تواند هنگام خیانت عزل کند؛ از تلگرام ادمینی‌اش را بردار تا «ادمین امن کن» بیاید.",
       "promote_hint": "ادمین تازه: در گروپ روی پیامش ریپلای کن و بنویس «ترفیع»", "link": "لینک درخواستی", "copy": "کپی", "copied": "کپی شد",
       "sub_until": "فعال تا", "sub_off": "اشتراک تمام شده", "sub_wait": "در انتظار تأیید واخان", "days": "روز", "buy": "خرید و تمدید", "sub_hint": "خرید در صفحهٔ پرداخت واخان انجام می‌شود",
-      "open_games": "باز کردن بازی‌ها", "gm_mafia": "مافیا", "gm_court": "فیسکوت", "gm_ludo": "لدو", "gm_chess": "شطرنج", "gm_quiz": "مسابقه", "gm_word": "کلمه‌یابی", "gm_voice": "اتاق صوتی گروپ", "gp_voice": "تا 8 نفر با صدا، داخل همین برنامه", "gp_mafia": "4 تا 15 نفر", "gp_court": "4 نفر", "gp_ludo": "2 تا 4 نفر", "gp_chess": "2 نفر", "gp_quiz": "10 سوال", "gp_word": "6 فرصت", "gm_run": "بازی‌ات ادامه دارد", "gm_wait": "بازی‌ات منتظر است", "gm_go": "برگرد به بازی", "gm_n": "{n} نفر", "gm_nogroup": "تو در آن گروپ عضو نیستی", "old_more": "چت‌ها و پروفایل", "old_more_h": "چت‌های خصوصی، پروفایل و مدال‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
+      "open_games": "باز کردن بازی‌ها", "gm_mafia": "مافیا", "gm_court": "فیسکوت", "gm_ludo": "لدو", "gm_chess": "شطرنج", "gm_quiz": "مسابقه", "gm_word": "کلمه‌یابی", "gm_voice": "اتاق صوتی گروپ", "gp_voice": "تا 8 نفر با صدا، داخل همین برنامه", "gp_mafia": "4 تا 16 نفر", "gm_mrun": "بازی مافیا جریان دارد", "gm_mwait": "بازی مافیا منتظر است", "gp_court": "4 نفر", "gp_ludo": "2 تا 4 نفر", "gp_chess": "2 نفر", "gp_quiz": "10 سوال", "gp_word": "6 فرصت", "gm_run": "بازی‌ات ادامه دارد", "gm_wait": "بازی‌ات منتظر است", "gm_go": "برگرد به بازی", "gm_n": "{n} نفر", "gm_nogroup": "تو در آن گروپ عضو نیستی", "old_more": "چت‌ها و پروفایل", "old_more_h": "چت‌های خصوصی، پروفایل و مدال‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
       "none": "هنوز گروپی زیر چتر تو نیست. ربات را به گروپت اضافه و ادمین کن.", "save_text": "ذخیره", "porn_on": "ضد پورن روشن", "porn_off": "ضد پورن خاموش",
       "all_calm": "آرام", "week": "7 روز گذشته", "locks": "قفل‌ها", "locks_hint": "22 قفل · 5 حالت", "admins": "ادمین‌ها", "attention": "امروز کار داشتیم",
       "custom": "تنظیم دلخواه", "rights_hint": "روی هر حق بزن تا باز یا بسته شود", "r_ban": "بن", "r_mute": "سکوت", "r_warn": "اخطار", "r_purge": "پاکسازی",
@@ -3800,17 +3820,64 @@ def _sub_fallback(g):
 GAMES_V = {}      # version of every games folder that is in place; the page only offers what is here
 
 
-def _games(app):
-    """the games of rev 27; a fault in them must never stop the panel"""
-    W.update(_mini_user=_user, _mini_pic=_user_pic, _mini_lang=_pref_lang, _mini_cov=covered)
+GAMES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wkgames")
+GAMES_CT = {"html": "text/html", "js": "text/javascript", "css": "text/css", "json": "application/json", "svg": "image/svg+xml", "webp": "image/webp",
+            "png": "image/png", "jpg": "image/jpeg", "m4a": "audio/mp4", "mp3": "audio/mpeg", "woff2": "font/woff2"}
+
+
+def _game_version(k):
+    """what the file VERSION of a games folder says; "" = the folder is not there"""
     try:
-        import wludo
-        wludo.install(app, W)
-        GAMES_V.update(ludo=wludo.version("ludo"), ui=wludo.version("ui"))
-        B.log.info("games ready: %s", " ".join("%s=%s" % x for x in sorted(GAMES_V.items())))
-    except Exception as e:
-        GAMES_V.clear()
-        _log("games: %s %s" % (type(e).__name__, str(e)[:120]))
+        with open(os.path.join(GAMES_DIR, k, "VERSION")) as f:
+            return f.read().strip()[:16]
+    except OSError:
+        return ""
+
+
+async def game_file(req):
+    """/wk/gs/<folder>/<version>/<file>, for all games: the version is part of the address, so a phone keeps every file until it changes"""
+    k = req.match_info["k"]
+    root = os.path.join(GAMES_DIR, k)
+    p = os.path.normpath(os.path.join(root, req.match_info["p"]))
+    ct = GAMES_CT.get(p.rsplit(".", 1)[-1])
+    if not ct or not p.startswith(root + os.sep) or not os.path.isfile(p):
+        raise web.HTTPNotFound()
+    keep = req.match_info["v"] == GAMES_V.get(k)      # a page from before an update still asks with the old version: it gets the file, but not for a month
+    return web.FileResponse(p, headers={"Content-Type": ct + ("; charset=utf-8" if ct.startswith(("text/", "application/")) else ""),
+                                        "Cache-Control": "public, max-age=2592000, immutable" if keep else "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+def _games(app):
+    """the games, each one for itself: a fault in one of them stops neither the panel nor the other one"""
+    W.update(_mini_user=_user, _mini_pic=_user_pic, _mini_lang=_pref_lang, _mini_cov=covered)
+    app.router.add_get("/wk/gs/{k:[a-z]+}/{v}/{p:.+}", game_file)
+
+    def fault(k, e):
+        GAMES_V.pop(k, None)                          # the page goes the old way then
+        _log("games: %s %s %s" % (k, type(e).__name__, str(e)[:120]))
+
+    def apart(k, job):
+        async def run(app):
+            try:
+                await job(app)
+            except Exception as e:
+                fault(k, e)
+        return run
+    jobs = (app.on_startup, app.on_shutdown, app.on_cleanup)      # aiohttp stops the whole web server when one of these fails
+    for k in ("ludo", "mafia"):
+        n = [len(j) for j in jobs]
+        try:
+            importlib.import_module("w" + k).install(app, W)
+            GAMES_V[k] = _game_version(k)
+        except Exception as e:
+            fault(k, e)
+        for j, a in zip(jobs, n):
+            for i in range(a, len(j)):
+                j[i] = apart(k, j[i])
+    GAMES_V["ui"] = _game_version("ui")
+    for k in [k for k, v in GAMES_V.items() if not v]:
+        del GAMES_V[k]
+    B.log.info("games ready: %s", " ".join("%s=%s" % x for x in sorted(GAMES_V.items())))
 
 
 def install(app, wglobals):

@@ -214,6 +214,7 @@ e_kicked|میزبان تو را بیرون کرد؛ کمی بعد دوباره �
 e_full|جا پر است|ځای ډک دی|This table is full
 e_not_member|این میز فقط برای اعضای همان گروپ است|دا مېز یوازې د هماغه ګروپ د غړو لپاره دی|This table is only for members of that group
 e_in_room|تو در یک بازی دیگر زنده هستی|ته په بله لوبه کې ژوندی یې|You are alive in another game
+e_busy|همه میزها پر است؛ کمی بعد دوباره بیا|ټول مېزونه ډک دي؛ لږ وروسته بیا راشه|All tables are busy; come back in a little while
 e_seat|این جایگاه گرفته شد؛ یکی دیگر را بزن|دا ځای ونیول شو؛ بل یې ټک کړه|This place was just taken; tap another one
 e_late|دیر شد|ناوخته شو|Too late
 e_rate|کمی آهسته‌تر|لږ ورو|A little slower, please

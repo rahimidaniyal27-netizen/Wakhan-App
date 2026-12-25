@@ -266,6 +266,12 @@ html.lock{overflow:hidden}
 .gx-run .pic{position:absolute;inset:0;background-size:62% auto;background-position:0 42%;background-repeat:no-repeat}[dir=ltr] .gx-run .pic{background-position:100% 42%}
 .gx-run .sh{position:absolute;inset:0;background:linear-gradient(270deg,#8f1e28 0%,#831b25 40%,#6b1720e6 52%,#4a101680 70%,#0000 92%)!important;display:block!important;padding:0!important}[dir=ltr] .gx-run .sh{background:linear-gradient(90deg,#8f1e28 0%,#831b25 40%,#6b1720e6 52%,#4a101680 70%,#0000 92%)!important}
 .gx-run .tx{position:relative;padding:14px 16px;align-self:center;color:#fff;max-width:64%}.gx-run b{display:block;font-size:17px;line-height:1.4}.gx-run p{font-size:12.5px;color:#ffe3e3;margin:2px 0 10px}.gx-run .go{display:inline-block;background:#fff;color:#8f1e28;font-weight:700;font-size:13px;padding:8px 16px;border-radius:11px}
+.gx-run.maf .pic,[dir=ltr] .gx-run.maf .pic{background-size:auto 142%;background-position:0 30%}[dir=ltr] .gx-run.maf .pic{transform:scaleX(-1)}
+/* a game of our own in a frame: exactly over the visible part of the page (sizes in frameFit), black until it has drawn itself */
+.gfr{position:fixed;left:0;right:0;top:0;height:100%;z-index:950;overflow:hidden;background:#000;opacity:0;transition:opacity .18s ease-out}.gfr.on{opacity:1}
+.gfr iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}.gfr.on iframe{pointer-events:auto}
+.gfr s{position:absolute;visibility:hidden;padding-top:calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) + var(--tg-content-safe-area-inset-bottom,0px))}
+.gfr u{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #ffffff24;border-top-color:var(--red);animation:gfr .8s linear infinite}.gfr.ok u{display:none}@keyframes gfr{to{transform:rotate(1turn)}}
 .gx-g{display:grid;grid-template-columns:1fr 1fr;gap:16px 10px;padding-top:12px;margin-bottom:14px}
 .gx-t{position:relative;height:98px;border-radius:20px;cursor:pointer;border:1px solid #ffffff17;box-shadow:inset 0 1px 0 #ffffff1c,0 8px 18px #00000059;background:radial-gradient(95% 130% at 12% 0%,var(--a) 0%,var(--b2) 52%,#130e10 100%)}[dir=ltr] .gx-t{background:radial-gradient(95% 130% at 88% 0%,var(--a) 0%,var(--b2) 52%,#130e10 100%)}
 .gx-t img{position:absolute;inset-inline-end:3px;bottom:7px;width:92px;max-width:52%;height:auto;filter:drop-shadow(0 7px 8px #000000a6);transition:transform .16s cubic-bezier(.23,1,.32,1)}.gx-t.chess img{width:80px;inset-inline-end:10px;bottom:9px;filter:drop-shadow(0 7px 8px #000000a6) brightness(1.12)}.gx-t.word img{width:80px;inset-inline-end:9px;bottom:9px}.gx-t.quiz img{width:90px;bottom:12px}.gx-t.court img{width:94px;bottom:16px}.gx-t.ludo img{width:90px;bottom:11px}.gx-t.mafia .cut{position:absolute;inset:-26px 0 0 0;border-radius:0 0 20px 20px;overflow:hidden}.gx-t.mafia img{bottom:0;width:88px;filter:drop-shadow(0 0 12px #e3323f59)}.gx-t:active img{transform:scale(.95)}
@@ -363,7 +369,7 @@ function go(tab) {
   window.scrollTo(0, 0);
 }
 function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games"), staff: T("staff")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
-const MEV = 27;      /* the shape of the saved first screen: a newer page never draws an older one */
+const MEV = 28;      /* the shape of the saved first screen: a newer page never draws an older one */
 async function loadMe() {
   const K = "wk_me_" + UID0, old = UID0 ? LS.get(K) : null; let shown = false;
   if (old && old.v === MEV && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
@@ -1019,7 +1025,7 @@ function openSheet(title, body) {
   tgBack(closeSheet);
 }
 function closeSheet() { $("sheet").classList.remove("on"); $("shade").classList.remove("on"); document.documentElement.classList.remove("lock"); tgBack(RM ? roomBack : null); if (RM) RM.sheet = ""; }
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !MAF) closeSheet(); });
 /* ---- shop: folder of my groups -> half page -> group -> prices -> payment ---- */
 const SH = {d: null, cid: null, m: 1, other: 0, cur: null, porn: 0, promo: null, code: false, ord: null, img: "", busy: false};
 const CUR0 = "wk_cur";
@@ -1448,7 +1454,7 @@ function emoPut(z) {
 }
 /* -- the chat is exactly as big as what is really visible: page made shorter by the keyboard (iPhone, older Android), keyboard lying over the page
       (newer Android, full screen), or the page pushed up behind it -- */
-const inField = () => { const a = document.activeElement; return !!a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" && a.type !== "file"); };
+const inField = () => { let a = document.activeElement; if (a && a.tagName === "IFRAME") try { a = a.contentDocument.activeElement; } catch (e) {} return !!a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" && a.type !== "file"); };
 function seenH() { const v = window.visualViewport; let H = v ? Math.min(innerHeight, v.height) : innerHeight; if (TG && TG.isExpanded === false && TG.viewportHeight > 200) H = Math.min(H, TG.viewportHeight); return H; }
 let FT = 0;
 function roomFit() {
@@ -1492,26 +1498,30 @@ async function cands(R) {
 }
 async function invite(e, uid) { const R = RM; if (!R || e.classList.contains("done") || e.dataset.b) return; haptic(); e.dataset.b = 1; e.style.opacity = .5; let d = null; try { d = await api("/wk/api/s/pc/" + R.id + "/invite", {uid: uid, name: e.dataset.n}); } catch (er) {} e.style.opacity = ""; delete e.dataset.b; if (d && d.ok) { e.classList.add("done"); e.textContent = T("pc_inv_ok"); toast(T("pc_inv_sent")); } else toast(T(d && d.error === "full" ? "pc_full" : d && d.error === "notmember" ? "pc_notm" : "fail")); }
 
-/* ---------------- games: six tiles; the ludo is the Wakhan app's own one and runs in its own frame over this page ---------------- */
+/* ---------------- games: six tiles; the ludo is the Wakhan app's own one, the mafia our own: each runs in its own frame over this page ---------------- */
 const GMS = [["mafia", "#7d1a24", "#2c1014"], ["court", "#7a5312", "#241a0e"], ["ludo", "#14655f", "#0f2322"], ["chess", "#2c4591", "#121a30"], ["quiz", "#176b41", "#0f2418"], ["word", "#80286b", "#28111f"]];
 let LUDO = null, LRES = null, LORG = null, PLAY = null;
 const GV = k => (ME && ME.gv && ME.gv[k]) || "0", gimg = f => "/wk/gs/ui/" + GV("ui") + "/" + f + ".webp";
-async function gfetch(path, body) {      /* like api(), but the group pages kept in memory stay (a game asks often) */
-  const ask = init => fetch(path, {method: body ? "POST" : "GET", headers: {"X-Init-Data": init, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+async function gfetch(path, body, stop) {      /* like api(), but the group pages kept in memory stay (a game asks often) */
+  const ask = init => fetch(path, {method: body ? "POST" : "GET", headers: {"X-Init-Data": init, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined, signal: stop});
   let r = await ask(TOK ? "wks:" + TOK : INIT); if (r.status === 401 && !TOK && UID0) { const t = LS.get("wk_tok_" + UID0); if (t) { r = await ask("wks:" + t); if (r.status !== 401) TOK = t; } }
   if (r.status === 401) throw new Error("auth"); if (r.status >= 500) throw new Error("server"); return r.json();
 }
 function renderGames() {
   $("ttl").textContent = T("games"); $("sub").textContent = ""; paintGames(); if (GV("ludo") !== "0" && !LUDO) gfetch("/wk/api/s/lg/home").then(h => { LRES = h && h.resume || null; paintGames(); }).catch(() => {});
+  if (GV("mafia") !== "0" && !MAF) gfetch("/wk/api/s/mf/rooms").then(d => { const m = d && d.mine; MRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
 }
+const ppl = n => { const t = T("gm_n", {n: n}); return LANG === "en" && n === 1 ? t.replace("players", "player") : t; };
+const runCard = (k, tap, pic, title, sub) => '<div class="gx-run ' + k + '" role="button" onclick="' + tap + '"><div class="pic" style="background-image:url(' + pic + ')"></div><div class="sh"></div><div class="tx"><b>' + h(title) + '</b><p>' + h(sub) + '</p><span class="go">' + h(T("gm_go")) + '</span></div></div>';
 function paintGames() {
-  if (curTab() !== "games") return; const r = LRES;
-  paintTo($("s-games"), (r ? '<div class="gx-run" role="button" onclick="openLudo({m:\'' + h(r.id) + '\'})"><div class="pic" style="background-image:url(/wk/gs/ludo/' + h(GV("ludo")) + '/games-ui/assets/flow/gc_ludo.jpg)"></div><div class="sh"></div><div class="tx"><b>' + h(T(r.status === "waiting" ? "gm_wait" : "gm_run")) + '</b><p>' + h(T("gm_ludo")) + " · " + h(T("gm_n", {n: r.count})) + '</p><span class="go">' + h(T("gm_go")) + '</span></div></div>' : "") +
+  if (curTab() !== "games") return; const r = LRES, m = MRES;
+  paintTo($("s-games"), (m ? runCard("maf", "openMafia({c:'" + m.code + "'})", gimg("run_mafia"), T(m.started ? "gm_mrun" : "gm_mwait"), ppl((m.n || 0) + (m.w || 0) || 1)) : "") +
+    (r ? runCard("lud", "openLudo({m:'" + h(r.id) + "'})", "/wk/gs/ludo/" + h(GV("ludo")) + "/games-ui/assets/flow/gc_ludo.jpg", T(r.status === "waiting" ? "gm_wait" : "gm_run"), T("gm_ludo") + " · " + ppl(r.count)) : "") +
     '<div class="gx-g">' + GMS.map(([k, a, b]) => '<div class="gx-t ' + k + '" role="button" style="--a:' + a + ";--b2:" + b + '" onclick="openGame(\'' + k + '\')">' + (k === "mafia" ? '<div class="cut">' : "") + '<img src="' + gimg("logo_" + k) + '" alt="">' + (k === "mafia" ? "</div>" : "") + '<div class="tx"><b>' + h(T("gm_" + k)) + "</b><small>" + h(T("gp_" + k)) + "</small></div></div>").join("") + '</div><div class="card"><div class="row" role="button" onclick="openGame(\'voice\')"><div class="ic">' + I("headset") + '</div><div class="lbl">' + h(T("gm_voice")) + "<small>" + h(T("gp_voice")) + "</small></div></div></div>");
 }
-function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
+function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); if (k === "mafia" && GV("mafia") !== "0") return openMafia(); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
 async function openLudo(o) {
-  o = o || {}; haptic(); if (LUDO && LUDO.busy) return;
+  o = o || {}; if (MAF) return; haptic(); if (LUDO && LUDO.busy) return;
   if (!LUDO) {
     LUDO = {busy: 1}; const base = "/wk/gs/ludo/" + GV("ludo") + "/";
     try {
@@ -1530,7 +1540,46 @@ function ludoSeen(on) {      /* the frame came or went: Telegram's own back butt
   try { on ? TG.disableVerticalSwipes() : TG.enableVerticalSwipes(); } catch (e) {} tgBack(on ? ludoBack : null);
   if (on) return; const s = LUDO.api.snapshot, live = s && ["waiting", "starting", "active"].includes(s.status); LORG = null; if (!live) { LUDO.w.disconnect(); LUDO.api.dispose(); LUDO = null; LRES = null; } renderGames();
 }
+/* -- mafia: our own page in a frame over this one. All it knows of us is window.mafiaHost: who I am, the way to the server, Telegram's back button, sharing,
+      the safe edges. The frame always covers exactly what can be seen, so a field at its lower end sits on the keyboard -- */
+let MAF = null, MRES = null;
+function openMafia(start) {
+  if (MAF || LUDO && (LUDO.busy || LUDO.on)) return; haptic(); if (LUDO) { LUDO.w.disconnect(); LUDO.api.dispose(); LUDO = null; }      /* a ludo that waits in the background: one game at a time */
+  const box = document.createElement("div"), M = MAF = {box, back: null, ok: false, on: false, full: false, end: false, kb: false, foc: 0, y: scrollY, stop: new AbortController()};
+  box.className = "gfr"; box.innerHTML = '<u></u><s></s><iframe title="' + h(T("gm_mafia")) + '" allow="microphone; autoplay" src="/wk/gs/mafia/' + h(GV("mafia")) + '/index.html"></iframe>'; M.f = box.querySelector("iframe");
+  const edge = k => parseFloat(getComputedStyle(box.querySelector("s"))[k]) || 0;
+  window.mafiaHost = {
+    v: 1, full: true, me: {uid: ME.uid, name: ME.name, pic: ME.pic}, lang: LANG, bot: ME.bot, start: start || {},
+    request: (path, body) => gfetch(path, body, body ? undefined : M.stop.signal),      /* a question that still waits ends with the frame; what was sent stays sent */
+    ready() { M.ok = true; clearTimeout(M.lost); box.classList.add("ok"); frameHear(M); frameShow(M); }, close() { frameClose(M); }, back(f) { M.back = typeof f === "function" ? f : null; },
+    share(text, url) { const u = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text); try { TG.openTelegramLink(u); } catch (e) { open(u, "_blank"); } },
+    haptic(k) { try { const H = TG.HapticFeedback; if (/^(success|warning|error)$/.test(k)) H.notificationOccurred(k); else if (k === "select") H.selectionChanged(); else H.impactOccurred(k || "light"); } catch (e) {} },
+    safe: {get top() { return TG && TG.isFullscreen ? edge("paddingTop") : 0; }, get bottom() { return M.kb ? 0 : edge("paddingBottom"); }}      /* asked when needed: above only in full screen (else Telegram's bar is there), below not while the keyboard is open */
+  };
+  M.fit = () => frameFit(M); M.soon = () => { for (const t of [0, 60, 160, 320, 380, 520, 820, 1300]) setTimeout(M.fit, t); }; const V = window.visualViewport;
+  M.hooks = [[window, "resize", M.fit], [window, "orientationchange", M.soon], ...(V ? [[V, "resize", M.fit], [V, "scroll", M.fit]] : [])];
+  M.hooks.forEach(e => e[0].addEventListener(e[1], e[2])); try { TG.onEvent("viewportChanged", M.fit); } catch (e) {}
+  const lost = () => { frameClose(M); toast(T("err")); };      /* the page never said that it is there: no black screen without a way out */
+  M.f.onload = () => { frameHear(M); if (!M.ok) { clearTimeout(M.lost); M.lost = setTimeout(lost, 12000); } }; M.lost = setTimeout(lost, 45000);
+  document.body.append(box); frameFit(M); M.late = setTimeout(() => frameShow(M), 1500);
+  try { TG.disableVerticalSwipes(); } catch (e) {} tgBack(() => { if (M.back && M.ok) try { return M.back(); } catch (e) {} frameClose(M); });
+}
+function frameHear(M) { let d = null; try { d = M.f.contentDocument; } catch (e) {} if (!d || d === M.doc) return; M.doc = d; for (const k of ["focusin", "focusout"]) d.addEventListener(k, () => { M.foc = Date.now(); M.soon(); }); }
+function frameShow(M) { if (M.on || M.end) return; M.on = true; clearTimeout(M.late); frameFit(M); M.box.classList.add("on"); setTimeout(() => { if (!M.end) { M.full = true; document.documentElement.classList.add("inr"); frameFit(M); } }, 200); }      /* now nothing is left behind it that could scroll */
+function frameFit(M) {
+  const v = window.visualViewport; if (M.end || v && v.scale > 1.02) return; let H = seenH(); const F = Math.max(FULL[innerWidth] || 0, H), s = M.box.style, ago = Date.now() - M.foc;
+  const typing = inField() || M.kb && ago < 400;      /* from the field to a button and back: the keyboard stays, so nothing jumps */
+  if (typing && (M.kb || ago > 350) && F - H < 120 && TG && TG.viewportHeight > 90 && F - TG.viewportHeight > 120) H = TG.viewportHeight;      /* only Telegram knows about the keyboard */
+  M.kb = typing && F - H > 120; const top = (v ? Math.max(0, Math.round(v.offsetTop)) : 0) + "px", high = H + "px"; if (s.top !== top) s.top = top; if (s.height !== high) s.height = high; if (M.full && scrollY) scrollTo(0, 0);
+}
+function frameClose(M) {
+  if (M.end) return; M.end = true; clearTimeout(M.late); clearTimeout(M.lost); M.stop.abort(); M.hooks.forEach(e => e[0].removeEventListener(e[1], e[2])); try { TG.offEvent("viewportChanged", M.fit); } catch (e) {}
+  try { M.f.contentDocument.activeElement.blur(); } catch (e) {} try { TG.enableVerticalSwipes(); } catch (e) {} tgBack(null);
+  document.documentElement.classList.remove("inr"); scrollTo(0, M.y); M.box.classList.remove("on");
+  setTimeout(() => { M.box.remove(); delete window.mafiaHost; MAF = null; if (curTab() === "games") renderGames(); }, 180);      /* with the frame go its microphone and its sound */
+}
 async function playFrom(q) {      /* opened by a link: an invitation, or the button of a group */
+  if (q.mafia) { if (GV("mafia") !== "0") openMafia(q.mafia); return; }
   if (GV("ludo") === "0") return; if (q.t) return openLudo({t: q.t});
   let d = null; try { d = await gfetch("/wk/api/s/lg/group?cid=" + q.g); } catch (e) {} if (!d || !d.ok) { toast(T("gm_nogroup")); return openLudo(); }
   LORG = d.origin; openLudo(d.room ? {m: d.room, join: !d.inside} : {});
@@ -1542,6 +1591,7 @@ function startTab() {
   if (!p && /^p[0-9a-f]{12}$/.test(sp)) { PSTART = sp.slice(1); return "pc"; }
   if (!p && /^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }
   const lu = /^ludo_([A-Za-z0-9_-]{16,60})$/.exec(sp), lg = /^ludog_m(\d{5,20})$/.exec(sp); if (!p && (lu || lg)) { PLAY = lu ? {t: lu[1]} : {g: "-" + lg[1]}; return "games"; }
+  const mf = /^mafia(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20}))$/.exec(sp); if (!p && mf) { PLAY = {mafia: mf[1] ? {c: mf[1]} : {g: -Number(mf[2])}}; return "games"; }
   if (sp && !p) { location.replace("/wk/?old=1&tgWebAppStartParam=" + encodeURIComponent(sp) + location.hash); return "home"; }
   return q.get("p") === "staff" && ME.staff ? "staff" : q.get("p") === "plan" ? "sub" : q.get("p") === "me" ? "me" : q.get("p") === "games" || q.get("p") === "arena" ? "games" : "home";
 }

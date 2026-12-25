@@ -4,7 +4,7 @@ s = open('/home/claude/mb/repo/guardap/patch_fix2.py', encoding='utf-8').read()
 def rep(a, b, n=1):
     global s
     assert s.count(a) == n, (a[:80], s.count(a)); s = s.replace(a, b)
-W = [("commands", "MENU_RX = re.compile(", 'MAFIA_RX = re.compile(r"^[/!]?(?:بازی )?(مافیا|mafia)(?:@\\w+)?$", re.I)\nMENU_RX = re.compile('),
+W = [("commands", "MENU_RX = re.compile(", 'MAFIA_RX = re.compile(r"^[/!]?(?:بازی[ \\u200c]+)?(ماف[یيى]ا|mafia)(?:@\\w+)?[.!]?$", re.I)\nMENU_RX = re.compile('),
  ("mafia_card", "# ---------------- one menu for everything ----------------\n", '''MCARD = {}      # cid -> message id of the last invitation to the group's mafia
 
 
@@ -32,7 +32,7 @@ async def mafia_card(bot, cid, u, url):
         rows.insert(0, [P.B("مافیا · 4 تا 16 نفر", url=url, style="success", icon="mafia")])
     rows.append([P.B("برترین‌های بازی", "wp:G:m:lb", None, "stats")])
 '''),
- ("handle_text", "    if MENU_RX.match(tx):\n        if not enabled(g):\n", '''    if MAFIA_RX.match(tx):
+ ("handle_text", "    if MENU_RX.match(tx):\n        if not enabled(g):\n", '''    if MAFIA_RX.match(tx) and tx.partition("@")[2].rstrip(".!").lower() in ("", str((APP.get("ME") or {}).get("username") or "").lower()):      # /mafia@somebody_else is not for us
         url = mafia_url(cid)
         if not enabled(g) or not url:
             return False

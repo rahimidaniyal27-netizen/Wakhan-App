@@ -1218,8 +1218,8 @@ def t_ears():
     M.touch(r, set(M.people(r)) - {3, 101}, now)
     M.tick(r, now, rng)
     eq((links(110)["all"], links(111), mics()), ([1, *range(4, 15), 112, *range(102, 111)], DEAF, [1, 4, 102, 107]))
-    # signals are only passed on inside this circle
-    eq([M.may_connect(r, *x) for x in ((1, 110), (110, 1), (102, 103), (1, 111), (111, 1), (111, 2), (1, 3))], [True] * 3 + [False] * 4)
+    # signals are only passed on inside this circle, and only to or from an open microphone: two listeners never learn each other's address
+    eq([M.may_connect(r, *x) for x in ((1, 110), (110, 1), (102, 103), (5, 6), (110, 5), (1, 111), (111, 1), (111, 2), (1, 3))], [True] * 3 + [False] * 6)
     # a running game: also dead players come before the audience
     t = Table(ALL12, watch=12).to("talk")
     a, b = t.g["turn"]["seat"], t.g["queue"][0]
@@ -1229,7 +1229,7 @@ def t_ears():
     eq(t.view(60)["links"], hear(t, [a], [b], [*range(10), 11, *range(50, 61)]))
     t.come(10)
     eq([t.view(s)["links"] for s in (10, 59, 60)], [hear(t, [a], [b], circle)] * 2 + [DEAF])
-    eq([M.may_connect(t.r, UID + x, UID + y) for x, y in ((a, 59), (59, a), (a, 60), (60, a))], [True, True, False, False])
+    eq([M.may_connect(t.r, UID + x, UID + y) for x, y in ((a, 59), (59, a), (b, 59), (59, b), (a, 60), (60, a), (58, 59), (59, 58), (t.g["queue"][1], 59))], [True] * 4 + [False] * 5)
     t.to("night", 1)
     none = hear(t, all=[], room="none")
     eq([t.view(s)["links"] for s in (0, 1, 5, 10, 50, 60)], [hear(t, [0, 1, 2], all=[0, 1, 2], room="mafia")] * 2 + [none] * 3 + [DEAF], "by night the audience hears nothing")
@@ -1909,6 +1909,55 @@ async def h_errors(tmp):
         for _ in range(5):
             await x.call(6, "rooms", chat=-100)
         yes(x.asked <= n + 1, "Telegram is not asked every time")
+        n, now = x.asked, x.st.clock()
+        x.st.clock = lambda: now
+        for _ in range(5):
+            eq((await x.call(42, "rooms", chat=-100))["err"], "not_member")
+        eq(x.asked, n + 1, "a no is remembered too")
+        now += 16
+        eq(((await x.call(42, "rooms", chat=-100))["err"], x.asked), ("not_member", n + 2), "but not long: they may have joined")
+        x.W["_mini_cov"] = lambda chat: chat == -100
+        eq([(await x.call(7, "rooms", chat=-1000 - i))["err"] for i in range(3)] + [x.asked], ["not_member"] * 3 + [n + 2], "groups without our bot are not asked for")
+        del x.W["_mini_cov"]
+        got = [(await x.call(8, "rooms", chat=-1000 - i))["err"] for i in range(M.ASKS + 2)]
+        eq((got, x.asked), (["not_member"] * M.ASKS + ["rate"] * 2, n + 2 + M.ASKS))
+        now += 61
+        eq((await x.call(8, "rooms", chat=-100))["ok"], True)
+        made = [(await x.call(30, "new", {})).get("err") for _ in range(M.MADE + 1)]
+        eq((made, (await x.call(30, "rooms"))["mine"] is not None), ([None] * M.MADE + ["rate"], True))
+        now += M.MADE_T
+        old, M.ROOMS = M.ROOMS, len(x.st.rooms)
+        eq((await x.call(31, "new", {}))["ok"], True, "the house is full: an empty old lobby makes room")
+        eq(len(x.st.rooms), M.ROOMS)
+        for u in [u for u in x.st.where]:
+            M.touch(x.st.rooms[x.st.where[u]], (u,), now)
+        eq((await x.call(32, "new", {}))["err"], "busy", "there is somebody in every room")
+        eq((await x.call(32, "rooms"))["mine"], None)
+        mine = x.st.where[31]
+        waits = asyncio.create_task(x.call(31, "state", code=mine, v=(await x.call(31, "state", code=mine))["v"]["ver"]))
+        await until(lambda: any(p.uid == 31 and p.fut for p in x.st.polls.get(mine, ())))
+        now += 60
+        for r in x.st.rooms.values():
+            r["ts"] = now + (r["code"] != mine)
+        eq((await x.call(32, "new", {"opts": {"talk": 1}}))["err"], "bad")
+        eq(len(x.st.rooms), M.ROOMS, "a bad wish closes nobody's table")
+        for _ in range(M.ROOMS - 1):                                 # all the empty ones may go, but not the one where 31 waits without a sound
+            eq(((await x.call(32, "new", {}))["ok"], mine in x.st.rooms), (True, True))
+        waits.cancel()
+        await asyncio.gather(waits, return_exceptions=True)
+        x.st.rooms[mine]["ts"] = 0
+        await until(lambda: not x.st.polls.get(mine))
+        now += 60
+        d = await x.call(31, "new", {})
+        eq((d.get("err"), d["ok"] and d["v"]["host"], mine in x.st.rooms), (None, 31, False), "my own empty table is the oldest: it goes, I get the new one")
+        M.ROOMS = old
+        now += 61
+        eq((await x.call(8, "rooms", chat=-100))["ok"], True)
+        x.st.sweep()
+        eq((sorted(x.st.made), list(x.st.asks)), ([31, 32], [8]), "old times are forgotten")
+        x.st.clock = time.time
+        code = (await x.call(1, "new", {}))["v"]["code"]             # the first table has made room
+        eq((await x.call(2, "join", {"code": code}))["ok"], True)
         # two people tap the same place: the second one gets the error and the fresh view
         eq((await x.act(1, code, "seat", t=1))["v"]["me"], 1)
         d = await x.act(2, code, "seat", t=1)
@@ -2032,6 +2081,9 @@ async def h_rooms(tmp):
 async def h_signals(tmp):
     async with Site(tmp) as x:
         code = await x.room(1, 2)
+        await x.call(1, "sig", {"code": code, "to": 2, "type": "offer", "data": 1})
+        eq(2 in x.st.box, False, "nobody has a microphone on: no offers")
+        await x.act(1, code, "mic", on=True)
         v = (await x.call(2, "state", code=code))["v"]["ver"]
 
         async def sig(uid, to, kind="ice", data=None, **k):
@@ -2049,7 +2101,7 @@ async def h_signals(tmp):
             await sig(1, 2, "ice", [{"candidate": "c%d" % i, "sdpMLineIndex": 0}])
         d2 = await x.call(2, "state", code=code, v=v, s=d["s"])
         eq([y["data"][0]["candidate"] for y in d2["sig"]], ["c0", "c1", "c2"])
-        for bad in (dict(to=2, kind="x"), dict(to="2"), dict(to=1), dict(to=2, data=[[[[[1]]]]])):
+        for bad in (dict(to=2, kind="x"), dict(to="2"), dict(to=1), dict(to=2, data=[[[[[1]]]]]), dict(to=2, data=[[]] * 60), dict(to=2, data={str(i): i for i in range(60)})):
             eq((await sig(1, **bad))["err"], "bad", bad)
         eq((await sig(1, 3))["err"], "not_in_room", "only people of the same room")
         for raw in ('"\\ud800"', "NaN", "1e999", '{"a":-Infinity}', '{"\\udc00":1}'):       # would break the poll of the other one
@@ -2077,7 +2129,7 @@ async def h_signals(tmp):
             before = len(x.st.box.get(b, {"q": ()})["q"])
             eq(await x.call(a, "sig", {"code": code, "to": b, "type": kind, "data": 1}), {"ok": True})
             eq(len(x.st.box.get(b, {"q": ()})["q"]) - before, comes, (a, b, kind))
-        r["phase"] = "morning"
+        r["phase"] = "chaos"
         await x.call(13, "sig", {"code": code, "to": 11, "type": "offer", "data": 1})
         eq(len(x.st.box[11]["q"]), 3)
         # by day with the audience too, as far as it takes part in the voice
@@ -2301,11 +2353,13 @@ async def h_poll(tmp):
         clock.now += 13
         d = await asyncio.wait_for(t[1], 10)
         eq([y["on"] for y in d["v"]["seats"][:4]], [True, False, True, False])
-        # more than four polls of one person: the oldest is sent home
+        # more than four polls of one person: all older ones are sent home, without news and without a new wait
         ver = M.version(r, 3)
-        many = [asyncio.create_task(x.call(3, "state", code=code, v=ver)) for _ in range(5)]
-        await until(lambda: any(y.done() for y in many) or t[3].done() and len(st.polls[code]) >= 4)
-        yes(sum(p.uid == 3 for p in st.polls[code]) <= 5)
+        many = [asyncio.create_task(x.call(3, "state", code=code, v=ver)) for _ in range(30)]
+        await until(lambda: t[3].done() and sum(y.done() for y in many) == 30 - M.POLLS)
+        await asyncio.sleep(.1)
+        eq((sum(p.uid == 3 for p in st.polls[code]), sum(y.done() for y in many)), (M.POLLS, 30 - M.POLLS))
+        eq({json.dumps(y.result()) for y in many if y.done()}, {'{"ok": true, "v": null, "sig": [], "s": 0}'})
         await x.act(1, code, "leave")
         await asyncio.gather(*many, t[3])
         eq((r["phase"], r["g"]["win"]), ("over", "c"))
@@ -2386,6 +2440,26 @@ async def h_restart(tmp):
         eq(sorted(r["code"] for r in crash["rooms"]), sorted([code, lobby]))
         yes(not os.path.exists(path + ".tmp"))
         copy = open(path).read()
+        # the file: a change of phase at most once a second, closed rooms once per sweep, and nothing is lost when the bot just ends
+        n, save = [0], x.st.save
+        x.st.save = lambda: (n.__setitem__(0, n[0] + 1), save())
+        clock.now += 1.1
+        for _ in range(6):
+            await x.call(24, "new", {})
+        eq(n[0], 1)
+        for u in range(40, 60):
+            await x.call(u, "new", {})
+        clock.now, n[0] = clock.now + 1900, 0
+        M.touch(r, set(M.people(r)), clock.now)
+        x.st.sweep()
+        yes(n[0] <= 2 and all(c["phase"] != "lobby" for c in x.st.rooms.values()), n)
+        eq(sorted(c["code"] for c in json.load(open(path))["rooms"]), sorted(x.st.rooms))
+        d = (await x.call(61, "new", {}))["v"]["code"]
+        await x.act(61, d, "say", text="last word")
+        x.st.save = save
+        yes("last word" not in open(path).read())
+        x.st.bye()
+        yes("last word" in open(path).read())
     clock2 = Clock()
     clock2.now = clock.now + 500                                     # the server was away for more than eight minutes
     open(path, "w").write(copy)

@@ -11,7 +11,9 @@ gm_quiz|سیالي|Quiz
 gm_word|کلمې|Word hunt
 gm_voice|د ګروپ غږیزه خونه|Group voice room
 gp_voice|تر 8 کسانو پورې په غږ، په همدې پروګرام کې|Up to 8 people, inside this app
-gp_mafia|4 تر 15 کسان|4–15 players
+gp_mafia|4 تر 16 کسان|4–16 players
+gm_mrun|د مافیا لوبه روانه ده|Mafia is running
+gm_mwait|د مافیا لوبه په تمه ده|Mafia is waiting
 gp_court|4 کسان|4 players
 gp_ludo|2 تر 4 کسان|2–4 players
 gp_chess|2 کسان|2 players

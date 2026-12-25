@@ -43,6 +43,9 @@ rep('''[ "$c" = "${O26[$f]}" ] || [ "$c" = "${NEW[$f]}" ] || { say "${R}FAIL $f 
 rep('MINI27_LIVE already installed', 'MINI28_LIVE already installed')
 for x, y in (('/tmp/wkg27.', '/tmp/wkg28.'), ('wkgames-r27.tgz', 'wkgames-r28.tgz'), ('backup-mini27-', 'backup-mini28-'), ('.new27', '.new28'), ('.old27', '.old28'), ('.mini27.', '.mini28.'), ('patch_fix2.py', 'patch_fix3.py'), ('FIX2_OK', 'FIX3_OK')): assert x in s, x; s = s.replace(x, y)
 rep('= "wkgames wkludo wludo.py " ]', '= "wkgames wkludo wludo.py wmafia.py " ]')
+# ---- a full disk: the way back needs no space (a second name for the saved file instead of a copy), and no half copies stay
+rep('[ -s "$BK/$f" ] && cp -a "$BK/$f" "$APP/.$f.old28" && mv -f "$APP/.$f.old28" "$APP/$f"; done; }', '[ -s "$BK/$f" ] && { cp -a "$BK/$f" "$APP/.$f.old28" 2>/dev/null || { rm -f "$APP/.$f.old28"; ln "$BK/$f" "$APP/.$f.old28"; }; } && mv -f "$APP/.$f.old28" "$APP/$f"; rm -f "$APP/.$f.old28"; done; for f in $ORDER; do [ "$APP/$f" -ef "$BK/$f" ] && { cp -a "$BK/$f" "$APP/.$f.old28" 2>/dev/null && mv -f "$APP/.$f.old28" "$APP/$f" || rm -f "$APP/.$f.old28"; }; done; true; }')
+rep('&& mkdir -p "$BK/was" ||', '&& mkdir -p "$BK/was" "$BK/taken-out" ||')
 # ---- the staging copy
 rep('chown -R "$OWN" "$WKT"\nPF=$(', '''cat > "$WKT/table.py" <<'PYT'
 def table():
