@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+S=/home/claude/rig/sim
+alive(){ P=$(cat $S/server.pid 2>/dev/null); [ -n "$P" ] && kill -0 $P 2>/dev/null; }
+log(){ echo "$(date +%s) $*" >> $S/j.log; }
+case "$1" in
+  is-active) if alive; then [ "$2" = --quiet ] || echo active; exit 0; else [ "$2" = --quiet ] || echo inactive; exit 3; fi;;
+  restart|start)
+    bash $S/srv.sh start >> $S/j.err 2>&1 || { log "Traceback: server failed to start"; exit 1; }
+    REV=$(sed -n 's/^MINI_REV *= *\([0-9]*\).*/\1/p' $S/app/wmini.py)
+    log "Run polling for bot @x"
+    log "hyper vision ready (siglip2 base/16-256, 304 prompts, rev 4)"
+    log "second opinion ready"
+    log "mini app rev $REV at /wk/s"
+    log "panel rev 26 ready"
+    log "mini groups: 4 in the list, 3 without the bot (hidden), 3 with a picture"
+    grep -E "wmini:|panel:|Traceback" $S/server.log | while IFS= read -r l; do log "$l"; done
+    [ -f $S/extra ] && while IFS= read -r l || [ -n "$l" ]; do log "$l"; done < $S/extra
+    exit 0;;
+  stop) bash $S/srv.sh stop;;
+  *) echo "fake systemctl: $* ignored" >&2;;
+esac

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+S=/home/claude/rig/sim; since=0; until=9999999999
+while [ $# -gt 0 ]; do case "$1" in --since) since=$(date -d "$2" +%s); shift;; --until) until=$(date -d "$2" +%s); shift;; esac; shift; done
+[ -f $S/j.log ] && awk -v a="$since" -v b="$until" '$1+0>=a && $1+0<=b {sub(/^[0-9]+ /,""); print}' $S/j.log
+exit 0
