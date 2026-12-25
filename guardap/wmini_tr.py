@@ -49,6 +49,7 @@ pc_find|نوم یا شمېرنیز آیډي…|Name or numeric ID…
 pc_full|خبرې ډکې دي|The chat is full
 pc_notm|دا کس نور په ګروپ کې نشته|This person is no longer in the group
 pc_nobody|څوک ونه موندل شول|Nobody found
+pc_quota|د نن لپاره انځورونه بس دي؛ سبا بیا|Enough pictures for today; try again tomorrow
 pc_badpic|دا انځور پرانیستل نه شو|This picture could not be opened
 pf_t|زما پروفایل|My profile
 pf_id|شمېرنیز آیډي|Numeric ID

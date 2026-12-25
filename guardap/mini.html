@@ -355,13 +355,13 @@ function go(tab) {
 function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games"), staff: T("staff")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
 async function loadMe() {
   const K = "wk_me_" + UID0, old = UID0 ? LS.get(K) : null; let shown = false;
-  if (old && old.v === 25 && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
+  if (old && old.v === 26 && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
   const was = shown ? JSON.stringify(ME) : "";
   try {
     const first = window.WK0 && WK0.init === INIT ? await WK0.p : null; window.WK0 = null;
     const me = first || await api("/wk/api/s/me"); if (!me || !me.groups) throw new Error("bad");
     const tok = me.tok; delete me.tok; if (tok && UID0) LS.set("wk_tok_" + UID0, tok);
-    ME = me; if (UID0) LS.set(K, {v: 25, me: ME});
+    ME = me; if (UID0) LS.set(K, {v: 26, me: ME});
   } catch (e) {
     if (shown && e.message !== "auth") { toast(T("err")); return; }
     if (shown) { LS.del(K); ME = null; go("home"); $("s-home").innerHTML = '<div class="center" id="home-loading"></div>'; }
@@ -376,7 +376,7 @@ async function loadMe() {
   UI = ME.ui; LANG = ME.lang || "fa"; langUi();
   if (shown) { if (!same && curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); headHome(); scrollTo(0, y); } else showStaffTab(); }
   else { renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st); if (st === "pc" && PSTART) openRoom(PSTART); }
-  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: 25, me: ME}); if (curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
+  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: 26, me: ME}); if (curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
   setTimeout(() => { const g = ME.groups[0]; if (g && !G && curTab() === "home") fetchGroup(g.id).catch(() => {}); }, 350);
 }
 const curTab = () => { const e = document.querySelector(".scr.on"); return e ? e.id.slice(2) : "home"; };
@@ -394,7 +394,7 @@ async function setLang(l) {
   if (l === LANG) return; haptic(); $("lg").style.opacity = .5;
   try {
     const r = await api("/wk/api/s/lang", {lang: l}); if (!r.ok) throw new Error("no");
-    UI = r.ui; LANG = l; ME.ui = r.ui; ME.lang = l; G = null; for (const k in GC) delete GC[k]; HELP = null; if (UID0) LS.set("wk_me_" + UID0, {v: 25, me: ME});
+    UI = r.ui; LANG = l; ME.ui = r.ui; ME.lang = l; G = null; for (const k in GC) delete GC[k]; HELP = null; if (UID0) LS.set("wk_me_" + UID0, {v: 26, me: ME});
     langUi(); renderHome(); go("home");
   } catch (e) { toast(T("fail")); }
   $("lg").style.opacity = "";
@@ -1292,7 +1292,7 @@ async function pump(R) {
       }
       if (d && d.error === "slow") { await nap(2500); continue; }
       if (d && d.error === "gone") { if (now()) roomGone(now()); else q.length = 0; return; }
-      if (d && d.error) { o.st = "fail"; o.hard = 1; show(); continue; }
+      if (d && d.error) { o.st = "fail"; o.hard = 1; if (d.error === "quota") toast(T("pc_quota")); show(); continue; }
       if (++n >= 3) { for (const z of q) if (z.st === "wait") z.st = "fail"; show(); break; }
       await nap(900 * n);
     }
