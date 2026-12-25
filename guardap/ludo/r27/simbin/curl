@@ -1,0 +1,6 @@
+#!/bin/bash
+# rehearsal only: the files of the dummy commit come from r27/pub, everything else goes to the real curl
+D=27000000000000000000000000000000000000000027; D=27$(printf '0%.0s' $(seq 36))27; url=""; out=""; a=("$@")
+for ((i=0;i<$#;i++)); do case "${a[$i]}" in -o) out="${a[$((i+1))]}";; https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App/$D/guardap/*) url="${a[$i]}";; esac; done
+if [ -n "$url" ]; then cp "${PUB27:-/home/claude/ludo/r27/pub}/${url##*/}" "$out"; exit; fi
+exec /usr/bin/curl "$@"

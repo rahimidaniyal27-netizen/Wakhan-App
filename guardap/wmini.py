@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 26
+MINI_REV = 27
 import asyncio
 import contextvars
 import html
@@ -448,13 +448,11 @@ async def page(req):
 
 
 def _wants_old(q):
-    """the old page keeps what only it can do: games, calls and the invite links of rooms / chess / calls / clean-up"""
+    """the old page keeps what only it can do: calls and the invite links of rooms / chess / calls / clean-up"""
     if q.get("old"):
         return True
-    if q.get("p") == "arena":
-        return True
     sp = q.get("tgWebAppStartParam") or ""
-    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}", sp)
+    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}|ludo_[A-Za-z0-9_-]{16,60}|ludog_m\d{5,20}", sp)
 
 
 @web.middleware
@@ -785,7 +783,7 @@ async def api_me(req):
     _photos_later([g["id"] for g in gs])
     lang = _pref_lang(uid) or (gs[0]["lang"] if gs and gs[0]["lang"] in ("ps", "en") else "fa")
     tok = _session_token(u) if not u.get("session") else None
-    resp = J({"lang": lang, "ui": await _ui_strings(lang), "tok": tok, "uid": uid, "name": u.get("first_name", ""), "pic": _user_pic(uid), "unread": _pc_counts(uid)[1], "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""),
+    resp = J({"lang": lang, "ui": await _ui_strings(lang), "tok": tok, "uid": uid, "name": u.get("first_name", ""), "pic": _user_pic(uid), "unread": _pc_counts(uid)[1], "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""), "gv": GAMES_V,
               "old": (W.get("WEBAPP_URL") or getattr(B, "WEBAPP_URL", "") or ""), "session": bool(u.get("session"))})
     if tok:                                         # signed in with fresh Telegram data: (re)issue the session cookie
         resp.set_cookie("wk_s", tok, max_age=SESSION_DAYS * 86400, path="/wk/", secure=True, httponly=True, samesite="Lax")
@@ -1498,7 +1496,7 @@ UI = {"d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you
       "safe_l": "امن", "manual_l": "دستی", "owner_l": "مالک", "senior_l": "ارشد", "manual_hint": "ادمین دستی را ربات نمی‌تواند هنگام خیانت عزل کند؛ از تلگرام ادمینی‌اش را بردار تا «ادمین امن کن» بیاید.",
       "promote_hint": "ادمین تازه: در گروپ روی پیامش ریپلای کن و بنویس «ترفیع»", "link": "لینک درخواستی", "copy": "کپی", "copied": "کپی شد",
       "sub_until": "فعال تا", "sub_off": "اشتراک تمام شده", "sub_wait": "در انتظار تأیید واخان", "days": "روز", "buy": "خرید و تمدید", "sub_hint": "خرید در صفحهٔ پرداخت واخان انجام می‌شود",
-      "open_games": "باز کردن بازی‌ها", "old_more": "چت‌ها و پروفایل", "old_more_h": "چت‌های خصوصی، پروفایل و مدال‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
+      "open_games": "باز کردن بازی‌ها", "gm_mafia": "مافیا", "gm_court": "فیسکوت", "gm_ludo": "لدو", "gm_chess": "شطرنج", "gm_quiz": "مسابقه", "gm_word": "کلمه‌یابی", "gm_voice": "اتاق صوتی گروپ", "gp_voice": "تا 8 نفر با صدا، داخل همین برنامه", "gp_mafia": "4 تا 15 نفر", "gp_court": "4 نفر", "gp_ludo": "2 تا 4 نفر", "gp_chess": "2 نفر", "gp_quiz": "10 سوال", "gp_word": "6 فرصت", "gm_run": "بازی‌ات ادامه دارد", "gm_wait": "بازی‌ات منتظر است", "gm_go": "برگرد به بازی", "gm_n": "{n} نفر", "gm_nogroup": "تو در آن گروپ عضو نیستی", "old_more": "چت‌ها و پروفایل", "old_more_h": "چت‌های خصوصی، پروفایل و مدال‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
       "none": "هنوز گروپی زیر چتر تو نیست. ربات را به گروپت اضافه و ادمین کن.", "save_text": "ذخیره", "porn_on": "ضد پورن روشن", "porn_off": "ضد پورن خاموش",
       "all_calm": "آرام", "week": "7 روز گذشته", "locks": "قفل‌ها", "locks_hint": "22 قفل · 5 حالت", "admins": "ادمین‌ها", "attention": "امروز کار داشتیم",
       "custom": "تنظیم دلخواه", "rights_hint": "روی هر حق بزن تا باز یا بسته شود", "r_ban": "بن", "r_mute": "سکوت", "r_warn": "اخطار", "r_purge": "پاکسازی",
@@ -3799,6 +3797,22 @@ def _sub_fallback(g):
     return {"active": until > time.time(), "until": js, "days": left}
 
 
+GAMES_V = {}      # version of every games folder that is in place; the page only offers what is here
+
+
+def _games(app):
+    """the games of rev 27; a fault in them must never stop the panel"""
+    W.update(_mini_user=_user, _mini_pic=_user_pic, _mini_lang=_pref_lang, _mini_cov=covered)
+    try:
+        import wludo
+        wludo.install(app, W)
+        GAMES_V.update(ludo=wludo.version("ludo"), ui=wludo.version("ui"))
+        B.log.info("games ready: %s", " ".join("%s=%s" % x for x in sorted(GAMES_V.items())))
+    except Exception as e:
+        GAMES_V.clear()
+        _log("games: %s %s" % (type(e).__name__, str(e)[:120]))
+
+
 def install(app, wglobals):
     """called from web.py with its globals; the bot module is wglobals["B"]"""
     global B, P, HTML
@@ -3836,6 +3850,7 @@ def install(app, wglobals):
     except RuntimeError:
         pass                                   # no loop yet (preflight)
     app.router.add_get("/wk/api/s/me", api_me)
+    _games(app)
     app.router.add_post("/wk/api/s/lang", api_lang)
     app.router.add_get("/wk/api/s/profile", api_profile)
     app.router.add_get("/wk/api/s/profile/{cid}", api_profile_act)

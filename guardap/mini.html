@@ -260,6 +260,16 @@ html.lock{overflow:hidden}
 .tg:active,.btn2:active,.btn3:active,.tile:active,.tool:active,.gp:active,.seg span:active,.tab div:active,.lg:active{opacity:.65}
 [dir=ltr] .chev{transform:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- games ---- */
+.gx-run{position:relative;display:flex;align-items:stretch;min-height:122px;border-radius:20px;overflow:hidden;margin-bottom:14px;cursor:pointer;border:1px solid #ffffff1f;background:#1a0d10}
+.gx-run .pic{position:absolute;inset:0;background-size:62% auto;background-position:0 42%;background-repeat:no-repeat}[dir=ltr] .gx-run .pic{background-position:100% 42%}
+.gx-run .sh{position:absolute;inset:0;background:linear-gradient(270deg,#8f1e28 0%,#831b25 40%,#6b1720e6 52%,#4a101680 70%,#0000 92%)!important;display:block!important;padding:0!important}[dir=ltr] .gx-run .sh{background:linear-gradient(90deg,#8f1e28 0%,#831b25 40%,#6b1720e6 52%,#4a101680 70%,#0000 92%)!important}
+.gx-run .tx{position:relative;padding:14px 16px;align-self:center;color:#fff;max-width:64%}.gx-run b{display:block;font-size:17px;line-height:1.4}.gx-run p{font-size:12.5px;color:#ffe3e3;margin:2px 0 10px}.gx-run .go{display:inline-block;background:#fff;color:#8f1e28;font-weight:700;font-size:13px;padding:8px 16px;border-radius:11px}
+.gx-g{display:grid;grid-template-columns:1fr 1fr;gap:16px 10px;padding-top:12px;margin-bottom:14px}
+.gx-t{position:relative;height:98px;border-radius:20px;cursor:pointer;border:1px solid #ffffff17;box-shadow:inset 0 1px 0 #ffffff1c,0 8px 18px #00000059;background:radial-gradient(95% 130% at 12% 0%,var(--a) 0%,var(--b2) 52%,#130e10 100%)}[dir=ltr] .gx-t{background:radial-gradient(95% 130% at 88% 0%,var(--a) 0%,var(--b2) 52%,#130e10 100%)}
+.gx-t img{position:absolute;inset-inline-end:3px;bottom:7px;width:92px;max-width:52%;height:auto;filter:drop-shadow(0 7px 8px #000000a6);transition:transform .16s cubic-bezier(.23,1,.32,1)}.gx-t.chess img{width:80px;inset-inline-end:10px;bottom:9px;filter:drop-shadow(0 7px 8px #000000a6) brightness(1.12)}.gx-t.word img{width:80px;inset-inline-end:9px;bottom:9px}.gx-t.quiz img{width:90px;bottom:12px}.gx-t.court img{width:94px;bottom:16px}.gx-t.ludo img{width:90px;bottom:11px}.gx-t.mafia .cut{position:absolute;inset:-26px 0 0 0;border-radius:0 0 20px 20px;overflow:hidden}.gx-t.mafia img{bottom:0;width:88px;filter:drop-shadow(0 0 12px #e3323f59)}.gx-t:active img{transform:scale(.95)}
+.gx-t .tx{position:absolute;inset-inline-start:14px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;max-width:57%}.gx-t b{font-size:15.5px;line-height:1.35;text-shadow:0 1px 3px #0008}.gx-t small{font-size:11.5px;color:#d8cccd;margin-top:3px;line-height:1.5}@media(max-width:350px){.gx-t img,.gx-t.chess img,.gx-t.word img{max-width:43%}.gx-t b{font-size:14px}.gx-t small{font-size:10.5px}.gx-t .tx{inset-inline-start:11px}}
 </style></head><body>
 <div class="top"><div class="hd2"><div class="meb" id="meb" role="button" onclick="go('me')"></div><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><div class="lg" id="lg" onclick="langMenu(event)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div></div>
 <div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
@@ -353,15 +363,16 @@ function go(tab) {
   window.scrollTo(0, 0);
 }
 function tabLabels() { const m = {home: T("home"), group: T("protect"), sub: T("sub"), games: T("games"), staff: T("staff")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
+const MEV = 27;      /* the shape of the saved first screen: a newer page never draws an older one */
 async function loadMe() {
   const K = "wk_me_" + UID0, old = UID0 ? LS.get(K) : null; let shown = false;
-  if (old && old.v === 26 && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
+  if (old && old.v === MEV && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
   const was = shown ? JSON.stringify(ME) : "";
   try {
     const first = window.WK0 && WK0.init === INIT ? await WK0.p : null; window.WK0 = null;
     const me = first || await api("/wk/api/s/me"); if (!me || !me.groups) throw new Error("bad");
     const tok = me.tok; delete me.tok; if (tok && UID0) LS.set("wk_tok_" + UID0, tok);
-    ME = me; if (UID0) LS.set(K, {v: 26, me: ME});
+    ME = me; if (UID0) LS.set(K, {v: MEV, me: ME});
   } catch (e) {
     if (shown && e.message !== "auth") { toast(T("err")); return; }
     if (shown) { LS.del(K); ME = null; go("home"); $("s-home").innerHTML = '<div class="center" id="home-loading"></div>'; }
@@ -375,8 +386,8 @@ async function loadMe() {
   const same = shown && was === JSON.stringify(ME);
   UI = ME.ui; LANG = ME.lang || "fa"; langUi();
   if (shown) { if (!same && curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); headHome(); scrollTo(0, y); } else showStaffTab(); }
-  else { renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st); if (st === "pc" && PSTART) openRoom(PSTART); }
-  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: 26, me: ME}); if (curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
+  else { renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st); if (st === "pc" && PSTART) openRoom(PSTART); if (PLAY) { const q = PLAY; PLAY = null; playFrom(q); } }
+  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: MEV, me: ME}); if (curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
   setTimeout(() => { const g = ME.groups[0]; if (g && !G && curTab() === "home") fetchGroup(g.id).catch(() => {}); }, 350);
 }
 const curTab = () => { const e = document.querySelector(".scr.on"); return e ? e.id.slice(2) : "home"; };
@@ -394,7 +405,7 @@ async function setLang(l) {
   if (l === LANG) return; haptic(); $("lg").style.opacity = .5;
   try {
     const r = await api("/wk/api/s/lang", {lang: l}); if (!r.ok) throw new Error("no");
-    UI = r.ui; LANG = l; ME.ui = r.ui; ME.lang = l; G = null; for (const k in GC) delete GC[k]; HELP = null; if (UID0) LS.set("wk_me_" + UID0, {v: 26, me: ME});
+    UI = r.ui; LANG = l; ME.ui = r.ui; ME.lang = l; G = null; for (const k in GC) delete GC[k]; HELP = null; if (UID0) LS.set("wk_me_" + UID0, {v: MEV, me: ME});
     langUi(); renderHome(); go("home");
   } catch (e) { toast(T("fail")); }
   $("lg").style.opacity = "";
@@ -1480,9 +1491,49 @@ async function cands(R) {
   $("ivl")._h = null; paintTo($("ivl"), (d.left <= 0 ? '<div class="note">' + h(T("pc_full")) + '</div>' : '') + (d.list.length ? d.list.map(m => '<div class="mb">' + uav(m) + '<div class="gt"><b dir="auto">' + h(m.name) + '</b></div>' + (m.inv ? '<span class="btn2 inv done">' + h(T("pc_inv_ok")) + '</span>' : d.left > 0 ? '<span class="btn2 inv" role="button" data-n="' + h(m.name) + '" onclick="invite(this,' + m.uid + ')">' + h(T("pc_inv")) + '</span>' : '') + '</div>').join("") : '<div class="note">' + h(T("pc_nobody")) + '</div>'));
 }
 async function invite(e, uid) { const R = RM; if (!R || e.classList.contains("done") || e.dataset.b) return; haptic(); e.dataset.b = 1; e.style.opacity = .5; let d = null; try { d = await api("/wk/api/s/pc/" + R.id + "/invite", {uid: uid, name: e.dataset.n}); } catch (er) {} e.style.opacity = ""; delete e.dataset.b; if (d && d.ok) { e.classList.add("done"); e.textContent = T("pc_inv_ok"); toast(T("pc_inv_sent")); } else toast(T(d && d.error === "full" ? "pc_full" : d && d.error === "notmember" ? "pc_notm" : "fail")); }
+
+/* ---------------- games: six tiles; the ludo is the Wakhan app's own one and runs in its own frame over this page ---------------- */
+const GMS = [["mafia", "#7d1a24", "#2c1014"], ["court", "#7a5312", "#241a0e"], ["ludo", "#14655f", "#0f2322"], ["chess", "#2c4591", "#121a30"], ["quiz", "#176b41", "#0f2418"], ["word", "#80286b", "#28111f"]];
+let LUDO = null, LRES = null, LORG = null, PLAY = null;
+const GV = k => (ME && ME.gv && ME.gv[k]) || "0", gimg = f => "/wk/gs/ui/" + GV("ui") + "/" + f + ".webp";
+async function gfetch(path, body) {      /* like api(), but the group pages kept in memory stay (a game asks often) */
+  const ask = init => fetch(path, {method: body ? "POST" : "GET", headers: {"X-Init-Data": init, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined});
+  let r = await ask(TOK ? "wks:" + TOK : INIT); if (r.status === 401 && !TOK && UID0) { const t = LS.get("wk_tok_" + UID0); if (t) { r = await ask("wks:" + t); if (r.status !== 401) TOK = t; } }
+  if (r.status === 401) throw new Error("auth"); if (r.status >= 500) throw new Error("server"); return r.json();
+}
 function renderGames() {
-  $("ttl").textContent = T("games"); $("sub").textContent = "";
-  $("s-games").innerHTML = '<div class="card"><div class="row"><div class="ic">' + I("game") + '</div><div class="lbl">' + h(T("games")) + '</div><span class="btn2" onclick="oldApp(\'arena\')">' + h(T("open_games")) + '</span></div></div>';
+  $("ttl").textContent = T("games"); $("sub").textContent = ""; paintGames(); if (GV("ludo") !== "0" && !LUDO) gfetch("/wk/api/s/lg/home").then(h => { LRES = h && h.resume || null; paintGames(); }).catch(() => {});
+}
+function paintGames() {
+  if (curTab() !== "games") return; const r = LRES;
+  paintTo($("s-games"), (r ? '<div class="gx-run" role="button" onclick="openLudo({m:\'' + h(r.id) + '\'})"><div class="pic" style="background-image:url(/wk/gs/ludo/' + h(GV("ludo")) + '/games-ui/assets/flow/gc_ludo.jpg)"></div><div class="sh"></div><div class="tx"><b>' + h(T(r.status === "waiting" ? "gm_wait" : "gm_run")) + '</b><p>' + h(T("gm_ludo")) + " · " + h(T("gm_n", {n: r.count})) + '</p><span class="go">' + h(T("gm_go")) + '</span></div></div>' : "") +
+    '<div class="gx-g">' + GMS.map(([k, a, b]) => '<div class="gx-t ' + k + '" role="button" style="--a:' + a + ";--b2:" + b + '" onclick="openGame(\'' + k + '\')">' + (k === "mafia" ? '<div class="cut">' : "") + '<img src="' + gimg("logo_" + k) + '" alt="">' + (k === "mafia" ? "</div>" : "") + '<div class="tx"><b>' + h(T("gm_" + k)) + "</b><small>" + h(T("gp_" + k)) + "</small></div></div>").join("") + '</div><div class="card"><div class="row" role="button" onclick="openGame(\'voice\')"><div class="ic">' + I("headset") + '</div><div class="lbl">' + h(T("gm_voice")) + "<small>" + h(T("gp_voice")) + "</small></div></div></div>");
+}
+function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
+async function openLudo(o) {
+  o = o || {}; haptic(); if (LUDO && LUDO.busy) return;
+  if (!LUDO) {
+    LUDO = {busy: 1}; const base = "/wk/gs/ludo/" + GV("ludo") + "/";
+    try {
+      const m = await import(base + "host.js"); let at = "x";
+      const A = m.installGames({request: gfetch, fetchBinary: u => fetch(u), origin: location.origin, assetOrigin: new URL(base, location.origin).href, getUid: () => ME.uid, getRoute: () => at, navigate: r => { at = r; },
+        linkUrl: t => "https://t.me/" + ME.bot + "?startapp=ludo_" + t, onHomeData: x => { LRES = x && x.resume || null; paintGames(); },
+        share: async (text, url) => { const u = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text); try { TG.openTelegramLink(u); } catch (e) { open(u, "_blank"); } return "shared"; }});
+      const w = new MutationObserver(() => ludoSeen(document.body.classList.contains("wk-games-open"))); w.observe(document.body, {attributes: true, attributeFilter: ["class"]}); LUDO = {api: A, w, on: false};
+    } catch (e) { LUDO = null; toast(T("err")); return; }
+  }
+  const A = LUDO.api, w = {origin: LORG}; if (o.t) A.joinLink(o.t); else if (o.m) A.openMatch(o.m, {join: !!o.join, origin: LORG}); else A.open("ludo", w);
+}
+const ludoBack = () => { if (LUDO && LUDO.api) LUDO.api.hide(); };
+function ludoSeen(on) {      /* the frame came or went: Telegram's own back button, swipe to close, and nothing keeps running without a room */
+  if (!LUDO || LUDO.on === on) return; LUDO.on = on;
+  try { on ? TG.disableVerticalSwipes() : TG.enableVerticalSwipes(); } catch (e) {} tgBack(on ? ludoBack : null);
+  if (on) return; const s = LUDO.api.snapshot, live = s && ["waiting", "starting", "active"].includes(s.status); LORG = null; if (!live) { LUDO.w.disconnect(); LUDO.api.dispose(); LUDO = null; LRES = null; } renderGames();
+}
+async function playFrom(q) {      /* opened by a link: an invitation, or the button of a group */
+  if (GV("ludo") === "0") return; if (q.t) return openLudo({t: q.t});
+  let d = null; try { d = await gfetch("/wk/api/s/lg/group?cid=" + q.g); } catch (e) {} if (!d || !d.ok) { toast(T("gm_nogroup")); return openLudo(); }
+  LORG = d.origin; openLudo(d.room ? {m: d.room, join: !d.inside} : {});
 }
 function startParam() { const q = new URLSearchParams(location.search); return (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || q.get("p") || ""; }
 function startTab() {
@@ -1490,8 +1541,9 @@ function startTab() {
   const p = q.get("p"); if (p === "pc") { PSTART = /^[0-9a-f]{12}$/.test(q.get("r") || "") ? q.get("r") : ""; return "pc"; }
   if (!p && /^p[0-9a-f]{12}$/.test(sp)) { PSTART = sp.slice(1); return "pc"; }
   if (!p && /^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }
+  const lu = /^ludo_([A-Za-z0-9_-]{16,60})$/.exec(sp), lg = /^ludog_m(\d{5,20})$/.exec(sp); if (!p && (lu || lg)) { PLAY = lu ? {t: lu[1]} : {g: "-" + lg[1]}; return "games"; }
   if (sp && !p) { location.replace("/wk/?old=1&tgWebAppStartParam=" + encodeURIComponent(sp) + location.hash); return "home"; }
-  return q.get("p") === "staff" && ME.staff ? "staff" : q.get("p") === "plan" ? "sub" : q.get("p") === "me" ? "me" : "home";
+  return q.get("p") === "staff" && ME.staff ? "staff" : q.get("p") === "plan" ? "sub" : q.get("p") === "me" ? "me" : q.get("p") === "games" || q.get("p") === "arena" ? "games" : "home";
 }
 loadMe();
 </script></body></html>

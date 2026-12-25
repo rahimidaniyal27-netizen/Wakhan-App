@@ -3,6 +3,25 @@ UI: key|ps|en for wmini.UI. LAB: Dari text|ps|en for every other label ("#" stan
 import re
 
 _UI = """
+gm_mafia|مافیا|Mafia
+gm_court|فیس‌کوټ|Hokm
+gm_ludo|لوډو|Ludo
+gm_chess|شطرنج|Chess
+gm_quiz|سیالي|Quiz
+gm_word|کلمې|Word hunt
+gm_voice|د ګروپ غږیزه خونه|Group voice room
+gp_voice|تر 8 کسانو پورې په غږ، په همدې پروګرام کې|Up to 8 people, inside this app
+gp_mafia|4 تر 15 کسان|4–15 players
+gp_court|4 کسان|4 players
+gp_ludo|2 تر 4 کسان|2–4 players
+gp_chess|2 کسان|2 players
+gp_quiz|10 پوښتنې|10 questions
+gp_word|6 چانسونه|6 tries
+gm_run|ستاسو لوبه روانه ده|Your game is running
+gm_wait|ستاسو لوبه په تمه ده|Your game is waiting
+gm_go|لوبې ته ستنېدل|Back to the game
+gm_n|{n} کسان|{n} players
+gm_nogroup|تاسو په هغه ګروپ کې غړی نه یاست|You are not a member of that group
 d_today|نن|Today
 d_yday|پرون|Yesterday
 pc_you|ته|You

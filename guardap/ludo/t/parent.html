@@ -1,0 +1,6 @@
+<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0;height:100%;background:#180606;color:#fff}</style></head><body><p>صفحهٔ سرخ</p><script type="module">
+const q=new URLSearchParams(location.search),uid=Number(q.get('u')||1);document.documentElement.lang=q.get('l')||'fa';document.documentElement.dir=q.get('l')==='en'?'ltr':'rtl';
+const V=await (await fetch('/t/v')).text();const {installGames}=await import('/wk/gs/ludo/'+V+'/host.js');let route='h';window.shared=[];
+window.api=installGames({request:async(p,b)=>{const r=await fetch(p,{method:b?'POST':'GET',headers:{'X-Init-Data':String(uid),'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});return r.json();},fetchBinary:u=>fetch(u),origin:location.origin,assetOrigin:new URL('/wk/gs/ludo/'+V+'/',location.origin).href,getUid:()=>uid,getRoute:()=>route,navigate:r=>{route=r;},linkUrl:t=>'https://t.me/WakhanGuardBot?startapp=ludo_'+t,share:async(t,u)=>{window.shared.push([t,u]);return 'shared';}});
+if(q.get('o'))window.api.open('ludo',{origin:q.get('o')});else window.api.open('ludo');
+</script></body></html>
