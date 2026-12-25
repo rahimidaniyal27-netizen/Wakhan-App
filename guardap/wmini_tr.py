@@ -4,7 +4,7 @@ import re
 
 _UI = """
 gm_mafia|مافیا|Mafia
-gm_court|فیس‌کوټ|Hokm
+gm_court|فیسکوټ|Fiskot
 gm_ludo|لوډو|Ludo
 gm_chess|شطرنج|Chess
 gm_quiz|سیالي|Quiz
@@ -12,6 +12,8 @@ gm_word|کلمې|Word hunt
 gm_voice|د ګروپ غږیزه خونه|Group voice room
 gp_voice|تر 8 کسانو پورې په غږ، په همدې پروګرام کې|Up to 8 people, inside this app
 gp_mafia|4 تر 16 کسان|4–16 players
+gm_frun|د فیسکوټ لوبه روانه ده|Fiskot is running
+gm_fwait|د فیسکوټ مېز په تمه دی|The fiskot table is waiting
 gm_mrun|د مافیا لوبه روانه ده|Mafia is running
 gm_mwait|د مافیا لوبه په تمه ده|Mafia is waiting
 gp_court|4 کسان|4 players

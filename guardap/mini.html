@@ -1510,16 +1510,18 @@ async function gfetch(path, body, stop) {      /* like api(), but the group page
 function renderGames() {
   $("ttl").textContent = T("games"); $("sub").textContent = ""; paintGames(); if (GV("ludo") !== "0" && !LUDO) gfetch("/wk/api/s/lg/home").then(h => { LRES = h && h.resume || null; paintGames(); }).catch(() => {});
   if (GV("mafia") !== "0" && !MAF) gfetch("/wk/api/s/mf/rooms").then(d => { const m = d && d.mine; MRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
+  if (GV("fisk") !== "0" && !MAF) gfetch("/wk/api/s/fk/rooms").then(d => { const m = d && d.mine; FRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
 }
 const ppl = n => { const t = T("gm_n", {n: n}); return LANG === "en" && n === 1 ? t.replace("players", "player") : t; };
 const runCard = (k, tap, pic, title, sub) => '<div class="gx-run ' + k + '" role="button" onclick="' + tap + '"><div class="pic" style="background-image:url(' + pic + ')"></div><div class="sh"></div><div class="tx"><b>' + h(title) + '</b><p>' + h(sub) + '</p><span class="go">' + h(T("gm_go")) + '</span></div></div>';
 function paintGames() {
-  if (curTab() !== "games") return; const r = LRES, m = MRES;
+  if (curTab() !== "games") return; const r = LRES, m = MRES, f = FRES;
   paintTo($("s-games"), (m ? runCard("maf", "openMafia({c:'" + m.code + "'})", gimg("run_mafia"), T(m.started ? "gm_mrun" : "gm_mwait"), ppl((m.n || 0) + (m.w || 0) || 1)) : "") +
+    (f ? runCard("maf", "openFisk({c:'" + f.code + "'})", gimg("run_fisk"), T(f.started ? "gm_frun" : "gm_fwait"), ppl((f.n || 0) + (f.w || 0) || 1)) : "") +
     (r ? runCard("lud", "openLudo({m:'" + h(r.id) + "'})", "/wk/gs/ludo/" + h(GV("ludo")) + "/games-ui/assets/flow/gc_ludo.jpg", T(r.status === "waiting" ? "gm_wait" : "gm_run"), T("gm_ludo") + " · " + ppl(r.count)) : "") +
     '<div class="gx-g">' + GMS.map(([k, a, b]) => '<div class="gx-t ' + k + '" role="button" style="--a:' + a + ";--b2:" + b + '" onclick="openGame(\'' + k + '\')">' + (k === "mafia" ? '<div class="cut">' : "") + '<img src="' + gimg("logo_" + k) + '" alt="">' + (k === "mafia" ? "</div>" : "") + '<div class="tx"><b>' + h(T("gm_" + k)) + "</b><small>" + h(T("gp_" + k)) + "</small></div></div>").join("") + '</div><div class="card"><div class="row" role="button" onclick="openGame(\'voice\')"><div class="ic">' + I("headset") + '</div><div class="lbl">' + h(T("gm_voice")) + "<small>" + h(T("gp_voice")) + "</small></div></div></div>");
 }
-function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); if (k === "mafia" && GV("mafia") !== "0") return openMafia(); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
+function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); if (k === "mafia" && GV("mafia") !== "0") return openMafia(); if (k === "court" && GV("fisk") !== "0") return openFisk(); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
 async function openLudo(o) {
   o = o || {}; if (MAF) return; haptic(); if (LUDO && LUDO.busy) return;
   if (!LUDO) {
@@ -1540,13 +1542,14 @@ function ludoSeen(on) {      /* the frame came or went: Telegram's own back butt
   try { on ? TG.disableVerticalSwipes() : TG.enableVerticalSwipes(); } catch (e) {} tgBack(on ? ludoBack : null);
   if (on) return; const s = LUDO.api.snapshot, live = s && ["waiting", "starting", "active"].includes(s.status); LORG = null; if (!live) { LUDO.w.disconnect(); LUDO.api.dispose(); LUDO = null; LRES = null; } renderGames();
 }
-/* -- mafia: our own page in a frame over this one. All it knows of us is window.mafiaHost: who I am, the way to the server, Telegram's back button, sharing,
+/* -- mafia and fiskot: our own pages in a frame over this one. All it knows of us is window.mafiaHost: who I am, the way to the server, Telegram's back button, sharing,
       the safe edges. The frame always covers exactly what can be seen, so a field at its lower end sits on the keyboard -- */
-let MAF = null, MRES = null;
-function openMafia(start) {
+let MAF = null, MRES = null, FRES = null;
+const openFisk = start => openMafia(start, "fisk");
+function openMafia(start, k = "mafia") {
   if (MAF || LUDO && (LUDO.busy || LUDO.on)) return; haptic(); if (LUDO) { LUDO.w.disconnect(); LUDO.api.dispose(); LUDO = null; }      /* a ludo that waits in the background: one game at a time */
   const box = document.createElement("div"), M = MAF = {box, back: null, ok: false, on: false, full: false, end: false, kb: false, foc: 0, y: scrollY, stop: new AbortController()};
-  box.className = "gfr"; box.innerHTML = '<u></u><s></s><iframe title="' + h(T("gm_mafia")) + '" allow="microphone; autoplay" src="/wk/gs/mafia/' + h(GV("mafia")) + '/index.html"></iframe>'; M.f = box.querySelector("iframe");
+  box.className = "gfr"; box.innerHTML = '<u></u><s></s><iframe title="' + h(T(k === "fisk" ? "gm_court" : "gm_mafia")) + '" allow="microphone; autoplay" src="/wk/gs/' + k + '/' + h(GV(k)) + '/index.html"></iframe>'; M.f = box.querySelector("iframe");
   const edge = k => parseFloat(getComputedStyle(box.querySelector("s"))[k]) || 0;
   window.mafiaHost = {
     v: 1, full: true, me: {uid: ME.uid, name: ME.name, pic: ME.pic}, lang: LANG, bot: ME.bot, start: start || {},
@@ -1579,7 +1582,7 @@ function frameClose(M) {
   setTimeout(() => { M.box.remove(); delete window.mafiaHost; MAF = null; if (curTab() === "games") renderGames(); }, 180);      /* with the frame go its microphone and its sound */
 }
 async function playFrom(q) {      /* opened by a link: an invitation, or the button of a group */
-  if (q.mafia) { if (GV("mafia") !== "0") openMafia(q.mafia); return; }
+  if (q.mafia) { if (GV("mafia") !== "0") openMafia(q.mafia); return; } if (q.fisk) { if (GV("fisk") !== "0") openFisk(q.fisk); return; }
   if (GV("ludo") === "0") return; if (q.t) return openLudo({t: q.t});
   let d = null; try { d = await gfetch("/wk/api/s/lg/group?cid=" + q.g); } catch (e) {} if (!d || !d.ok) { toast(T("gm_nogroup")); return openLudo(); }
   LORG = d.origin; openLudo(d.room ? {m: d.room, join: !d.inside} : {});
@@ -1592,6 +1595,7 @@ function startTab() {
   if (!p && /^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }
   const lu = /^ludo_([A-Za-z0-9_-]{16,60})$/.exec(sp), lg = /^ludog_m(\d{5,20})$/.exec(sp); if (!p && (lu || lg)) { PLAY = lu ? {t: lu[1]} : {g: "-" + lg[1]}; return "games"; }
   const mf = /^mafia(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20}))$/.exec(sp); if (!p && mf) { PLAY = {mafia: mf[1] ? {c: mf[1]} : {g: -Number(mf[2])}}; return "games"; }
+  const fk = /^fisk(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20}))$/.exec(sp); if (!p && fk) { PLAY = {fisk: fk[1] ? {c: fk[1]} : {g: -Number(fk[2])}}; return "games"; }
   if (sp && !p) { location.replace("/wk/?old=1&tgWebAppStartParam=" + encodeURIComponent(sp) + location.hash); return "home"; }
   return q.get("p") === "staff" && ME.staff ? "staff" : q.get("p") === "plan" ? "sub" : q.get("p") === "me" ? "me" : q.get("p") === "games" || q.get("p") === "arena" ? "games" : "home";
 }
