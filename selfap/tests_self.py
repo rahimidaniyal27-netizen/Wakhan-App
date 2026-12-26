@@ -384,6 +384,82 @@ def test_real_requests_match_telethon():
     assert isinstance(calls[0], UpdateProfileRequest) and calls[0].first_name is None and calls[0].last_name == "" and bytes(calls[0])
 
 
+def test_unconfirmed_write_never_becomes_his_name(b, now):
+    cmd(b, "نام‌ها = A1 | A2 | A3")
+    cmd(b, "نام چرخشی روشن")
+    write = b.write_profile
+
+    async def lost(ch):                             # reaches Telegram, the answer does not come back
+        await write(ch)
+        raise ConnectionError()
+
+    async def dead(ch):
+        raise ConnectionError()
+    b.write_profile = lost
+    go(b.profile())
+    for w in (dead, dead, write):
+        b.write_profile = w
+        now.v += 6 * 3600
+        go(b.profile())
+    b.st.update(lambda s: s.update(names_on=0))
+    now.v += 61
+    go(b.profile())
+    assert b.cl.first == "Ali"
+
+
+def test_name_stored_differently_by_telegram(b, now):
+    cmd(b, "ساعت روشن")
+    write = b.write_profile
+
+    async def odd(ch):
+        await write(ch)
+        b.cl.last = b.cl.last.replace(" ", "  ")
+        return {"last": b.cl.last}
+    b.write_profile = odd
+    for _ in range(3):
+        go(b.profile())
+        now.v += 300
+    b.st.update(lambda s: s.update(clock=0))
+    b.write_profile = write
+    go(b.profile())
+    assert b.cl.last == "Ahmadi"
+
+
+def test_protection_switched_later_real_updates(b):
+    """real telethon objects: which handler sees the service line?"""
+    from telethon import events
+    from telethon.tl import types as T
+    act = T.MessageActionNoForwardsToggle(prev_value=False, new_value=True)
+    up = T.UpdateNewMessage(T.MessageService(id=3, peer_id=T.PeerUser(5), date=None, action=act, out=True), 1, 1)
+    assert events.NewMessage.build(up) is None
+    incoming(b, "a", mid=1)
+
+    async def yes(uid):
+        return True
+    b.ask_protected = yes
+    go(b.on_service(up))
+    incoming(b, "b", mid=2)
+    assert b.st.count() == 1
+
+
+def test_forwarded_text_is_no_command(b):
+    e = Ev(Msg("پاسخ هرجا سلام = spam", out=True, fwd_from=object()), uid=ME)
+    go(b.on_out(e))
+    assert b.st.kw_all() == [] and e.out == []
+
+
+def test_limited_account_rests_a_day(b, now):
+    cmd(b, "منشی روشن")
+    e = Ev(Msg("x"), uid=5)
+
+    async def boom(*a, **k):
+        raise type("PeerFloodError", (Exception,), {})()
+    e.reply = boom
+    go(b.on_private(e))
+    now.v += 80000
+    assert incoming(b, "x", uid=6) == []
+
+
 # ---- panel, through the real aiogram dispatcher ----
 @pytest.fixture
 def panel(tmp_path):

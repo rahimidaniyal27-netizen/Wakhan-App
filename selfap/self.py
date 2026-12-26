@@ -379,10 +379,7 @@ class Self:
 
     async def on_private(self, ev):
         m = ev.message
-        if m.out:
-            return
-        if getattr(m, "action", None):
-            self.shield.pop(ev.chat_id, None)     # maybe «no forwarding» was switched: ask again next time
+        if m.out or getattr(m, "action", None):
             return
         u = await ev.get_sender()
         if u is None or getattr(u, "bot", False) or u.id in (self.me, TELEGRAM):
@@ -420,6 +417,12 @@ class Self:
             self.st.note_sender(u.id, name)
             if fresh:
                 self.away(ev, u, name, s)
+
+    async def on_service(self, up):
+        """a service line in a private chat, from either side: maybe «no forwarding» was switched, so ask again next time"""
+        m = getattr(up, "message", None)
+        if getattr(m, "action", None):
+            self.shield.pop(getattr(m.peer_id, "user_id", None), None)
 
     async def ask_protected(self, uid):
         from telethon.tl.functions.users import GetFullUserRequest
@@ -467,7 +470,7 @@ class Self:
                     await asyncio.sleep(min(4, 1 + len(text) / 40))
             await ev.reply(self._fill(text, name)[:4000], parse_mode=None)
         except Exception as e:
-            sec = getattr(e, "seconds", None)
+            sec = 86400 if type(e).__name__ == "PeerFloodError" else getattr(e, "seconds", None)     # limited account: a day of rest
             if sec:
                 self.st.set_at("flood", time.time() + sec + 5)
             LOG.warning("auto answer: %s", type(e).__name__)
@@ -520,7 +523,8 @@ class Self:
 
     async def write_profile(self, ch):
         from telethon.tl.functions.account import UpdateProfileRequest
-        await self.cl(UpdateProfileRequest(first_name=ch.get("first"), last_name=ch.get("last"), about=ch.get("bio")))
+        u = await self.cl(UpdateProfileRequest(first_name=ch.get("first"), last_name=ch.get("last"), about=ch.get("bio")))
+        return {"first": getattr(u, "first_name", None) or "", "last": getattr(u, "last_name", None) or ""} if u else {}
 
     async def profile(self):
         """«base» is his own text, «set» the last two texts written here. When the profile shows something else, he changed it
@@ -545,16 +549,17 @@ class Self:
             for f in fields:
                 if f in want:
                     ch[f] = want[f]
-                    done[f] = [want[f], (done.get(f) or [None])[-1]]    # new text first: not confirmed yet, so it is tried again
+                    done[f] = [want[f], cur[f] if cur[f] in done.get(f, []) else None]    # new text first: not confirmed yet, so it is tried again
                 elif f in done:
                     ch[f] = base.get(f, "")
             self.st.set_val("prof", {"base": base, "set": done})      # before the change: a crash in between loses nothing
+            got = {}
             ch = {f: v for f, v in ch.items() if cur[f] != v and (v or f != "first")}
             if ch:
-                await self.write_profile(ch)
+                got = await self.write_profile(ch) or {}
             for f in fields:
                 if f in want:
-                    done[f] = done[f][::-1]
+                    done[f] = [got.get(f, done[f][1]), want[f]]          # Telegram may have stored it slightly different
                 else:
                     done.pop(f, None)
                     base.pop(f, None)
@@ -619,6 +624,8 @@ class Self:
         if t == "ذخیره" and ev.is_reply:
             return await self.save(ev)
         if ev.chat_id != self.me:
+            return
+        if getattr(ev.message, "fwd_from", None):       # someone else's text is never a command
             return
         s = self.st.conf()
         if t in ("سلف", "پنل", "راهنما", "self"):
@@ -827,6 +834,7 @@ async def check():
 
 async def run():
     from telethon import events
+    from telethon.tl.types import UpdateNewMessage
     cl = make_client()
     await cl.connect()
     if not await cl.is_user_authorized():
@@ -835,6 +843,7 @@ async def run():
     me = await cl.get_me()
     (STATE / "owner.txt").write_text(str(me.id))     # the control bot reads this to answer only the owner
     b = Self(cl, Store(STATE / "self.db"), me.id)
+    cl.add_event_handler(b.on_service, events.Raw(UpdateNewMessage))      # NewMessage never shows service lines
     cl.add_event_handler(b.on_private, events.NewMessage(incoming=True, func=lambda e: e.is_private))
     cl.add_event_handler(b.on_edit, events.MessageEdited(func=lambda e: e.is_private))
     cl.add_event_handler(b.on_delete, events.MessageDeleted())

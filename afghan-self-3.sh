@@ -9,8 +9,9 @@ APP=/home/ubuntu/afghan-self; U=ubuntu; SVC=afghan-self; UNIT=/etc/systemd/syste
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
 Y=$'\e[1;33m'; G=$'\e[1;32m'; R=$'\e[1;31m'; N=$'\e[0m'
 RED='s/[0-9]{6,12}:[A-Za-z0-9_-]{30,}/<redacted>/g; s/[0-9a-fA-F]{32,}/<redacted>/g; s/\+?[0-9]{9,}/<redacted>/g'
+TMP=            # never the TMP of the caller: finish() deletes this folder
 OUT=(); say(){ OUT+=("$1"); }
-finish(){ echo; echo "${Y}▼▼▼ از اینجا کپی کن ▼▼▼${N}"; printf '%s\n' "${OUT[@]}"; echo "${Y}▲▲▲ تا اینجا ▲▲▲${N}"; rm -rf "${TMP:-/nonexistent}"; }
+finish(){ echo; echo "${Y}▼▼▼ از اینجا کپی کن ▼▼▼${N}"; printf '%s\n' "${OUT[@]}"; echo "${Y}▲▲▲ تا اینجا ▲▲▲${N}"; [ -z "$TMP" ] || rm -rf "$TMP"; }
 trap finish EXIT
 [ "$(id -u)" = 0 ] || { say "FAIL run with sudo"; exit 1; }
 id "$U" >/dev/null 2>&1 || { say "FAIL no user $U"; exit 1; }
@@ -20,7 +21,7 @@ sha(){ sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
 if [ "$(sha "$APP/self.py")" = "$SHA_SELF" ] && [ "$(sha "$APP/selfbot.py")" = "$SHA_BOT" ] && systemctl is-active --quiet $SVC && { [ ! -f "$APP/state/bot.json" ] || systemctl is-active --quiet afghan-selfbot; }; then
   say "${G}SELF3 already installed and running${N}"; exit 0
 fi
-TMP=$(mktemp -d); chmod 755 "$TMP"
+TMP=$(mktemp -d /tmp/self3.XXXXXX) || { TMP=; say "FAIL no temp folder"; exit 1; }; chmod 755 "$TMP"
 curl -fsSL -o "$TMP/self.py" "$RAW/$CODE_COMMIT/selfap/self.py" && echo "$SHA_SELF  $TMP/self.py" | sha256sum -c - >/dev/null || { say "FAIL download/sha self"; exit 1; }
 curl -fsSL -o "$TMP/selfbot.py" "$RAW/$CODE_COMMIT/selfap/selfbot.py" && echo "$SHA_BOT  $TMP/selfbot.py" | sha256sum -c - >/dev/null || { say "FAIL download/sha selfbot"; exit 1; }
 OLD=0; WAS=0; WASB=0; systemctl is-active --quiet afghan-selfbot && WASB=1; [ -f "$APP/self.py" ] && OLD=1; systemctl is-active --quiet $SVC && WAS=1
