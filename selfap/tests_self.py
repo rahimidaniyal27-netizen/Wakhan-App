@@ -45,11 +45,15 @@ class Msg:
     def __init__(self, text="", uid=5, mid=1, out=False, age=0, **k):
         self.raw_text, self.id, self.out, self.media, self.action = text, mid, out, None, None
         self.date = datetime.datetime.fromtimestamp(time.time() - age, datetime.timezone.utc)
-        self.deleted = []
+        self.deleted, self.edited, self.entities = [], [], None
         self.__dict__.update(k)
 
     async def delete(self, revoke=True):
         self.deleted.append(revoke)
+
+    async def edit(self, t, **k):
+        self.edited.append(t)
+        self.style = [(type(x).__name__[13:], x.offset, x.length) for x in k.get("formatting_entities") or []]
 
 
 class Ev:
@@ -65,6 +69,18 @@ class Ev:
 
     async def reply(self, t, **k):
         self.out.append(t)
+
+    async def get_chat(self):
+        return self.u
+
+    async def get_input_chat(self):
+        return self.chat_id
+
+    async def get_reply_message(self):
+        return self.replied
+
+    async def delete(self):
+        await self.message.delete()
 
 
 @pytest.fixture
@@ -536,6 +552,7 @@ def buttons(m):
 def test_every_button_of_every_page_works(panel):
     panel.db.kw_add("سلام", "any", "text", "x", "")
     panel.db.add(1, 77, "Neu", "x", "", 1)
+    panel.db.short_add("ادرس", "کابل")
     panel.db.update(lambda s: s.update(skip={"5": "A"}, silent={"6": "B"}, names=["a", "b"], bio="{ساعت}"))
     todo, seen = ["v:home"], set()
     while todo:
@@ -552,7 +569,7 @@ def test_every_button_of_every_page_works(panel):
                 assert m.inline_message_id == "i" and len(m.text) < 4096
                 todo += [x.callback_data for x in buttons(m)]
                 assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
-    assert {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0"} <= seen
+    assert {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0"} <= seen
     assert any(d.startswith("dk:") for d in seen) and any(d.startswith("ap:") for d in seen)
     assert not panel.db.kw_all()
 
@@ -696,6 +713,139 @@ def test_off_then_on_brings_the_same_back(panel):
 
 def test_turn_on_without_text_is_refused(panel):
     assert panel.tap("x:names")[0].show_alert and not panel.db.conf()["names_on"]
+
+
+# ---- tools for my own messages ----
+def mine(b, text, chat=5, reply=None, private=True, bot=False, **k):
+    m = Msg(text, mid=100, out=True, **k)
+    e = Ev(m, uid=chat, bot=bot)
+    e.is_reply, e.replied, e.is_private = bool(reply), reply, private
+    go(b.on_out(e))
+    return m, e
+
+
+class Chat(Client):
+    def __init__(self, own):
+        super().__init__()
+        self.own, self.gone, self.later, self.asked = own, [], [], []
+
+    async def iter_messages(self, chat, limit, from_user=None):
+        self.asked.append((limit, from_user))
+        for i in range(120, 0, -1):
+            yield NS(id=i, out=i in self.own)
+
+    async def delete_messages(self, chat, ids, revoke):
+        self.gone.append((chat, ids, revoke))
+
+    async def send_message(self, to, text, **k):
+        self.later.append((to, text, k.get("schedule")))
+
+
+def test_delete_only_my_own_last_messages(b):
+    b.cl = Chat({120, 100, 99, 50, 40, 30})
+    mine(b, "حذف 3")
+    assert b.cl.gone == [(5, [100, 99, 50, 40], True)]      # the command and 3 more, nothing newer
+    mine(b, "حذف 3", private=False)
+    assert b.cl.asked == [(1000, None), (4, "me")]
+    b.cl.gone.clear()
+    for t, kw in (("حذف 0", {}), ("حذف 3 تا", {}), ("حذف 3", dict(chat=ME)), ("حذف 3", dict(fwd_from=object())), ("حذف 3", dict(age=600))):
+        mine(b, t, **kw)
+    assert b.cl.gone == []
+
+
+def test_later_and_reminder(b):
+    b.cl = Chat(set())
+    m, _ = mine(b, "زمان‌دار ۲ ساعت سلام\nخوبی؟")
+    to, text, when = b.cl.later[0]
+    assert (to, text) == (5, "سلام\nخوبی؟") and abs(when.timestamp() - time.time() - 7200) < 5 and m.deleted
+    m, e = mine(b, "یادآوری 1 روز زنگ بزن", chat=ME)
+    assert b.cl.later[1][0] == "me" and "زنگ بزن" in b.cl.later[1][1] and "تنظیم شد" in e.out[0] and not m.deleted
+    mine(b, "یادآوری 999 روز x")
+    mine(b, "یادآوری کن که بیایی")
+    assert len(b.cl.later) == 2
+
+
+def test_shortcut(b):
+    assert "ثبت شد" in cmd(b, "میان‌بر ادرس = کابل <4>")
+    assert "دستور است" in cmd(b, "میانبر پنل = x")
+    m, _ = mine(b, "ادرس", private=False)
+    assert m.edited == ["کابل <4>"]
+    assert mine(b, "ادرس من")[0].edited == []
+    assert "پاک شد" in cmd(b, "حذف میان‌بر ادرس") and mine(b, "ادرس")[0].edited == []
+
+
+def test_style_and_signature(b):
+    assert mine(b, "hi")[0].edited == []
+    assert "اول" in cmd(b, "امضا روشن")
+    cmd(b, "امضا = R & K")
+    cmd(b, "امضا روشن")
+    cmd(b, "قالب روشن")
+    for k, (_, name) in S.FORMATS.items():
+        b.st.update(lambda s: s.update(fmt=k))
+        b.edits.clear()
+        m = mine(b, "a<b 😀")[0]
+        assert m.edited == ["a<b 😀\n\nR & K"] and m.style == [(name, 0, 6)]
+    b.edits.clear()
+    for t, kw in (("hi", dict(private=False)), ("/start", {}), ("hi", dict(bot=True)), ("http://x.y", dict(entities=[1])), ("hi", dict(chat=ME)),
+                  ("hi", dict(media=object())), ("hi", dict(fwd_from=object())), ("hi", dict(via_bot_id=3)), ("hi", dict(from_scheduled=True)),
+                  ("hi", dict(age=600)), ("ذخیره", {}), ("x" * 4096, {})):
+        assert mine(b, t, **kw)[0].edited == [], (t[:9], kw)
+    b.st.update(lambda s: s.update(own_scope="all"))
+    assert mine(b, "hi", private=False)[0].edited
+    cmd(b, "سلف خاموش")
+    assert mine(b, "hi")[0].edited == []
+
+
+def test_own_edits_are_limited(b, now):
+    cmd(b, "قالب روشن")
+    assert sum(len(mine(b, "x%d" % i)[0].edited) for i in range(40)) == S.EDIT_MINUTE
+    now.v += 61
+    m = Msg("x", mid=1, out=True)
+
+    async def boom(*a, **k):
+        raise Flood()
+    m.edit = boom
+    go(b.on_out(Ev(m, uid=5)))
+    now.v += 400
+    assert mine(b, "y")[0].edited == []
+    now.v += 200
+    assert mine(b, "z")[0].edited
+
+
+def test_translate_with_real_request(b):
+    from telethon.tl.functions.messages import TranslateTextRequest
+    seen = []
+
+    class C(Client):
+        async def __call__(self, r):
+            seen.append(r)
+            return NS(result=[NS(text="Hallo")])
+    b.cl = C()
+    m, _ = mine(b, "ترجمه آلمانی", reply=NS(id=9, raw_text="سلام"))
+    assert m.edited == ["Hallo"] and isinstance(seen[0], TranslateTextRequest) and (seen[0].to_lang, seen[0].id) == ("de", [9])
+    mine(b, "ترجمه")
+    mine(b, "ترجمه کن", reply=NS(id=9, raw_text="x"))
+    assert len(seen) == 1
+
+
+def test_info_and_errors_go_to_saved_messages(b):
+    async def sender():
+        return NS(id=7, first_name="<A>", last_name=None, username="a_x")
+    m, _ = mine(b, "اطلاعات", reply=NS(get_sender=sender))
+    assert m.deleted and "&lt;A&gt;" in b.q.get_nowait()[0]
+
+    async def bad():
+        raise Flood()
+    mine(b, "اطلاعات", reply=NS(get_sender=bad))
+    assert "500" in b.q.get_nowait()[0]
+
+
+def test_shortcut_and_signature_from_the_panel(sb):
+    ask(sb, "short")
+    cmd(sb, "ادرس = کابل")
+    ask(sb, "sign")
+    cmd(sb, "R")
+    assert sb.st.short_get("ادرس") == "کابل" and sb.st.conf()["sign"] == "R" and sb.cl.sent == [("me", "panel short"), ("me", "panel sign")]
 
 
 def test_off_switches_everything_off(panel):

@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-REV = 5
+REV = 6
 WAIT = 600                       # after a button of the panel, a text is expected for 10 minutes
 HOME = Path(os.environ.get("SELF_HOME") or Path(__file__).resolve().parent)
 STATE = HOME / "state"
@@ -43,14 +43,26 @@ DEFAULTS = {"del": 1, "edit": 1, "skip": {},                 # protection
             "kw_on": 1,                                       # keyword replies, private chats only
             "clock": 0, "clock_step": 5, "font": "plain",     # clock behind the family name
             "names_on": 0, "names": [], "names_hours": 6,     # rotating first name
-            "bio_on": 0, "bio": ""}
+            "bio_on": 0, "bio": "",
+            "fmt_on": 0, "fmt": "bold", "sign_on": 0, "sign": "", "own_scope": "pv"}      # my own texts: style and signature
+FORMATS = {"bold": ("ضخیم", "Bold"), "italic": ("کج", "Italic"), "underline": ("زیرخط", "Underline"), "strike": ("خط‌خورده", "Strike"), "mono": ("تایپی", "Code"),
+           "spoiler": ("پنهان", "Spoiler"), "quote": ("نقل قول", "Blockquote")}
+EDIT_MINUTE = 15                 # my own messages changed per minute at most
+DEL_MAX = 100
+LANGS = {"دری": "fa", "پشتو": "ps", "انگلیسی": "en", "آلمانی": "de", "المانی": "de", "ترکی": "tr", "عربی": "ar", "روسی": "ru", "اردو": "ur", "فرانسوی": "fr"}
+UNITS = {"دقیقه": 60, "ساعت": 3600, "روز": 86400}
+DEL_RX = re.compile(r"^حذف (\d{1,3})$")
+TR_RX = re.compile(r"^ترجمه(?: (\S+))?$")
+LATER_RX = re.compile(r"^\s*(یادآوری|زمان[\s\u200c]?دار)\s+(\d{1,3})\s+(دقیقه|ساعت|روز)\s+(\S[\s\S]*)$")
+SHORT_ADD_RX = re.compile(r"^میان ?بر\s+(.{1,40}?)\s*=\s*([\s\S]{1,2000})$")
+SHORT_DEL_RX = re.compile(r"^حذف میان ?بر\s+(.{1,40})$")
 FONTS = {"plain": "0123456789", "bold": "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗", "double": "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡", "sans": "𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵", "mono": "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿",
          "small": "⁰¹²³⁴⁵⁶⁷⁸⁹", "circle": "⓪①②③④⑤⑥⑦⑧⑨"}
 CLOCK_TAIL = re.compile(r"\s*[%s]{2}:[%s]{2}$" % (("".join(FONTS.values()),) * 2))
-SET_RX = re.compile(r"^(متن منشی|بیو|نام ?ها)\s*=")
-SWITCH_RX = re.compile(r"^(ساعت|بیو|نام چرخشی|پاسخ ?ها) (روشن|خاموش)$")
+SET_RX = re.compile(r"^(متن منشی|بیو|امضا|نام ?ها)\s*=")
+SWITCH_RX = re.compile(r"^(ساعت|بیو|قالب|امضا|نام چرخشی|پاسخ ?ها) (روشن|خاموش)$")
 SILENT_RX = re.compile(r"^(حذف سکوت|سکوت) (@?\w{4,32}|\d{5,15})$")
-SWITCHES = ("del", "edit", "away", "kw_on", "clock", "names_on", "bio_on")
+SWITCHES = ("del", "edit", "away", "kw_on", "clock", "names_on", "bio_on", "fmt_on", "sign_on")
 MASTER_RX = re.compile(r"^(?:سلف (روشن|فعال|خاموش|غیر ?فعال)|(روشن|فعال|خاموش|غیر ?فعال) سلف)$")
 PANEL_WORDS = ("سلف", "پنل", "تنظیمات", "self", "panel")
 TOGGLE_RX = re.compile(r"^ضد (حذف|ویرایش) (روشن|خاموش)$")
@@ -81,6 +93,19 @@ def parse_kw(raw):
     return key, "any" if mt[1] else "exact", body
 
 
+def parse_short(raw):
+    """«میان‌بر X = Y» -> (key, text) or an error text"""
+    mt = SHORT_ADD_RX.match(norm(raw))
+    if not mt or "=" not in raw:
+        return "درست نیست. نمونه:\nادرس = کابل، شهر نو"
+    key, body = norm(mt[1]), raw.split("=", 1)[1].strip()
+    if len(key) < 2 or not body or len(body) > 2000:
+        return "کلمه باید دست‌کم 2 حرف و متن تا 2000 حرف باشد."
+    if is_command(key):
+        return "«%s» خودش یک دستور است؛ کلمهٔ دیگری انتخاب کن." % key
+    return key, body
+
+
 def set_text(s, what, raw):
     """puts an owner's text into the settings; returns an error in Dari, or '' when it was accepted"""
     t = raw.strip()
@@ -96,6 +121,10 @@ def set_text(s, what, raw):
         if n > BIO_MAX:
             return "بیو باید تا %d حرف باشد؛ این %d حرف است." % (BIO_MAX, n)
         s["bio"] = t
+    elif what == "sign":
+        if len(t) > 100:
+            return "امضا باید تا 100 حرف باشد."
+        s["sign"] = t
     else:
         names = [re.sub(r"\s+", " ", x).strip() for x in t.split("|")]
         names = [x for x in names if x]
@@ -110,7 +139,8 @@ def set_text(s, what, raw):
 def is_command(t):
     """a written command always wins over a text the panel waits for"""
     return t in PANEL_WORDS + ("راهنما", "پاک کردن حافظه", "پاکسازی حافظه") or any(
-        r.match(t) for r in (MASTER_RX, AWAY_RX, SWITCH_RX, TOGGLE_RX, SKIP_RX, SILENT_RX, SET_RX, KW_DEL_RX))
+        r.match(t) for r in (MASTER_RX, AWAY_RX, SWITCH_RX, TOGGLE_RX, SKIP_RX, SILENT_RX, SET_RX, KW_DEL_RX,
+                           DEL_RX, TR_RX, LATER_RX, SHORT_ADD_RX, SHORT_DEL_RX)) or t in ("ذخیره", "اطلاعات")
 
 
 def waiting(st):
@@ -127,6 +157,12 @@ def apply_text(st, what, raw):
         if not kw:
             return "درست نیست. نمونه:\nسلام = سلام، خوبی؟"
         st.kw_add(kw[0], kw[1], "text", kw[2], "")
+        return ""
+    if what == "short":
+        x = parse_short(raw if norm(raw).startswith(("میان بر ", "میانبر ")) else "میانبر " + raw.strip())
+        if isinstance(x, str):
+            return x
+        st.short_add(*x)
         return ""
     err = []
     st.update(lambda s: err.append(set_text(s, what, raw)))
@@ -187,6 +223,7 @@ class Store:
             body text default '', file text default '', ts integer);
         create table if not exists seen(uid integer primary key, name text, ts integer, replied integer default 0);""")
         self.c.execute("create table if not exists cd(k text primary key, ts real)")
+        self.c.execute("create table if not exists short(id integer primary key autoincrement, key text unique, body text)")
         self.c.execute("create table if not exists support(mid integer primary key, uid integer, ts integer)")
         self.c.commit()
 
@@ -235,6 +272,23 @@ class Store:
 
     def kw_del(self, key):
         n = self.c.execute("delete from kw where key=?", (key,)).rowcount
+        self.c.commit()
+        return n
+
+    # ---- shortcuts for my own texts ----
+    def short_all(self):
+        return [dict(r) for r in self.c.execute("select * from short order by id desc").fetchall()]
+
+    def short_get(self, key):
+        r = self.c.execute("select body from short where key=?", (key,)).fetchone()
+        return r[0] if r else None
+
+    def short_add(self, key, body):
+        self.c.execute("insert into short(key,body) values(?,?) on conflict(key) do update set body=excluded.body", (key, body))
+        self.c.commit()
+
+    def short_del(self, key):
+        n = self.c.execute("delete from short where key=?", (key,)).rowcount
         self.c.commit()
         return n
 
@@ -381,7 +435,7 @@ def status_card(s, count):
             "<code>ساعت روشن</code> · <code>نام‌ها = احمد | احمد جان</code> · <code>نام چرخشی روشن</code>\n"
             "<code>بیو = متن {ساعت} {تاریخ}</code> · <code>بیو روشن</code>\n<code>سکوت @username</code> · <code>حذف سکوت @username</code>\n"
             "<code>ضد حذف خاموش</code> · <code>استثنا @username</code> · <code>پاک کردن حافظه</code>\n\n"
-            "<b>در هر چت</b>\nریپلای + <code>ذخیره</code>\n\n<i>برای پنل دکمه‌ای بنویس: پنل</i>") % (
+            "<b>در هر چت</b>\nریپلای + <code>ذخیره</code> · <code>ترجمه</code> · <code>اطلاعات</code>\n<code>حذف 10</code> · <code>زمان‌دار 30 دقیقه متن</code>\n\n<i>برای پنل دکمه‌ای بنویس: پنل</i>") % (
                 on(s["del"]), on(s["edit"]), on(s.get("away")), skip, count, s.get("keep_days", 3))
 
 
@@ -394,6 +448,7 @@ class Self:
         self.autos = []          # (ts, uid) of the automatic answers of the last 10 minutes
         self.said = {}           # (uid, text) -> ts: a repeated text gets no second answer
         self.shield = {}         # uid -> (ask again at, protected?)
+        self.edits = []          # times of the last changes of my own messages
         self.was_away = store.conf()["away"]
 
     def spawn(self, coro):
@@ -673,7 +728,11 @@ class Self:
             self.st.mark_replied(ev.chat_id)
         if t == "ذخیره" and ev.is_reply:
             return await self.save(ev)
-        if ev.chat_id != self.me or getattr(ev.message, "via_bot_id", None):
+        if getattr(ev.message, "via_bot_id", None) or getattr(ev.message, "from_scheduled", None):
+            return
+        if not getattr(ev.message, "fwd_from", None) and time.time() - ev.message.date.timestamp() < FRESH and await self.tools(ev, t):
+            return
+        if ev.chat_id != self.me:
             return
         what = waiting(self.st)
         if what and (is_command(t) or (what != "kw" and KW_ADD_RX.match(t))) and not getattr(ev.message, "fwd_from", None):
@@ -706,17 +765,23 @@ class Self:
             return await ev.reply("✅ منشی خاموش شد.\n" + (rep or "کسی پیام نداد."), parse_mode="html")
         mt = SET_RX.match(t)
         if mt and "=" in ev.raw_text:
-            what = {"متن منشی": "away", "بیو": "bio"}.get(mt[1], "names")
+            what = {"متن منشی": "away", "بیو": "bio", "امضا": "sign"}.get(mt[1], "names")
             err = []
             self.st.update(lambda s: err.append(set_text(s, what, ev.raw_text.split("=", 1)[1])))
             return await ev.reply("❌ " + err[0] if err[0] else "✅ ذخیره شد." + (
-                " حالا بنویس: %s روشن" % ("بیو" if what == "bio" else "نام چرخشی") if what != "away" and not s[what + "_on"] else ""))
+                " حالا بنویس: %s روشن" % {"bio": "بیو", "sign": "امضا"}.get(what, "نام چرخشی") if what != "away" and not s[what + "_on"] else ""))
+        mt = SHORT_DEL_RX.match(t)
+        if mt:
+            return await ev.reply("✅ میان‌بر پاک شد." if self.st.short_del(norm(mt[1])) else "❌ چنین میان‌بری نبود.")
+        if SHORT_ADD_RX.match(t):
+            err = apply_text(self.st, "short", ev.raw_text)
+            return await ev.reply("❌ " + err if err else "✅ میان‌بر ثبت شد.", parse_mode=None)
         mt = SWITCH_RX.match(t)
         if mt:
-            k = {"ساعت": "clock", "بیو": "bio_on", "نام چرخشی": "names_on"}.get(mt[1], "kw_on")
+            k = {"قالب": "fmt_on", "امضا": "sign_on", "ساعت": "clock", "بیو": "bio_on", "نام چرخشی": "names_on"}.get(mt[1], "kw_on")
             on = int(mt[2] == "روشن")
-            if on and k in ("bio_on", "names_on") and not s[k[:-3]]:
-                return await ev.reply("❌ اول متنش را بنویس: %s" % ("بیو = متن تو" if k == "bio_on" else "نام‌ها = نام اول | نام دوم"))
+            if on and k in ("bio_on", "names_on", "sign_on") and not s[k[:-3]]:
+                return await ev.reply("❌ اول متنش را بنویس: %s" % {"bio_on": "بیو = متن تو", "sign_on": "امضا = متن تو"}.get(k, "نام‌ها = نام اول | نام دوم"))
             self.st.update(lambda s: s.update({k: on}))
             return await ev.reply("✅ %s %s شد." % (mt[1], mt[2]))
         mt = KW_DEL_RX.match(t)
@@ -801,6 +866,120 @@ class Self:
         except Exception:
             return None
         return u if hasattr(u, "first_name") and not getattr(u, "bot", False) and u.id != self.me else None
+
+    # ---- tools for my own messages, in every chat ----
+    async def tools(self, ev, t):
+        """True when this message was a tool command or was changed here"""
+        s = self.st.conf()
+        saved = ev.chat_id == self.me
+        try:
+            mt = DEL_RX.match(t)
+            if mt and int(mt[1]):
+                await self.delete_mine(ev, min(int(mt[1]), DEL_MAX), saved)
+                return True
+            mt = LATER_RX.match((ev.raw_text or "").replace("ي", "ی").replace("ك", "ک"))
+            if mt and int(mt[2]):
+                await self.later(ev, mt)
+                return True
+            mt = TR_RX.match(t)
+            if mt and ev.is_reply and (not mt[1] or mt[1] in LANGS):
+                await self.translate(ev, LANGS.get(mt[1], "fa"))
+                return True
+            if t == "اطلاعات" and ev.is_reply:
+                await self.info(ev, saved)
+                return True
+        except Exception as e:
+            LOG.warning("tool: %s", type(e).__name__)
+            self.put("❌ این دستور انجام نشد: <code>%s</code>\n%s" % (esc(t[:60]), "تلگرام گفته %d ثانیه صبر کن." % e.seconds if getattr(e, "seconds", None)
+                     else "شاید در این چت اجازه نیست."))
+            return True
+        if waiting(self.st) and saved or not any(s[k] for k in SWITCHES):
+            return False
+        return await self.dress(ev, t, s, saved)
+
+    async def delete_mine(self, ev, n, saved):
+        """my own last n messages of this chat and the command itself"""
+        if saved:
+            return await ev.reply("❌ اینجا نه؛ یادداشت‌هایت پاک می‌شود. این دستور برای چت‌های دیگر است.")
+        ids = []
+        # a private chat has no search by sender: look through the last 1000 messages at most
+        look = {"limit": 1000} if ev.is_private else {"limit": n + 1, "from_user": "me"}
+        async for m in self.cl.iter_messages(ev.chat_id, **look):
+            if m.out and m.id <= ev.message.id:
+                ids.append(m.id)
+            if len(ids) > n:
+                break
+        await self.cl.delete_messages(ev.chat_id, ids or [ev.message.id], revoke=True)
+
+    async def later(self, ev, mt):
+        """Telegram itself keeps the text until then, so a restart loses nothing; it can be cancelled in the chat's scheduled list"""
+        when = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=int(mt[2]) * UNITS[mt[3]])
+        remind = mt[1] == "یادآوری"
+        if when > datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=364):
+            return self.put("❌ تا 364 روز می‌شود.")
+        text = "⏰ یادآوری\n" + mt[4] if remind else mt[4]
+        await self.cl.send_message("me" if remind else ev.chat_id, text[:4096], schedule=when, parse_mode=None)
+        if ev.chat_id == self.me:
+            return await ev.reply("✅ تنظیم شد برای %s" % clock(when.timestamp()))
+        await ev.delete()
+        self.put("✅ تنظیم شد برای %s" % clock(when.timestamp()))
+
+    async def translate(self, ev, lang):
+        """Telegram's own translation; the command turns into the result"""
+        from telethon.tl.functions.messages import TranslateTextRequest
+        r = await ev.get_reply_message()
+        if r is None or not r.raw_text:
+            return self.put("❌ آن پیام متن ندارد.")
+        res = await self.cl(TranslateTextRequest(to_lang=lang, peer=await ev.get_input_chat(), id=[r.id]))
+        text = "\n".join(x.text for x in res.result).strip()
+        await ev.message.edit(text[:4096] or "❌ ترجمه نشد.", parse_mode=None)
+
+    async def info(self, ev, saved):
+        r = await ev.get_reply_message()
+        u = await r.get_sender() if r else None
+        if not saved:
+            await ev.delete()
+        if u is None or not hasattr(u, "first_name"):
+            return self.put("❌ فرستندهٔ این پیام شخص نیست یا پنهان است.")
+        self.put("<b>اطلاعات</b>\n👤 %s\n<b>عدد:</b> <code>%d</code>\n<b>یوزرنیم:</b> %s\n<b>پریمیوم:</b> %s\n<b>ربات:</b> %s" % (
+            who({"uid": u.id, "name": full_name(u)}), u.id, "@" + u.username if getattr(u, "username", None) else "ندارد",
+            "دارد" if getattr(u, "premium", False) else "ندارد", "بله" if getattr(u, "bot", False) else "نه"))
+
+    async def dress(self, ev, t, s, saved):
+        """shortcut, style and signature: the message I just sent is changed in place"""
+        m, raw = ev.message, ev.raw_text or ""
+        if m.media or not t or is_command(t):
+            return False
+        body = self.st.short_get(t)
+        plain = not (saved or getattr(m, "entities", None) or raw.startswith(("/", ".", "!")) or (s["own_scope"] == "pv" and not ev.is_private))
+        fmt, sign = plain and s["fmt_on"], plain and s["sign_on"] and s["sign"]
+        if body is None and not fmt and not sign:
+            return False
+        if body is None and getattr(await ev.get_chat(), "bot", False):      # a bot must get exactly what I wrote
+            return False
+        now = time.time()
+        self.edits = [x for x in self.edits if now - x < 60]
+        if len(self.edits) >= EDIT_MINUTE or now < self.st.at("edit_flood"):
+            return False
+        self.edits.append(now)
+        text = (body if body is not None else raw).strip()
+        size = tg_len(text)
+        if sign:
+            text += "\n\n" + s["sign"]
+        if tg_len(text) > 4096:
+            return False
+        self.spawn(self.change_mine(m, text, size, FORMATS.get(s["fmt"], FORMATS["bold"])[1] if fmt else ""))
+        return True
+
+    async def change_mine(self, m, text, size, style):
+        """the style covers the text, not the signature. Entities instead of HTML: telethon's parser does not know «spoiler»"""
+        from telethon.tl import types
+        try:
+            await m.edit(text, parse_mode=None, formatting_entities=[getattr(types, "MessageEntity" + style)(0, size)] if style else [])
+        except Exception as e:
+            if getattr(e, "seconds", None):
+                self.st.set_at("edit_flood", time.time() + e.seconds + 5)
+            LOG.warning("edit: %s", type(e).__name__)
 
     async def save(self, ev):
         r = await ev.get_reply_message()
