@@ -12,6 +12,10 @@ gm_word|کلمې|Word hunt
 gm_voice|د ګروپ غږیزه خونه|Group voice room
 gp_voice|تر 8 کسانو پورې په غږ، په همدې پروګرام کې|Up to 8 people, inside this app
 gp_mafia|4 تر 16 کسان|4–16 players
+gm_qrun|سیالي روانه ده|A quiz is running
+gm_qwait|د سیالۍ مېز په تمه دی|The quiz table is waiting
+gm_wrun|د کلمې لوبه روانه ده|A word game is running
+gm_wwait|د کلمې مېز په تمه دی|The word table is waiting
 gm_crun|د شطرنج لوبه روانه ده|A chess game is running
 gm_cwait|د شطرنج مېز په تمه دی|The chess table is waiting
 gm_frun|د فیسکوټ لوبه روانه ده|Fiskot is running
@@ -21,8 +25,8 @@ gm_mwait|د مافیا لوبه په تمه ده|Mafia is waiting
 gp_court|4 کسان|4 players
 gp_ludo|2 تر 4 کسان|2–4 players
 gp_chess|2 کسان|2 players
-gp_quiz|10 پوښتنې|10 questions
-gp_word|6 چانسونه|6 tries
+gp_quiz|1 تر 8 کسان|1–8 players
+gp_word|1 تر 6 کسان|1–6 players
 gm_run|ستاسو لوبه روانه ده|Your game is running
 gm_wait|ستاسو لوبه په تمه ده|Your game is waiting
 gm_go|لوبې ته ستنېدل|Back to the game

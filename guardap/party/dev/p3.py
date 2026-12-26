@@ -1,0 +1,51 @@
+"""both games on real pages against the real server: whole games by taps, what the glass shows compared with the server"""
+import sys, random
+from pdev import *
+BAD = []
+def ck(x, m, *d): print('ok  ' if x else 'FAIL', m, *([] if x else d)); (None if x else BAD.append(m))
+async def quiz(b, d):
+    a = await Page.new(b, d, 0, 390, 745); S = a.p.wait_for_timeout; await a.tap('[data-a=make]'); await a.p.wait_for_selector('.lb'); r = d.room(); await a.tap('.st[data-s="0"]'); o = await Page.new(b, d, 4, 320, 568, start={'c': r['code']}, lang='en'); w = await Page.new(b, d, 6, 430, 932, start={'c': r['code']}, lang='ps'); await o.tap('.st[data-s="3"]')
+    ck(await w.p.locator('[data-a=start]').count() == 0 and await o.p.locator('[data-a=start]').count() == 0, 'only the host has the start button'); await a.tap('#bset'); await a.tap('[data-v="n=5"]'); await a.tap('[data-v="secs=10"]'); await a.tap('[data-v="cat=sci"]'); await a.shut(); ck(r['opts']['n'] == 5 and r['opts']['secs'] == 10 and r['opts']['cat'] == 'sci', 'settings arrive', r['opts'])
+    await a.tap('[data-a=start]'); await a.p.wait_for_selector('.an:not([disabled])', timeout=8000); g = r['g']; ck(len(g['qs']) == 5 and all(q['c'] == 'sci' for q in g['qs']), '5 questions of the chosen topic'); ck(await w.p.locator('.an:not([disabled])').count() == 0 and await w.p.locator('.an').count() == 4, 'who watches sees the question but cannot answer')
+    ck(await a.text('.qc h2') == g['qs'][0]['t'][0] and await o.text('.qc h2') == g['qs'][0]['t'][2] and await w.text('.qc h2') == g['qs'][0]['t'][1], 'each one reads the question in the own language'); html = await o.p.content(); ck('class="an k0 ok' not in html and ' ok"' not in html.split('class="ans"')[1].split('class="fb')[0], 'no answer is marked before the time')
+    for i in range(5):
+        for k in range(80):
+            if g['stage'] == 'ask' and g['i'] == i: break
+            await S(100)
+        q = g['qs'][i]; await a.p.wait_for_function('document.querySelector(".qh b") && document.querySelector(".qh b").textContent.startsWith("%d ")' % (i + 1)); ra = q['a'] if i != 2 else (q['a'] + 1) % 4; await a.tap('.an >> nth=%d' % ra); await S(150)
+        if i == 0: await a.p.locator('.an >> nth=%d' % ((ra + 1) % 4)).click(force=True); await S(150); ck(g['pick'][0][0] == ra, 'a second tap changes nothing')
+        if i == 3: await S(10600); ck(g['stage'] != 'ask' or g['i'] != 3, 'the time runs out by itself'); ck('You did not answer' in await o.text('.fb'), 'told: no answer', await o.text('.fb'))
+        else: await o.p.wait_for_function('document.querySelector(".qh b") && document.querySelector(".qh b").textContent.startsWith("%d ")' % (i + 1)); await o.tap('.an >> nth=%d' % (q['a'] if i % 2 else (q['a'] + 2) % 4)); await S(350); ck(g['stage'] == 'show' and g['i'] == i, 'both answered: the answer comes at once (%d)' % i); ok = await a.p.locator('.an.ok').count(); ck(ok == 1 and await a.p.locator('.an >> nth=%d' % q['a']).get_attribute('class') == 'an k%d ok' % q['a'], 'the right one is green')
+    for k in range(80):
+        if r['phase'] == 'over': break
+        await S(100)
+    await S(700); sc = [await x.p.evaluate("[...document.querySelectorAll('.rr')].map(e=>[e.querySelector('b').textContent,+e.querySelector('em').textContent])") for x in (a, o, w)]; want = sorted([[r['seats'][s]['name'], g['score'][s]] for s in (0, 3)], key=lambda x: -x[1]); ck(sc[0] == want and sc[1] == want and sc[2] == want, 'all three show the points of the server', sc, want); ck(g['ok'][0] == 4 and g['ok'][3] == 1, 'right answers counted', g['ok'])
+    ck(await w.p.locator('[data-a=again]').count() == 0, 'who watched cannot restart'); await o.tap('[data-a=again]'); await S(400); ck(r['phase'] == 'lobby' and await a.p.locator('.st.me').count() == 1, 'again: back in the room, on the same places'); await a.tap('[data-a=start]'); await a.p.wait_for_selector('.an:not([disabled])', timeout=8000); used = {q['t'][0] for q in g['qs']}; ck(not used & {q['t'][0] for q in r['g']['qs']}, 'new questions in the next game')
+    await a.tap('#bback'); await S(200); ck('امتیازهایت می‌ماند' in await a.text('.ask'), 'leaving asks first'); await a.tap('[data-a=leave]'); await S(400); ck(r['seats'][0]['gone'] and r['phase'] == 'play', 'the others play on'); ck(await a.p.evaluate("!document.querySelector('#home').hidden"), 'home')
+    for x in (a, o, w): ck(not [e for e in x.er if 'ERR_FAILED' not in e], 'no errors', x.er[:3]); ck(await x.p.evaluate('document.documentElement.scrollWidth-innerWidth') == 0, 'nothing sideways')
+    ck({'ok', 'no', 'pop'} <= set(await a.p.evaluate('mfPlayed')), 'sounds', await a.p.evaluate('mfPlayed'))
+async def typ(pg, w, enter=True):
+    for c in w: await pg.p.locator('.k[data-v="%s"]' % c).click()
+    if enter: await pg.p.locator('.k[data-v=enter]').click(); await pg.p.wait_for_timeout(300)
+GRID = "[...document.querySelectorAll('#wg .wr')].map(r=>[[...r.children].map(e=>e.textContent).join(''),[...r.children].map(e=>e.className.replace('tl','').replace('in','').trim()||'-').join('')])"
+async def word(b, d):
+    a = await Page.new(b, d, 0, 390, 745, lang='en'); S = a.p.wait_for_timeout; await a.tap('[data-a=make]'); await a.p.wait_for_selector('.lb'); r = d.room(); ck(r['opts']['lang'] == 'en', 'an English phone gets English words'); await a.tap('.st[data-s="2"]'); o = await Page.new(b, d, 4, 320, 568, start={'c': r['code']}); w = await Page.new(b, d, 6, 390, 745, start={'c': r['code']}); await o.tap('.st[data-s="0"]')
+    await a.tap('[data-a=start]'); await a.p.wait_for_selector('.kbd:not(.wait)', timeout=8000); g = r['g']; W = g['word']; other = [x for x in M.wparty.D.WORDS['en'] if x != W]; ck(await o.p.locator('.kbd.en').count() == 1, 'the Dari phone gets the English keys for this table'); html = await w.p.content() + await o.p.content(); ck(W not in html, 'the word is nowhere in the pages')
+    await typ(a, other[0][:3], False); await a.p.locator('.k[data-v=del]').click(); await a.p.locator('.k[data-v=enter]').click(); await S(200); ck(len(g['rows'][2]) == 0 and 'Type 5 letters' in await a.text('#toast'), 'fewer than 5 letters are not sent'); await typ(a, other[0][2:]); ck([x[0] for x in g['rows'][2]] == [other[0]], 'a try by taps', g['rows'][2])
+    await a.p.keyboard.type(other[1].lower()); await a.p.keyboard.press('Backspace'); await a.p.keyboard.type(other[1][-1]); await a.p.keyboard.press('Enter'); await S(300); ck([x[0] for x in g['rows'][2]] == other[:2], 'a try with a real keyboard'); await S(900)
+    x = await a.p.evaluate(GRID); ck([[q[0], q[1]] for q in x[:2]] == [[v[0], v[1]] for v in g['rows'][2]], 'my rows show the letters and colours of the server', x[:2], g['rows'][2])
+    for t in other[2:5]: await typ(o, t)
+    await S(900); mini = await a.p.evaluate("[...document.querySelectorAll('#strip .op .mg p')].slice(0,3).map(p=>[...p.children].map(i=>i.className||'-').join(''))"); ck(mini == [c for _, c in g['rows'][0][:3]] and len(mini) == 3, 'I see the colours of the other one', mini); html = await a.p.content(); ck(not any(t in html for t in other[2:5]), 'but not the letters')
+    big = await w.p.evaluate("document.querySelectorAll('.op.big').length"); ck(big == 2, 'who watches sees both players'); await typ(o, W); await S(500); ck(g['fin'][0]['ok'] and r['phase'] == 'play' and 'Well done' not in await o.text('#kb') and 'آفرین' in await o.text('#kb'), 'found: told, and the game goes on for the other one', await o.text('#kb')); ck(await a.p.locator('#strip .op.won').count() == 1, 'I see that the other one has found it')
+    n = len(r['say']['all']); await o.tap('#bchat'); await o.p.fill('#ci', ' '.join(W.lower())); await o.tap('[data-a=send]'); await S(400); tt = await o.text('#toast'); ck(len(r['say']['all']) == n and 'تا ختم بازی' in tt and await o.p.input_value('#ci') == ' '.join(W.lower()), 'who has found the word cannot write it into the chat: told why, nothing is sent', tt)
+    box = await o.p.evaluate("(() => { const t = document.querySelector('#toast').getBoundingClientRect(); return [Math.round(t.left), Math.round(t.right), innerWidth]; })()"); ck(box[0] >= 4 and box[1] <= box[2] - 4, 'the note fits the small phone', box); await o.p.screenshot(path='../out/w_secret.png')
+    await o.p.fill('#ci', 'gg'); await o.tap('[data-a=send]'); await S(500); ck(len(r['say']['all']) == n + 1 and r['say']['all'][-1]['x'] == 'gg' and await o.p.input_value('#ci') == '', 'other lines go out as before'); await o.shut(); ck(await a.p.locator('.kbd:not(.wait)').count() == 1, 'my keys stay open')
+    for t in other[5:8]: await typ(a, t)
+    await typ(a, other[8]); await S(2200); ck(r['phase'] == 'over' and g['win'] == [0] and g['why'] == 'done', 'my 6 tries are used: over', r['phase'], g['why']); ra = (await a.text('#res')).replace('\n', ''); ck(W in ra and 'won' in ra and 'بردی' in await o.text('#res'), 'the word and the winner', ra)
+    await a.tap('[data-a=hide]'); await S(200); ck(await a.p.locator('#res .rs').count() == 0 and W in await a.text('#bar'), 'the result can be put away; the word stays in the bar'); await a.tap('[data-a=again]'); await S(400); await a.tap('#bset'); await a.tap('[data-v="lang=fa"]'); await a.tap('[data-v="mins=2"]'); await a.shut(); await a.tap('[data-a=start]'); await a.p.wait_for_selector('.kbd.fa:not(.wait)', timeout=8000); g = r['g']
+    ck(g['lang'] == 'fa' and g['word'] != W, 'next game with Dari words'); await a.p.evaluate("for (const k of [...'آسمان', 'Enter']) document.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}))"); await S(500); ck(g['rows'][2] and g['rows'][2][0][0] == 'اسمان', 'آ counts as ا', g['rows'][2]); d.skew += 121; await S(3200); ck(r['phase'] == 'over' and g['why'] == 'time' and 'Nobody found' in await a.text('#res'), 'the time ends the game', r['phase'], await a.text('#res') if r['phase'] == 'over' else '')
+    for x in (a, o, w): ck(not [e for e in x.er if 'ERR_FAILED' not in e], 'no errors', x.er[:3]); ck(await x.p.evaluate('document.documentElement.scrollWidth-innerWidth') == 0, 'nothing sideways')
+async def main():
+    async with async_playwright() as p:
+        b = await chrome(p); d = await Dev().start(); M.K.RATE_N = 1e9; await (quiz if KIND == 'quiz' else word)(b, d); await d.stop(); await b.close(); print('BAD', BAD)
+asyncio.run(main())
