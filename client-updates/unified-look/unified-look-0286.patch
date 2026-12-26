@@ -72,7 +72,7 @@ diff -ruN -x node_modules -x www o/project/src/main.mjs src/project/src/main.mjs
  let barsFrame=0;
 diff -ruN -x node_modules -x www o/project/src/music-view.mjs src/project/src/music-view.mjs
 --- o/project/src/music-view.mjs	2026-12-16 00:00:00.000000000 +0000
-+++ src/project/src/music-view.mjs	2026-12-26 23:47:31.722561727 +0000
++++ src/project/src/music-view.mjs	2026-12-26 23:53:44.115920387 +0000
 @@ -43,6 +43,13 @@
  img{object-fit:cover;display:block}small{font-size:11.5px;color:var(--muted);font-weight:600}[hidden]{display:none!important}
  .page{position:absolute;inset:0;isolation:isolate;background:var(--music-bg);overflow:auto;overscroll-behavior-y:contain;padding:calc(var(--wk-music-top,var(--wk-android-safe-top,env(safe-area-inset-top,0px))) + 8px) 18px calc(var(--wk-safe-bottom,env(safe-area-inset-bottom,0px)) + 190px);pointer-events:auto;scrollbar-width:none}
@@ -81,7 +81,7 @@ diff -ruN -x node_modules -x www o/project/src/music-view.mjs src/project/src/mu
 +.page{background:radial-gradient(120% 900px at 50% 0,rgba(138,108,255,.38),transparent 65%),radial-gradient(70% 700px at 100% 600px,rgba(255,107,139,.20),transparent 70%),radial-gradient(70% 700px at 0 1100px,rgba(94,230,210,.09),transparent 70%),linear-gradient(180deg,#1d1544,#1a1340 40%,#181139) #181139}
 +:host([data-light]){--music-bg:#f4f2fd;--ink:#1a1240;--muted:#5a5474}
 +:host([data-light]) .page{background:radial-gradient(120% 700px at 50% 0,rgba(138,108,255,.20),transparent 65%),radial-gradient(70% 700px at 100% 600px,rgba(255,107,139,.10),transparent 70%),linear-gradient(180deg,#f1eeff,#f5f3fd)}
-+.lead .go{background:linear-gradient(135deg,#ff6b8b,#b35cff)!important;color:#fff!important;border:0!important;box-shadow:0 10px 22px -12px #b35cff!important}
++:is(.lead .go,.sheet .submit,.ar-send,.chip.play-all){background:linear-gradient(135deg,#ff6b8b,#b35cff)!important;color:#fff!important;border:0!important;box-shadow:0 10px 22px -12px #b35cff!important}
 +:host(:not([data-light])) .round.dlsq{width:44px;height:44px;border-radius:15px;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035))!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)!important}
 +:host(:not([data-light])) :is(.qt,.search-entry){background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035))!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)!important}
  /* background «C»: the top of the page takes the colours of the song that is playing (or the first song «برای تو») */
@@ -110,8 +110,8 @@ diff -ruN -x node_modules -x www o/project/src/shared-navigation.mjs src/project
   `;
 diff -ruN -x node_modules -x www o/project/src/unified-look.css src/project/src/unified-look.css
 --- o/project/src/unified-look.css	1970-01-01 00:00:00.000000000 +0000
-+++ src/project/src/unified-look.css	2026-12-26 23:50:25.756071959 +0000
-@@ -0,0 +1,47 @@
++++ src/project/src/unified-look.css	2026-12-26 23:53:49.479138011 +0000
+@@ -0,0 +1,49 @@
 +/* WAKHAN one look (approved by the owner 2026-12-27). Loaded last, it is the single place for page background,
 +   main button, active tab, header icon and card glass, so no section keeps colours of its own.
 +   Home (iframe) and games (iframe) carry the same values in home-ui/src/unified.css and games-ui/unified.css;
@@ -159,6 +159,8 @@ diff -ruN -x node_modules -x www o/project/src/unified-look.css src/project/src/
 +/* the chat page is dark in both themes, so its names and times stay light on the light theme too */
 +html[data-wkt=free_light] body :is(#wk-lq#wk-u,*) .wkchat .wc-thread-row .wc-row-top :is(b,b *){color:#fff!important}
 +html[data-wkt=free_light] body :is(#wk-lq#wk-u,*) .wkchat .wc-thread-row .wc-row-top time{color:rgba(255,255,255,.58)!important}
++/* back button in a conversation has the same shape as the other header icons */
++html body :is(#wk-lq#wk-u,*) .wkchat .wc-header [data-action=back].wc-icon{width:44px!important;height:44px!important;border-radius:15px!important}
 diff -ruN -x node_modules -x www o/project/tests/salon-patch-manifest.json src/project/tests/salon-patch-manifest.json
 --- o/project/tests/salon-patch-manifest.json	2026-12-16 00:00:00.000000000 +0000
 +++ src/project/tests/salon-patch-manifest.json	2026-12-26 23:51:04.771132121 +0000
