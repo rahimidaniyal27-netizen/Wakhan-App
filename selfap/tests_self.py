@@ -553,6 +553,9 @@ def test_every_button_of_every_page_works(panel):
     panel.db.kw_add("سلام", "any", "text", "x", "")
     panel.db.add(1, 77, "Neu", "x", "", 1)
     panel.db.short_add("ادرس", "کابل")
+    panel.db.cloud_add("logo", 5)
+    panel.db.tally("in", 77, "<b>")
+    panel.db.update(lambda s: s.update(react={"8": "R"}, words=["x<y"], autotr={"-1009": "de|گروپ"}))
     panel.db.update(lambda s: s.update(skip={"5": "A"}, silent={"6": "B"}, names=["a", "b"], bio="{ساعت}"))
     todo, seen = ["v:home"], set()
     while todo:
@@ -569,7 +572,8 @@ def test_every_button_of_every_page_works(panel):
                 assert m.inline_message_id == "i" and len(m.text) < 4096
                 todo += [x.callback_data for x in buttons(m)]
                 assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
-    assert {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0"} <= seen
+    assert {"v:" + x for x in B.SECTIONS} == {"v:" + x for x in B.ICON} and {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0", "dcloud:1:0", "dreact:8:0", "dautotr:-1009:0", "r:"} | {"l:%s:0" % x for x in B.LISTS if B.SECTIONS[x][1]} <= seen
+    assert any(d.startswith("dwords:") for d in seen)
     assert any(d.startswith("dk:") for d in seen) and any(d.startswith("ap:") for d in seen)
     assert not panel.db.kw_all()
 
@@ -744,14 +748,14 @@ class Chat(Client):
 
 def test_delete_only_my_own_last_messages(b):
     b.cl = Chat({120, 100, 99, 50, 40, 30})
-    mine(b, "حذف 3")
+    mine(b, "سلف حذف 3")
     assert b.cl.gone == [(5, [100, 99, 50, 40], True)]      # the command and 3 more, nothing newer
     b.cl.late = 100                                  # the search does not know the command yet: still only 3 more
     mine(b, "سلف حذف 3", private=False)
     assert b.cl.gone[1] == b.cl.gone[0]
     assert b.cl.asked == [(1000, None), (4, "me")]
     b.cl.gone.clear()
-    for t, kw in (("حذف 0", {}), ("حذف 3 تا", {}), ("حذف 3", dict(chat=ME)), ("حذف 3", dict(fwd_from=object())), ("حذف 3", dict(age=600))):
+    for t, kw in (("سلف حذف 0", {}), ("سلف حذف 3 تا", {}), ("سلف حذف 3", dict(chat=ME)), ("سلف حذف 3", dict(fwd_from=object())), ("سلف حذف 3", dict(age=600))):
         mine(b, t, **kw)
     assert b.cl.gone == []
 
@@ -778,13 +782,13 @@ def test_later_stays_in_the_topic(b):
 
 def test_later_and_reminder(b):
     b.cl = Chat(set())
-    m, _ = mine(b, "زمان‌دار ۲ ساعت سلام\nخوبی؟")
+    m, _ = mine(b, "سلف زمان‌دار ۲ ساعت سلام\nخوبی؟")
     to, text, when = b.cl.later[0]
     assert (to, text) == (5, "سلام\nخوبی؟") and abs(when.timestamp() - time.time() - 7200) < 5 and m.deleted
     m, e = mine(b, "یادآوری 1 روز زنگ بزن", chat=ME)
     assert b.cl.later[1][0] == "me" and "زنگ بزن" in b.cl.later[1][1] and "تنظیم شد" in e.out[0] and not m.deleted
-    mine(b, "یادآوری 999 روز x")
-    mine(b, "یادآوری کن که بیایی")
+    mine(b, "سلف یادآوری 999 روز x")
+    mine(b, "سلف یادآوری کن که بیایی")
     assert len(b.cl.later) == 2
 
 
@@ -844,22 +848,22 @@ def test_translate_with_real_request(b):
             seen.append(r)
             return NS(result=[NS(text="Hallo")])
     b.cl = C()
-    m, _ = mine(b, "ترجمه آلمانی", reply=NS(id=9, raw_text="سلام"))
+    m, _ = mine(b, "سلف ترجمه آلمانی", reply=NS(id=9, raw_text="سلام"))
     assert m.edited == ["Hallo"] and isinstance(seen[0], TranslateTextRequest) and (seen[0].to_lang, seen[0].id) == ("de", [9])
-    mine(b, "ترجمه")
-    mine(b, "ترجمه کن", reply=NS(id=9, raw_text="x"))
+    mine(b, "سلف ترجمه")
+    mine(b, "سلف ترجمه کن", reply=NS(id=9, raw_text="x"))
     assert len(seen) == 1
 
 
 def test_info_and_errors_go_to_saved_messages(b):
     async def sender():
         return NS(id=7, first_name="<A>", last_name=None, username="a_x")
-    m, _ = mine(b, "اطلاعات", reply=NS(get_sender=sender))
+    m, _ = mine(b, "سلف اطلاعات", reply=NS(get_sender=sender))
     assert m.deleted and "&lt;A&gt;" in b.q.get_nowait()[0]
 
     async def bad():
         raise Flood()
-    mine(b, "اطلاعات", reply=NS(get_sender=bad))
+    mine(b, "سلف اطلاعات", reply=NS(get_sender=bad))
     assert "500" in b.q.get_nowait()[0]
 
 
@@ -941,3 +945,267 @@ def test_two_programs_do_not_lose_settings(tmp_path):
     b.update(lambda s: s.update(away=1))
     c = a.conf()
     assert c["clock"] and c["away"] and S.DEFAULTS["skip"] == {}
+
+
+# ---- rev 7: further functions ----
+class Net(Client):
+    def __init__(self):
+        super().__init__()
+        self.reqs, self.read, self.acts, self.history, self.kept, self.fwd = [], [], [], 1, {}, []
+
+    async def __call__(self, r):
+        bytes(r) if type(r).__name__ != "SendReactionRequest" else None
+        self.reqs.append(r)
+        return NS(result=[NS(text="Hallo")])
+
+    async def send_read_acknowledge(self, chat, m):
+        self.read.append(chat)
+
+    def action(self, chat, a):
+        from telethon.client.chats import _ChatAction
+        assert a in _ChatAction._str_mapping
+        self.acts.append((chat, a))
+
+        class C:
+            async def __aenter__(self):
+                pass
+
+            async def __aexit__(self, *a):
+                pass
+        return C()
+
+    async def get_messages(self, chat, limit=None, ids=None):
+        return self.kept.get(ids) if ids else [1] * min(limit, self.history)
+
+    async def forward_messages(self, to, m):
+        self.fwd.append((to, m))
+        return NS(id=900)
+
+    async def send_message(self, to, m, **k):
+        self.sent.append((to, m))
+
+
+@pytest.fixture
+def n(b, monkeypatch):
+    b.cl = Net()
+    real = asyncio.sleep
+    monkeypatch.setattr(S.X.asyncio, "sleep", lambda s: real(0))
+    return b
+
+
+def on(b, **k):
+    b.st.update(lambda s: s.update(k))
+
+
+def got(b, text="", uid=5, contact=False, mid=1, **k):
+    m = Msg(text, mid=mid, **k)
+    e = Ev(m, uid=uid)
+    e.u.contact = contact
+    go(b.on_private(e))
+    return m, e.out
+
+
+def test_lock_only_my_side_and_only_the_chosen_kind(n):
+    url = [type("MessageEntityUrl", (), {})()]
+    on(n, lock_on=1, locks=["link", "sticker", "forward"])
+    assert got(n, "t.me/x", entities=url)[0].deleted == [False] and n.st.count() == 0
+    assert got(n, "", sticker=1, document=1)[0].deleted == [False] and got(n, "x", fwd_from=1)[0].deleted == [False]
+    assert not got(n, "hi", mid=2)[0].deleted and not got(n, "", gif=1, document=1, video=1, mid=3)[0].deleted
+    assert not got(n, "t.me/x", contact=True, entities=url, mid=4)[0].deleted
+    on(n, lock_who="all")
+    assert got(n, "t.me/x", contact=True, entities=url)[0].deleted
+    on(n, skip={"5": "A"})
+    assert not got(n, "t.me/x", entities=url)[0].deleted
+    on(n, skip={}, locks=["document"])
+    assert not got(n, "", gif=1, document=1, mid=5)[0].deleted and got(n, "", document=1)[0].deleted
+    on(n, locks=["link"])
+    cmd(n, "سلف خاموش")
+    assert not got(n, "t.me/x", entities=url)[0].deleted
+
+
+def test_hello_once_and_only_to_new_people(n, now):
+    on(n, hello_on=1, away=1)
+    assert got(n, "a")[1] == ["سلام Sara جان 🌙\nپیامت رسید؛ به زودی جواب می‌دهم."]     # not the secretary on top
+    now.v += 30
+    assert "در دسترس نیست" in got(n, "b")[1][0]
+    n.cl.history = 2
+    now.v += 30
+    assert "در دسترس نیست" in got(n, "a", uid=6)[1][0]
+    on(n, away=0)
+    now.v += 30
+    n.cl.history = 1
+    assert got(n, "a", uid=7, contact=True)[1] == [] and got(n, "a", uid=8, age=600)[1] == []
+
+
+def test_reaction_read_action_with_limits(n, now):
+    on(n, react_on=1, react={"5": "A"}, read_on=1, act_on=1, act="record-audio")
+    got(n, "a")
+    got(n, "a", uid=6)
+    r = [x for x in n.cl.reqs if type(x).__name__ == "SendReactionRequest"]
+    assert len(r) == 1 and r[0].reaction[0].emoticon == "❤" and n.cl.read == [5, 6] and n.cl.acts == [(5, "record-audio"), (6, "record-audio")]
+    for i in range(60):
+        got(n, "x%d" % i)
+    assert len([x for x in n.cl.reqs if type(x).__name__ == "SendReactionRequest"]) == 8 and len(n.cl.read) == 20 and len(n.cl.acts) == 2
+
+
+def test_flood_stops_one_extra(n, now):
+    on(n, read_on=1)
+
+    async def boom(*a):
+        n.cl.read.append(1)
+        raise Flood()
+    n.cl.send_read_acknowledge = boom
+    got(n, "a")
+    now.v += 100
+    got(n, "b")
+    assert n.cl.read == [1]
+
+
+@pytest.mark.parametrize("nights,hour,yes", [("23-7", 23, 1), ("23-7", 6, 1), ("23-7", 7, 0), ("23-7", 12, 0), ("0-8", 0, 1), ("0-8", 8, 0), ("1-9", 0, 0)])
+def test_night(nights, hour, yes):
+    from zoneinfo import ZoneInfo
+    ts = datetime.datetime(2026, 12, 27, hour, 30, tzinfo=ZoneInfo("Europe/Berlin")).timestamp()
+    assert S.X.night_now({"night_on": 1, "night": nights}, ts) == bool(yes) and not S.X.night_now({"night_on": 0, "night": nights}, ts)
+
+
+def test_night_secretary_and_morning_report(n, monkeypatch):
+    on(n, night_on=1)
+    monkeypatch.setattr(S.X, "night_now", lambda s, t: True)
+    n.watch_away()
+    assert got(n, "a")[1]
+    monkeypatch.setattr(S.X, "night_now", lambda s, t: False)
+    n.watch_away()
+    assert "1 نفر" in n.q.get_nowait()[0] and got(n, "a", uid=6)[1] == []
+
+
+def group(b, text, mentioned=False, cid=-100123, chat=None, bot=False, **k):
+    m = Msg(text, mid=77, mentioned=mentioned, **k)
+    e = Ev(m, uid=9, chat=cid, bot=bot)
+    e.is_private = False
+
+    async def get_chat():
+        return chat or NS(title="G<1>", username=None, noforwards=False)
+    e.get_chat = get_chat
+    go(b.on_group(e))
+    return b.q.get_nowait()[0] if b.q.qsize() else None
+
+
+def test_group_news(n):
+    assert group(n, "hi", mentioned=True) is None
+    on(n, ment_on=1, words_on=1, words=["رحیمی"])
+    c = group(n, "hey <you>", mentioned=True)
+    assert "صدا زدند" in c and "G&lt;1&gt;" in c and "hey &lt;you&gt;" in c and "https://t.me/c/123/77" in c
+    assert "رحیمی" in group(n, "آقای رحيمي، سلام") and group(n, "رحیمیان") is None
+    assert "secret" not in group(n, "secret", mentioned=True, chat=NS(title="G", username="gg", noforwards=True))
+    assert group(n, "x", mentioned=True, bot=True) is None and group(n, "x", mentioned=True, age=7200) is None
+    assert sum(group(n, "x", mentioned=True) is not None for _ in range(40)) == 17      # 20 in 10 minutes, 3 are gone already
+
+
+def test_cloud(n):
+    r = NS(id=3, media=None)
+    m, _ = mine(n, "سلف ابری logo", reply=r)
+    assert n.cl.fwd == [("me", r)] and m.deleted and "در ابری ماند" in n.q.get_nowait()[0]
+    n.cl.kept[900] = "THE MESSAGE"
+    m, _ = mine(n, "سلف ابری logo", private=False)
+    assert n.cl.sent == [(5, "THE MESSAGE")] and m.deleted
+    mine(n, "سلف ابری x1", reply=NS(id=3, media=NS(ttl_seconds=5)))
+    assert "محافظت‌شده" in n.q.get_nowait()[0] and len(n.st.cloud_all()) == 1
+    n.cl.kept.clear()
+    mine(n, "سلف ابری logo")
+    assert "پاک شده" in n.q.get_nowait()[0]
+    _, e = mine(n, "حذف ابری logo", chat=ME)
+    assert "پاک شد" in e.out[0] and not n.st.cloud_all()
+
+
+def test_auto_translate_only_where_chosen(n):
+    mine(n, "سلف ترجمه خودکار آلمانی")
+    assert n.st.conf()["autotr"] == {"5": "de|Sara"}
+    m, _ = mine(n, "سلام خوبی")
+    assert m.edited == ["Hallo"] and n.cl.reqs[0].text[0].text == "سلام خوبی" and n.cl.reqs[0].peer is None
+    assert mine(n, "سلام", chat=6)[0].edited == [] and mine(n, "/start")[0].edited == []
+    cmd(n, "ترجمه خودکار خاموش")
+    assert mine(n, "سلام")[0].edited == []
+    cmd(n, "ترجمه خودکار روشن")
+    mine(n, "سلف ترجمه خودکار خاموش")
+    assert n.st.conf()["autotr"] == {} and mine(n, "سلام")[0].edited == []
+
+
+@pytest.mark.parametrize("t,r", [("12*5+3", "63"), ("۱۲ × ۵", "60"), ("10/4", "2.5"), ("(2+3)^2", "25"), ("1000*1000", "1,000,000"), ("-5+2", "-3")])
+def test_calc(t, r):
+    assert S.X.calc(t) == r
+
+
+@pytest.mark.parametrize("t", ["1/0", "9**9**9", "2+", "()", "(-8)^0.5", "1e999", "9^99999", "__import__('os')", "''*9", ""])
+def test_calc_refuses(t):
+    assert S.X.calc(t) is None
+
+
+def test_solar_date_and_fonts():
+    D = datetime.date
+    assert S.X.solar(D(2026, 12, 27)) == (1405, 10, 6) and S.X.solar(D(2026, 3, 21)) == (1405, 1, 1) and S.X.solar(D(2025, 3, 20)) == (1403, 12, 30)
+    assert S.X.solar(D(2025, 3, 21)) == (1404, 1, 1) and S.X.solar(D(2024, 3, 20)) == (1403, 1, 1)
+    import unicodedata
+    for i in range(len(S.X.STYLES)):
+        x = S.X.style("ABCHNPQRZabchxyz059 !", i)
+        assert unicodedata.normalize("NFKC", x) == "ABCHNPQRZabchxyz059 !" and "HOLE" not in x and all(unicodedata.name(c, "") for c in x)
+
+
+def test_small_tools(n):
+    assert "=" in mine(n, "سلف حساب 2+2")[0].edited[0] and "جدی" in S.X.date_text(1798327000)
+    assert "کابل" in mine(n, "سلف تاریخ")[0].edited[0] and "ms" in mine(n, "سلف پینگ")[0].edited[0]
+    m, _ = mine(n, "سلف تایپ دوستت دارم")
+    assert m.edited[-1] == "دوستت دارم" and len(m.edited) <= 8
+    assert mine(n, "سلف فونت 3 Wakhan")[0].edited[0] == S.X.style("Wakhan", 2)
+    assert mine(n, "فونت Wakhan", chat=ME)[1].out[0].count("\n") == 7
+    for t in ("تاریخ", "تایپ کن", "حساب 2+2", "پینگ", "ابری logo", "گزارش"):
+        m, e = mine(n, t)
+        assert not m.edited and not m.deleted and not e.out and n.q.empty(), t
+
+
+def test_report_counts(n, monkeypatch):
+    got(n, "a", uid=5, mid=1)
+    got(n, "b", uid=5, mid=2)
+    got(n, "c", uid=6, mid=3)
+    mine(n, "hi")
+    go(n.on_edit(Ev(Msg("a2", mid=1))))
+    go(n.on_delete(NS(chat_id=None, deleted_ids=[2, 3])))
+    t = n.st.report_text()
+    assert "رسیده: 3 پیام از 2 نفر" in t and "فرستاده: 1" in t and "پاک‌شده: 2 · ویرایش‌شده: 1" in t
+    while n.q.qsize():
+        n.q.get_nowait()
+    on(n, report_on=1)
+    zone = S.X.in_zone
+    monkeypatch.setattr(S.X, "in_zone", lambda ts, z: zone(ts, z).replace(hour=22))
+    n.daily()
+    n.daily()
+    assert n.q.qsize() == 1
+
+
+def test_words_text_and_people_from_the_panel(sb):
+    ask(sb, "words")
+    cmd(sb, "رحیمی | واخان | x")
+    assert sb.st.conf()["words"] == ["رحیمی", "واخان"]
+    ask(sb, "hello")
+    cmd(sb, "سلام {نام}")
+    sb.cl.people["@sara_x"] = NS(id=5, first_name="Sara", last_name=None)
+    ask(sb, "react")
+    cmd(sb, "@sara_x")
+    c = sb.st.conf()
+    assert c["hello_text"] == "سلام {نام}" and c["react"] == {"5": "Sara"} and [q for _, q in sb.cl.sent] == ["panel wordslist", "panel hello", "panel reactlist"]
+
+
+@pytest.mark.parametrize("w", list(S.X.SWITCH))
+def test_every_written_switch(b, w):
+    k = S.X.SWITCH[w]
+    old = b.st.conf()[k]
+    cmd(b, w.replace(" ", "‌") + " " + ("خاموش" if old else "روشن"))
+    assert b.st.conf()[k] == 1 - old
+
+
+def test_look_of_the_panel(panel):
+    assert "🗑" in buttons(panel.tap("v:home")[0])[3].text
+    panel.tap("x:p_icons")
+    panel.tap("x:p_color")
+    bs = buttons(panel.tap("v:home")[0])
+    assert "🗑" not in bs[3].text and not any("style" in x.model_dump() for x in bs) and len(bs) > 30
+    assert "style" in buttons(panel.tap("s:home", uid=9, inline=False)[0])[0].model_dump()      # the shop keeps its colours
