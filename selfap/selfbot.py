@@ -70,6 +70,7 @@ SECTIONS = {
     "autotr": ("ترجمهٔ خودکار", "autotr_on", "هر چه در یک چت بنویسی، به زبانی که انتخاب کردی تبدیل می‌شود. متن را خود تلگرام ترجمه می‌کند.\n"
                "در همان چت بنویس: <code>سلف ترجمه خودکار آلمانی</code>\nپایان: <code>سلف ترجمه خودکار خاموش</code>"),
     "report": ("گزارش روزانه", "report_on", "هر شب بعد از ساعت 22: چند پیام رسید، از چند نفر، چند تا پاک یا ویرایش شد و چه کسانی بیشتر نوشتند."),
+    "login": ("نگهبان ورود", "login_on", "هر 10 دقیقه دستگاه‌های واردشده به حسابت را می‌بیند. اگر دستگاه تازه‌ای وارد شود، فوری به «ذخیره‌شده‌ها» خبر می‌آید."),
     "tools": ("ابزارها", None, "در «ذخیره‌شده‌ها» بی «سلف» هم کار می‌کند."),
     "look": ("تنظیمات پنل", None, "شکل همین پنل را انتخاب کن."),
     "skip": ("استثنا", None, "افراد معاف: پیامشان نگه داشته نمی‌شود و منشی نمی‌گیرند."),
@@ -79,7 +80,8 @@ SECTIONS = {
 TOOLS = ("<code>سلف حذف 10</code>\nپیام‌های آخر خودت پاک می‌شود\n\n<code>سلف زمان‌دار 30 دقیقه سلام</code>\nمتن بعداً فرستاده می‌شود\n\n"
          "<code>سلف یادآوری 2 ساعت زنگ بزن</code>\nدر «ذخیره‌شده‌ها» یادت می‌آورد\n\n<code>سلف ترجمه آلمانی</code> (با ریپلای)\n<code>سلف اطلاعات</code> (با ریپلای)\n\n"
          "<code>سلف تایپ دوستت دارم</code>\nحرف به حرف نوشته می‌شود\n\n<code>سلف حساب 12*5+3</code>\n<code>سلف فونت 3 Wakhan</code>\n<code>سلف تاریخ</code>\n"
-         "<code>سلف پینگ</code>\n<code>سلف گزارش</code>")
+         "<code>سلف قلب</code> · <code>سلف ماه</code> · <code>سلف بارگیری</code>\n<code>سلف تاس</code> · <code>سلف دارت</code> · <code>سلف فوتبال</code> · <code>سلف بسکتبال</code> · <code>سلف بولینگ</code> · <code>سلف شانس</code>\n\n"
+         "<code>سلف پینگ</code>\n<code>سلف گزارش</code>\n<code>سلف آمار</code>")
 GUIDE = {
     "prot": ("محافظت", "<code>ضد حذف روشن</code>\n<code>ضد حذف خاموش</code>\n<code>ضد ویرایش روشن</code>\n<code>ضد ویرایش خاموش</code>\n<code>پاک کردن حافظه</code>"),
     "away": ("منشی", "<code>منشی روشن</code>\n<code>منشی خاموش</code>\n<code>متن منشی = نوشتهٔ تو با {نام}</code>"),
@@ -94,16 +96,16 @@ GUIDE = {
              "<code>سلف یادآوری 2 ساعت زنگ بزن</code>\nدر «ذخیره‌شده‌ها» یادت می‌آورد. دقیقه، ساعت و روز می‌شود.\n\nاین‌ها را در «ذخیره‌شده‌ها» بنویس:\n<code>میان‌بر ادرس = کابل، شهر نو</code>\n<code>حذف میان‌بر ادرس</code>\n\n"
              "<code>قالب روشن</code>\n<code>امضا = متن تو</code>\n<code>امضا روشن</code>"),
     "chat": ("پیوی و گروپ", "<code>قفل پیوی روشن</code>\n<code>منشی شب روشن</code>\n<code>پیام اول روشن</code>\n<code>پیام اول = سلام {نام}</code>\n<code>واکنش خودکار روشن</code>\n"
-             "<code>تیک خودکار روشن</code>\n<code>اکشن روشن</code>\n<code>خبر منشن روشن</code>\n<code>کلمه‌یاب روشن</code>\n<code>گزارش روزانه روشن</code>\n\nبرای خاموش کردن، به جای «روشن» بنویس «خاموش»."),
+             "<code>تیک خودکار روشن</code>\n<code>اکشن روشن</code>\n<code>خبر منشن روشن</code>\n<code>کلمه‌یاب روشن</code>\n<code>گزارش روزانه روشن</code>\n<code>نگهبان ورود روشن</code>\n\nبرای خاموش کردن، به جای «روشن» بنویس «خاموش»."),
     "tools": ("ابزارها", TOOLS),
     "self": ("سلف", "<code>پنل</code>\n<code>راهنما</code>\n<code>سلف روشن</code>\n<code>سلف خاموش</code>"),
 }
 RED, GREEN, BLUE = "danger", "success", "primary"
 ICON = {"del": "🗑", "edit": "✏️", "lock": "🔒", "mem": "💾", "away": "🤖", "night": "🌙", "kw": "💬", "hello": "👋", "react": "❤️", "read": "👀", "act": "🎬",
         "clock": "⏰", "names": "🔄", "bio": "📝", "ment": "🔔", "words": "🔎", "short": "⚡️", "cloud": "☁️", "fmt": "🎨", "sign": "✍️", "autotr": "🌐",
-        "report": "📊", "skip": "🕊", "silent": "🔇", "tools": "🧰", "look": "⚙️"}
+        "report": "📊", "login": "🛡", "skip": "🕊", "silent": "🔇", "tools": "🧰", "look": "⚙️"}
 MENU = (("del", "edit"), ("lock", "mem"), ("away", "night"), ("kw", "hello"), ("react", "read", "act"), ("clock", "names", "bio"), ("ment", "words"),
-        ("short", "cloud"), ("fmt", "sign"), ("autotr", "report"), ("skip", "silent"), ("tools",))
+        ("short", "cloud"), ("fmt", "sign"), ("autotr", "report"), ("skip", "silent"), ("login", "tools"))
 LISTS = ("kw", "skip", "silent", "short", "react", "words", "cloud", "autotr")
 PERSONS = ("skip", "silent", "react")
 LOOK = {"icons": 1, "color": 1}
@@ -214,6 +216,12 @@ def section(sec, s, db, now=None):
         rows += [[btn("فهرست چت‌ها", "l:autotr:0", BLUE)]]
     elif sec == "report":
         rows += [[btn("گزارش همین حالا", "r:", BLUE)]]
+    elif sec == "login":
+        known = db.val("logins") or []
+        more = "\n<b>دستگاه‌ها:</b> " + ("%d" % len(known) if known else "دکمهٔ «تازه کردن» را بزن")
+        for a in known[:12]:
+            rows.append([btn(short(a["n"], 28) + " · " + a["p"], "noop"), btn("همین سلف", "noop") if a["me"] else btn("پایان", "c:kill:" + a["h"], RED)])
+        rows += [[btn("تازه کردن", "n:", BLUE)]]
     elif sec == "tools":
         more = "\n" + TOOLS
     elif sec == "look":
@@ -309,6 +317,9 @@ def change(s, act):
         if act in ("names", "bio", "sign") and not s[key] and not s[act]:
             return act, "اول با دکمهٔ «ویرایش» متنش را بنویس.", False
         s[key] ^= 1
+        if act == "away" and not s["away"] and X.night_now(s, time.time()):
+            s["night_on"] = 0
+            return act, "منشی و منشی شب خاموش شد", True
         note = "%s %s شد" % (SECTIONS[act][0], "روشن" if s[key] else "خاموش")
         return act, note + ("؛ تا یک دقیقهٔ دیگر در پروفایل دیده می‌شود" if act in ("clock", "names", "bio") else ""), True
     if act == "off":
@@ -493,6 +504,24 @@ def install(dp, db, owner):
             await show(q, ("پنل بسته شد. برای باز کردن بنویس: پنل", None))
         elif op == "v":
             await show(q, view_of(arg, db.conf(), db))
+        elif op == "n":
+            db.set_val("login_look", 1)               # self.py asks Telegram; the panel only shows
+            await q.answer("چند لحظه صبر کن…")
+            for _ in range(8):
+                await asyncio.sleep(1)
+                if not db.val("login_look"):
+                    break
+            return await show(q, section("login", db.conf(), db))
+        elif op == "c" and arg.startswith("kill:"):
+            a = next((a for a in db.val("logins") or [] if a["h"] == arg[5:] and not a["me"]), None)
+            if a:
+                await show(q, ("<b>این دستگاه از حسابت بیرون شود؟</b>\n📱 %s\n🌍 %s" % (esc(a["n"]), esc(a["p"])), kb([
+                    [btn("بله", "k:" + a["h"], RED), btn("نه", "v:login", BLUE)]])))
+        elif op == "k":
+            if any(a["h"] == arg and not a["me"] for a in db.val("logins") or []):
+                db.set_val("login_kill", arg)
+                note = "نتیجه به «ذخیره‌شده‌ها» می‌آید"
+            await show(q, view_of("home", db.conf(), db))
         elif op == "r":
             look(db.conf())
             await show(q, (db.report_text(), kb([[btn("تازه کردن", "r:")], [btn("بازگشت", "v:report", BLUE)]])))

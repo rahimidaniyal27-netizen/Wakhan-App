@@ -549,11 +549,14 @@ def buttons(m):
     return [x for r in m.reply_markup.inline_keyboard for x in r]
 
 
-def test_every_button_of_every_page_works(panel):
+def test_every_button_of_every_page_works(panel, monkeypatch):
+    real = asyncio.sleep
+    monkeypatch.setattr(B.asyncio, "sleep", lambda s: real(0))
     panel.db.kw_add("سلام", "any", "text", "x", "")
     panel.db.add(1, 77, "Neu", "x", "", 1)
     panel.db.short_add("ادرس", "کابل")
     panel.db.cloud_add("logo", 5)
+    panel.db.set_val("logins", [{"h": "0", "n": "self", "p": "DE", "t": 1, "me": True}, {"h": "-9223372036854775807", "n": "<x>", "p": "NL", "t": 1, "me": False}])
     panel.db.tally("in", 77, "<b>")
     panel.db.update(lambda s: s.update(react={"8": "R"}, words=["x<y"], autotr={"-1009": "de|گروپ"}))
     panel.db.update(lambda s: s.update(skip={"5": "A"}, silent={"6": "B"}, names=["a", "b"], bio="{ساعت}"))
@@ -572,7 +575,7 @@ def test_every_button_of_every_page_works(panel):
                 assert m.inline_message_id == "i" and len(m.text) < 4096
                 todo += [x.callback_data for x in buttons(m)]
                 assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
-    assert {"v:" + x for x in B.SECTIONS} == {"v:" + x for x in B.ICON} and {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0", "dcloud:1:0", "dreact:8:0", "dautotr:-1009:0", "r:"} | {"l:%s:0" % x for x in B.LISTS if B.SECTIONS[x][1]} <= seen
+    assert {"v:" + x for x in B.SECTIONS} == {"v:" + x for x in B.ICON} and {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0", "dcloud:1:0", "dreact:8:0", "dautotr:-1009:0", "r:", "n:", "c:kill:-9223372036854775807", "k:-9223372036854775807"} | {"l:%s:0" % x for x in B.LISTS if B.SECTIONS[x][1]} <= seen
     assert any(d.startswith("dwords:") for d in seen)
     assert any(d.startswith("dk:") for d in seen) and any(d.startswith("ap:") for d in seen)
     assert not panel.db.kw_all()
@@ -983,6 +986,10 @@ class Net(Client):
 
     async def send_message(self, to, m, **k):
         self.sent.append((to, m))
+        self.topic = k.get("reply_to")
+
+    async def send_file(self, to, m, **k):
+        self.sent.append((to, m))
 
 
 @pytest.fixture
@@ -1151,6 +1158,7 @@ def test_solar_date_and_fonts():
 
 
 def test_small_tools(n):
+    n.edits = []
     assert "=" in mine(n, "سلف حساب 2+2")[0].edited[0] and "جدی" in S.X.date_text(1798327000)
     assert "کابل" in mine(n, "سلف تاریخ")[0].edited[0] and "ms" in mine(n, "سلف پینگ")[0].edited[0]
     m, _ = mine(n, "سلف تایپ دوستت دارم")
@@ -1209,3 +1217,97 @@ def test_look_of_the_panel(panel):
     bs = buttons(panel.tap("v:home")[0])
     assert "🗑" not in bs[3].text and not any("style" in x.model_dump() for x in bs) and len(bs) > 30
     assert "style" in buttons(panel.tap("s:home", uid=9, inline=False)[0])[0].model_dump()      # the shop keeps its colours
+
+
+def test_link_preview_is_no_photo(n):
+    on(n, lock_on=1, locks=["photo", "document"])
+    assert not got(n, "t.me/x", photo=1, web_preview=1)[0].deleted and n.st.get(1)["kind"] == ""
+    assert got(n, "", photo=1)[0].deleted
+
+
+def test_secretary_off_in_the_night_is_really_off(n, panel, monkeypatch):
+    monkeypatch.setattr(S.X, "night_now", lambda s, t: bool(s["night_on"]))
+    on(n, night_on=1)
+    n.watch_away()
+    got(n, "a")
+    assert "منشی شب" in cmd(n, "منشی خاموش") and got(n, "b", uid=8)[1] == []
+    panel.db.update(lambda s: s.update(away=1, night_on=1))
+    panel.tap("x:away")
+    assert not panel.db.conf()["away"] and not panel.db.conf()["night_on"]
+
+
+def test_morning_report_after_a_restart(n, monkeypatch):
+    on(n, night_on=1)
+    monkeypatch.setattr(S.X, "night_now", lambda s, t: True)
+    n.watch_away()
+    got(n, "a")
+    monkeypatch.setattr(S.X, "night_now", lambda s, t: False)
+    b2 = S.Self(n.cl, n.st, ME)
+    b2.watch_away()
+    assert "1 نفر" in b2.q.get_nowait()[0]
+
+
+def test_films_and_dice_have_limits(n, now):
+    m = mine(n, "سلف قلب")[0]
+    assert m.edited == S.X.FILMS["قلب"]
+    assert mine(n, "سلف ماه")[0].edited and mine(n, "سلف ماه")[0].edited == [] and "زیاد" in n.q.get_nowait()[0]
+    now.v += 61
+    n.st.set_at("edit_flood", now.v + 50)
+    assert mine(n, "سلف ماه")[0].edited == []
+    for _ in range(9):
+        mine(n, "سلف تاس")
+    assert len(n.cl.sent) == 5 and n.cl.sent[0][1].emoticon == "🎲"
+
+
+def test_cloud_stays_in_the_topic(n):
+    n.st.cloud_add("x1", 900)
+    n.cl.kept[900] = "M"
+    mine(n, "سلف ابری x1", private=False, reply_to=NS(forum_topic=True, reply_to_top_id=None, reply_to_msg_id=44))
+    assert n.cl.topic == 44
+
+
+def test_memory_clean_takes_the_statistics(n):
+    got(n, "a")
+    n.st.c.execute("insert into stat values('2020-01-01','in',5,'x',1)")
+    n.st.clean()
+    assert n.st.c.execute("select count(*) from stat").fetchone()[0] == 1
+    n.st.forget()
+    assert n.st.c.execute("select count(*) from stat").fetchone()[0] == 0
+
+
+def test_login_guard(n, now):
+    from telethon.tl.functions.account import GetAuthorizationsRequest, ResetAuthorizationRequest
+    A = lambda h, me=False: NS(hash=h, device_model="iPhone <1>", app_name="TG", country="DE", current=me, date_created=datetime.datetime.fromtimestamp(1))
+    box, reqs = [A(0, True), A(7)], []
+
+    class C(Net):
+        async def __call__(self, r):
+            reqs.append(r)
+            return NS(authorizations=list(box))
+    n.cl = C()
+    go(n.logins())
+    assert reqs == []                               # off: nothing is asked
+    on(n, login_on=1)
+    go(n.logins())
+    box.append(A(8))
+    go(n.logins())
+    assert len(reqs) == 1 and n.q.empty()           # at most every 10 minutes
+    now.v += 601
+    go(n.logins())
+    assert "iPhone &lt;1&gt;" in n.q.get_nowait()[0] and n.q.empty()
+    now.v += 601
+    go(n.logins())
+    assert n.q.empty()
+    n.st.set_val("login_kill", "8")
+    go(n.logins())
+    k = [r for r in reqs if isinstance(r, ResetAuthorizationRequest)]
+    assert [x.hash for x in k] == [8] and bytes(k[0]) and isinstance(reqs[0], GetAuthorizationsRequest) and "بیرون شد" in n.q.get_nowait()[0]
+
+
+def test_only_a_known_other_device_can_be_ended(panel):
+    panel.db.set_val("logins", [{"h": "0", "n": "self", "p": "DE", "t": 1, "me": True}, {"h": "7", "n": "x", "p": "NL", "t": 1, "me": False}])
+    for d, uid in (("k:0", ME), ("k:99", ME), ("k:7", 9)):
+        panel.tap(d, uid=uid)
+        assert not panel.db.val("login_kill")
+    panel.tap("k:7")
+    assert panel.db.val("login_kill") == "7"

@@ -16,11 +16,11 @@ DEFAULTS = {"lock_on": 0, "locks": ["link"], "lock_who": "new",
             "read_on": 0, "act_on": 0, "act": "typing",
             "night_on": 0, "night": "23-7",
             "ment_on": 0, "words_on": 0, "words": [],
-            "autotr": {}, "autotr_on": 1, "report_on": 0,
+            "autotr": {}, "autotr_on": 0, "report_on": 0, "login_on": 0,
             "p_icons": 1, "p_color": 1}
 # word of the written switch -> setting
 SWITCH = {"قفل پیوی": "lock_on", "پیام اول": "hello_on", "واکنش خودکار": "react_on", "تیک خودکار": "read_on", "اکشن": "act_on", "منشی شب": "night_on",
-          "خبر منشن": "ment_on", "کلمه یاب": "words_on", "ترجمه خودکار": "autotr_on", "گزارش روزانه": "report_on"}
+          "خبر منشن": "ment_on", "کلمه یاب": "words_on", "ترجمه خودکار": "autotr_on", "گزارش روزانه": "report_on", "نگهبان ورود": "login_on"}
 LOCKS = {"link": "لینک", "forward": "فوروارد", "sticker": "استیکر", "gif": "گیف", "photo": "عکس", "video": "ویدیو", "voice": "ویس", "video_note": "ویدیو مسیج",
          "audio": "آهنگ", "document": "فایل"}
 EMOJIS = ["❤", "👍", "🔥", "😍", "👏", "🎉", "🙏", "😁"]
@@ -34,7 +34,9 @@ TYPE_RX = re.compile(r"^تایپ (\S[\s\S]{1,59})$")
 CALC_RX = re.compile(r"^حساب ([\d\s.+\-*/%()^×÷]{1,80})$")
 FONT_RX = re.compile(r"^فونت (?:(\d) )?([\x20-\x7e]{1,200})$")
 AUTOTR_RX = re.compile(r"^ترجمه خودکار (\S+)$")
-WORDS = ("تاریخ", "پینگ", "گزارش")
+DICE = {"تاس": "🎲", "دارت": "🎯", "بسکتبال": "🏀", "فوتبال": "⚽", "بولینگ": "🎳", "شانس": "🎰"}
+FILMS = {"قلب": ["🤍", "🩷", "❤️", "❤️‍🔥", "💖", "❤️"], "ماه": ["🌑", "🌒", "🌓", "🌔", "🌕", "🌕✨"], "بارگیری": ["▱▱▱▱▱ 0%", "▰▱▱▱▱ 20%", "▰▰▱▱▱ 40%", "▰▰▰▱▱ 60%", "▰▰▰▰▱ 80%", "▰▰▰▰▰ 100% ✅"]}
+WORDS = ("تاریخ", "پینگ", "گزارش", "آمار", *DICE, *FILMS)
 RX = (CLOUD_RX, CLOUD_DEL_RX, TYPE_RX, CALC_RX, FONT_RX, AUTOTR_RX)
 MONTHS = ("حمل", "ثور", "جوزا", "سرطان", "اسد", "سنبله", "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت")
 DAYS = ("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه", "یکشنبه")
@@ -164,11 +166,13 @@ class PlusStore:
         self.c.execute("insert into stat values(?,?,?,?,1) on conflict(day,k,uid) do update set n=n+1, name=excluded.name", (day, k, uid, name))
         self.c.commit()
 
+    def prune_stat(self):
+        self.c.execute("delete from stat where day<?", (in_zone(time.time() - 7 * 86400, "Europe/Berlin").strftime("%Y-%m-%d"),))
+        self.c.commit()
+
     def report_text(self):
         t = in_zone(time.time(), "Europe/Berlin")
         day = t.strftime("%Y-%m-%d")
-        self.c.execute("delete from stat where day<?", ((t - datetime.timedelta(days=7)).strftime("%Y-%m-%d"),))
-        self.c.commit()
         n = {k: (a, b) for k, a, b in self.c.execute("select k, sum(n), count(*) from stat where day=? group by k", (day,))}
         g = lambda k: n.get(k, (0, 0))
         top = self.c.execute("select uid, name, n from stat where day=? and k='in' order by n desc limit 5", (day,)).fetchall()
@@ -206,6 +210,8 @@ class Plus:
             kinds.add("link")
         if getattr(m, "fwd_from", None):
             kinds.add("forward")
+        if getattr(m, "web_preview", None):       # the picture of a link preview is no photo he was sent
+            kinds &= {"link", "forward"}
         if not kinds & set(s["locks"]):
             return False
         try:
@@ -310,12 +316,14 @@ class Plus:
             if mt[1] == "خاموش":
                 self.st.update(lambda s: s["autotr"].pop(cid, None))
             else:
-                self.st.update(lambda s: s["autotr"].update({cid: "%s|%s" % (LANGS[mt[1]], name[:30])}))
+                self.st.update(lambda s: s.update(autotr_on=1, autotr={**s["autotr"], cid: "%s|%s" % (LANGS[mt[1]], name[:30])}))
             await self.tell(ev, saved, "✅ ترجمهٔ خودکار در «%s»: %s" % (esc(name[:30]), mt[1]))
             return True
         mt = TYPE_RX.match(t)
         if mt:
-            await self.typewriter(m, mt[1])
+            text = mt[1]
+            n = min(8, len(text))
+            await self.film(m, [text[:len(text) * i // n].rstrip() + ("▌" if i < n else "") for i in range(1, n + 1)])
             return True
         mt = CALC_RX.match(t)
         if mt:
@@ -340,6 +348,26 @@ class Plus:
             await self.cl.get_me()
             up = int(time.time() - self.started)
             await m.edit("🟢 سلف بیدار است\nسرعت: %d ms\nروشن از: %d روز و %d ساعت" % ((time.time() - a) * 1000, up // 86400, up % 86400 // 3600), parse_mode=None)
+            return True
+        if t in FILMS:
+            await self.film(m, FILMS[t])
+            return True
+        if t in DICE:
+            from telethon.tl.types import InputMediaDice
+            if self.rate("dice", 5, 60):
+                await self.cl.send_file(ev.chat_id, InputMediaDice(DICE[t]), reply_to=self.topic_of(m))
+                await ev.delete()
+            return True
+        if t == "آمار":
+            if not self.rate("dialogs", 1, 600):
+                await self.tell(ev, saved, "❌ هر 10 دقیقه یک بار می‌شود.")
+                return True
+            n = {"p": 0, "b": 0, "g": 0, "c": 0, "u": 0}
+            async for d in self.cl.iter_dialogs(limit=1000):
+                n["g" if d.is_group else "c" if d.is_channel else "b" if getattr(d.entity, "bot", False) else "p"] += 1
+                n["u"] += bool(d.unread_count)
+            await self.tell(ev, saved, "📈 <b>آمار حساب</b>\n\nپیوی: %d\nگروپ: %d\nکانال: %d\nربات: %d\nچت با پیام نخوانده: %d%s" % (
+                n["p"], n["g"], n["c"], n["b"], n["u"], "\n<i>فقط 1000 چت اول شمرده شد.</i>" if sum(n.values()) - n["u"] >= 1000 else ""))
             return True
         if t == "گزارش":
             await self.tell(ev, saved, self.st.report_text())
@@ -370,31 +398,67 @@ class Plus:
         x = await self.cl.get_messages("me", ids=row["mid"]) if row else None
         if x is None:
             return await self.tell(ev, saved, "❌ چنین نامی در ابری نیست یا پیامش پاک شده.")
-        await self.cl.send_message(ev.chat_id, x)
+        await self.cl.send_message(ev.chat_id, x, reply_to=self.topic_of(ev.message))
         await ev.delete()
 
-    async def typewriter(self, m, text):
-        """at most 8 changes, one text at a time"""
-        if self.__dict__.get("typing_now") or not self.rate("type", 4, 60):
-            return
-        self.typing_now = True
+    @staticmethod
+    def topic_of(m):
+        """the topic of a forum group this message stands in, or None"""
+        r = getattr(m, "reply_to", None)
+        return (getattr(r, "reply_to_top_id", None) or getattr(r, "reply_to_msg_id", None)) if getattr(r, "forum_topic", None) else None
+
+    async def film(self, m, frames):
+        """one text that changes a few times (8 at most); counted with all other changes of his messages"""
+        frames = [f for i, f in enumerate(frames) if not i or f != frames[i - 1]]
+        now = time.time()
+        self.edits = [x for x in self.edits if now - x < 60]
+        if len(self.edits) + len(frames) > 15 or now < self.st.at("edit_flood"):
+            return self.put("❌ تغییر پیام‌ها زیاد شد؛ یک دقیقه بعد دوباره بنویس.")
+        self.edits += [now] * len(frames)
 
         async def run():
             try:
-                n = min(8, len(text))
-                last = ""
-                for i in range(1, n + 1):
-                    part = text[:len(text) * i // n].rstrip()
-                    now = part + ("▌" if i < n else "")
-                    if now != last:
-                        await m.edit(now, parse_mode=None)
-                        last = now
-                    await asyncio.sleep(0.6)
-            finally:
-                self.typing_now = False
-        self.spawn(self.quiet("type", run()))
-        if time.time() < self.st.at("x:type"):
-            self.typing_now = False
+                for i, f in enumerate(frames):
+                    if i:
+                        await asyncio.sleep(0.6)
+                    await m.edit(f, parse_mode=None)
+            except Exception as e:
+                if getattr(e, "seconds", None):
+                    self.st.set_at("edit_flood", time.time() + e.seconds + 5)
+                LOG.warning("film: %s", type(e).__name__)
+        self.spawn(run())
+
+    # ---- who is logged in to this account ----
+    async def logins(self):
+        """every 10 minutes the list of devices; a new one is reported at once. Ending one happens only on his press in the panel"""
+        kill = self.st.val("login_kill")
+        if kill:
+            self.st.set_val("login_kill", None)
+            from telethon.tl.functions.account import ResetAuthorizationRequest
+            try:
+                await self.cl(ResetAuthorizationRequest(hash=int(kill)))
+                self.put("✅ آن دستگاه از حسابت بیرون شد.")
+            except Exception as e:
+                LOG.warning("logout: %s", type(e).__name__)
+                self.put("❌ نشد. تلگرام به دستگاهی که تازه وارد شده، تا 24 ساعت اجازهٔ بیرون کردن دیگران را نمی‌دهد. از تنظیمات تلگرام ← دستگاه‌ها هم می‌شود.")
+        elif not self.st.val("login_look") and (not self.st.conf()["login_on"] or time.time() < self.st.at("logins")):
+            return
+        self.st.set_val("login_look", None)
+        self.st.set_at("logins", time.time() + 600)
+        from telethon.tl.functions.account import GetAuthorizationsRequest
+        try:
+            res = await self.cl(GetAuthorizationsRequest())
+        except Exception as e:
+            self.st.set_at("logins", time.time() + max(600, getattr(e, "seconds", 0) or 0))
+            raise
+        known = self.st.val("logins")
+        now = [{"h": str(a.hash), "n": ("%s · %s" % (a.device_model, a.app_name))[:60], "p": (a.country or "؟")[:30], "t": int(a.date_created.timestamp()),
+                "me": bool(a.current)} for a in res.authorizations]
+        self.st.set_val("logins", now)
+        for a in now:
+            if known is not None and not a["me"] and a["h"] not in {k["h"] for k in known} and self.st.conf()["login_on"]:
+                self.put("🚨 <b>دستگاه تازه وارد حسابت شد</b>\n📱 %s\n🌍 %s\n🕐 %s\n\nاگر تو نیستی: پنل ← نگهبان ورود ← «پایان»، و بعد رمز دو مرحله‌ای‌ات را عوض کن." % (
+                    esc(a["n"]), esc(a["p"]), in_zone(a["t"], "Europe/Berlin").strftime("%H:%M · %d.%m")))
 
     async def auto_translate(self, m, text, lang):
         from telethon.tl.functions.messages import TranslateTextRequest

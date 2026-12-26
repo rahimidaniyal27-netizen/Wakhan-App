@@ -204,6 +204,8 @@ def full_name(u):
 
 
 def kind_of(m):
+    if getattr(m, "web_preview", None):         # the picture of a link preview is no photo
+        return ""
     for k, fa in KINDS:
         if getattr(m, k, None):
             return fa
@@ -354,6 +356,7 @@ class Store(X.PlusStore):
         q, a = ("where uid=?", (uid,)) if uid else ("", ())
         files = [r[0] for r in self.c.execute("select file from msgs " + q, a) if r[0]]
         n = self.c.execute("delete from msgs " + q, a).rowcount
+        self.c.execute("delete from stat " + q, a)
         self.c.commit()
         for f in files:
             Path(f).unlink(missing_ok=True)
@@ -361,6 +364,7 @@ class Store(X.PlusStore):
 
     def clean(self):
         now = int(time.time())
+        self.prune_stat()
         self.c.execute("delete from cd where ts<?", (now - 86400,))
         self.c.commit()
         for r in self.c.execute("select msg_id, file from msgs where ts<?", (now - int(self.conf()["keep_days"]) * 86400,)).fetchall():
@@ -462,7 +466,7 @@ class Self(X.Plus):
         self.said = {}           # (uid, text) -> ts: a repeated text gets no second answer
         self.shield = {}         # uid -> (ask again at, protected?)
         self.edits = []          # times of the last changes of my own messages
-        self.was_away = self.away_now(store.conf())
+        self.was_away = store.val("was_away", self.away_now(store.conf()))      # survives a restart over the end of the night
 
     def spawn(self, coro):
         t = asyncio.get_running_loop().create_task(coro)
@@ -640,6 +644,8 @@ class Self(X.Plus):
                 self.put(t)
         elif on and not self.was_away:
             self.st.report(clear=True)
+        if on != self.was_away or self.st.val("was_away") != on:
+            self.st.set_val("was_away", on)
         self.was_away = on
 
     # ---- profile: clock, rotating name, bio ----
@@ -701,7 +707,7 @@ class Self(X.Plus):
 
     async def ticker(self):
         while True:
-            for f in (self.watch_away, self.profile, self.daily):
+            for f in (self.watch_away, self.profile, self.daily, self.logins):
                 try:
                     x = f()
                     if x is not None:
@@ -786,12 +792,14 @@ class Self(X.Plus):
         mt = AWAY_RX.match(t)
         if mt:
             on = int(mt[1] == "روشن")
-            self.was_away = self.away_now(self.st.update(lambda s: s.update(away=on)))
+            night = not on and X.night_now(s, time.time())
+            self.was_away = self.away_now(self.st.update(lambda s: s.update(away=on, **({"night_on": 0} if night else {}))))
+            self.st.set_val("was_away", self.was_away)
             if on:
                 self.st.report(clear=True)
                 return await ev.reply("✅ منشی روشن شد.")
             rep = self.away_report()
-            return await ev.reply("✅ منشی خاموش شد.\n" + (rep or "کسی پیام نداد."), parse_mode="html")
+            return await ev.reply("✅ منشی خاموش شد." + (" «منشی شب» هم خاموش شد." if night else "") + "\n" + (rep or "کسی پیام نداد."), parse_mode="html")
         mt = SET_RX.match(t)
         if mt and "=" in ev.raw_text:
             what = {"متن منشی": "away", "بیو": "bio", "امضا": "sign", "پیام اول": "hello"}.get(mt[1], "names")
@@ -953,8 +961,7 @@ class Self(X.Plus):
         if when > datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=364):
             return self.put("❌ تا 364 روز می‌شود.")
         text = "⏰ یادآوری\n" + mt[4] if remind else mt[4]
-        r = getattr(ev.message, "reply_to", None)
-        topic = (getattr(r, "reply_to_top_id", None) or getattr(r, "reply_to_msg_id", None)) if getattr(r, "forum_topic", None) and not remind else None
+        topic = None if remind else self.topic_of(ev.message)
         await self.cl.send_message("me" if remind else ev.chat_id, text[:4096], schedule=when, parse_mode=None, reply_to=topic)
         if ev.chat_id == self.me:
             return await ev.reply("✅ تنظیم شد برای %s" % clock(when.timestamp()))
