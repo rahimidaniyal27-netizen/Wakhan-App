@@ -36,7 +36,8 @@ FONT_RX = re.compile(r"^فونت (?:(\d) )?([\x20-\x7e]{1,200})$")
 AUTOTR_RX = re.compile(r"^ترجمه خودکار (\S+)$")
 DICE = {"تاس": "🎲", "دارت": "🎯", "بسکتبال": "🏀", "فوتبال": "⚽", "بولینگ": "🎳", "شانس": "🎰"}
 FILMS = {"قلب": ["🤍", "🩷", "❤️", "❤️‍🔥", "💖", "❤️"], "ماه": ["🌑", "🌒", "🌓", "🌔", "🌕", "🌕✨"], "بارگیری": ["▱▱▱▱▱ 0%", "▰▱▱▱▱ 20%", "▰▰▱▱▱ 40%", "▰▰▰▱▱ 60%", "▰▰▰▰▱ 80%", "▰▰▰▰▰ 100% ✅"]}
-WORDS = ("تاریخ", "پینگ", "گزارش", "آمار", *DICE, *FILMS)
+WORDS = ("تاریخ", "پینگ", "گزارش")
+PLAIN = ("آمار", *DICE, *FILMS)          # everyday words: a command only with «سلف» in front, in Saved Messages too
 RX = (CLOUD_RX, CLOUD_DEL_RX, TYPE_RX, CALC_RX, FONT_RX, AUTOTR_RX)
 MONTHS = ("حمل", "ثور", "جوزا", "سرطان", "اسد", "سنبله", "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت")
 DAYS = ("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه", "یکشنبه")
@@ -349,6 +350,8 @@ class Plus:
             up = int(time.time() - self.started)
             await m.edit("🟢 سلف بیدار است\nسرعت: %d ms\nروشن از: %d روز و %d ساعت" % ((time.time() - a) * 1000, up // 86400, up % 86400 // 3600), parse_mode=None)
             return True
+        if t in PLAIN and not re.match(r"\s*سلف\s", ev.raw_text or ""):
+            return False
         if t in FILMS:
             await self.film(m, FILMS[t])
             return True
@@ -362,12 +365,7 @@ class Plus:
             if not self.rate("dialogs", 1, 600):
                 await self.tell(ev, saved, "❌ هر 10 دقیقه یک بار می‌شود.")
                 return True
-            n = {"p": 0, "b": 0, "g": 0, "c": 0, "u": 0}
-            async for d in self.cl.iter_dialogs(limit=1000):
-                n["g" if d.is_group else "c" if d.is_channel else "b" if getattr(d.entity, "bot", False) else "p"] += 1
-                n["u"] += bool(d.unread_count)
-            await self.tell(ev, saved, "📈 <b>آمار حساب</b>\n\nپیوی: %d\nگروپ: %d\nکانال: %d\nربات: %d\nچت با پیام نخوانده: %d%s" % (
-                n["p"], n["g"], n["c"], n["b"], n["u"], "\n<i>فقط 1000 چت اول شمرده شد.</i>" if sum(n.values()) - n["u"] >= 1000 else ""))
+            self.spawn(self.numbers(ev, saved))          # reading 1000 chats takes seconds; new messages do not wait for it
             return True
         if t == "گزارش":
             await self.tell(ev, saved, self.st.report_text())
@@ -400,6 +398,18 @@ class Plus:
             return await self.tell(ev, saved, "❌ چنین نامی در ابری نیست یا پیامش پاک شده.")
         await self.cl.send_message(ev.chat_id, x, reply_to=self.topic_of(ev.message))
         await ev.delete()
+
+    async def numbers(self, ev, saved):
+        n = {"p": 0, "b": 0, "g": 0, "c": 0, "u": 0}
+        try:
+            async for d in self.cl.iter_dialogs(limit=1000):
+                n["g" if d.is_group else "c" if d.is_channel else "b" if getattr(d.entity, "bot", False) else "p"] += 1
+                n["u"] += bool(d.unread_count)
+            await self.tell(ev, saved, "📈 <b>آمار حساب</b>\n\nپیوی: %d\nگروپ: %d\nکانال: %d\nربات: %d\nچت با پیام نخوانده: %d%s" % (
+                n["p"], n["g"], n["c"], n["b"], n["u"], "\n<i>فقط 1000 چت اول شمرده شد.</i>" if sum(n.values()) - n["u"] >= 1000 else ""))
+        except Exception as e:
+            LOG.warning("numbers: %s", type(e).__name__)
+            self.put("❌ آمار حساب نشد. 10 دقیقه بعد دوباره بنویس.")
 
     @staticmethod
     def topic_of(m):
@@ -434,9 +444,11 @@ class Plus:
         kill = self.st.val("login_kill")
         if kill:
             self.st.set_val("login_kill", None)
+            if time.time() - kill["ts"] > 300:        # his press is old: self.py was down meanwhile
+                return self.put("❌ بیرون کردن دستگاه انجام نشد، چون سلف خاموش بود. از پنل دوباره بزن.")
             from telethon.tl.functions.account import ResetAuthorizationRequest
             try:
-                await self.cl(ResetAuthorizationRequest(hash=int(kill)))
+                await self.cl(ResetAuthorizationRequest(hash=int(kill["h"])))
                 self.put("✅ آن دستگاه از حسابت بیرون شد.")
             except Exception as e:
                 LOG.warning("logout: %s", type(e).__name__)

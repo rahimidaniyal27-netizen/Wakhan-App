@@ -519,7 +519,7 @@ def install(dp, db, owner):
                     [btn("بله", "k:" + a["h"], RED), btn("نه", "v:login", BLUE)]])))
         elif op == "k":
             if any(a["h"] == arg and not a["me"] for a in db.val("logins") or []):
-                db.set_val("login_kill", arg)
+                db.set_val("login_kill", {"h": arg, "ts": time.time()})
                 note = "نتیجه به «ذخیره‌شده‌ها» می‌آید"
             await show(q, view_of("home", db.conf(), db))
         elif op == "r":

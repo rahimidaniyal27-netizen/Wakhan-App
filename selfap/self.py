@@ -147,6 +147,8 @@ def set_text(s, what, raw):
 
 def is_command(t):
     """a written command always wins over a text the panel waits for"""
+    if t.startswith("سلف ") and t[4:] in X.PLAIN:
+        return True
     t = t if MASTER_RX.match(t) else re.sub(r"^سلف (?=\S)", "", t)
     return t in PANEL_WORDS + ("راهنما", "پاک کردن حافظه", "پاکسازی حافظه") or any(
         r.match(t) for r in (MASTER_RX, AWAY_RX, SWITCH_RX, TOGGLE_RX, SKIP_RX, SILENT_RX, SET_RX, KW_DEL_RX,

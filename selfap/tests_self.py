@@ -1298,7 +1298,10 @@ def test_login_guard(n, now):
     now.v += 601
     go(n.logins())
     assert n.q.empty()
-    n.st.set_val("login_kill", "8")
+    n.st.set_val("login_kill", {"h": "8", "ts": now.v - 400})
+    go(n.logins())
+    assert "دوباره" in n.q.get_nowait()[0] and not [r for r in reqs if isinstance(r, ResetAuthorizationRequest)]
+    n.st.set_val("login_kill", {"h": "8", "ts": now.v})
     go(n.logins())
     k = [r for r in reqs if isinstance(r, ResetAuthorizationRequest)]
     assert [x.hash for x in k] == [8] and bytes(k[0]) and isinstance(reqs[0], GetAuthorizationsRequest) and "بیرون شد" in n.q.get_nowait()[0]
@@ -1310,4 +1313,21 @@ def test_only_a_known_other_device_can_be_ended(panel):
         panel.tap(d, uid=uid)
         assert not panel.db.val("login_kill")
     panel.tap("k:7")
-    assert panel.db.val("login_kill") == "7"
+    assert panel.db.val("login_kill")["h"] == "7"
+
+
+def test_everyday_words_are_no_commands(n):
+    for w in ("فوتبال", "قلب", "ماه", "شانس", "آمار"):
+        assert not S.is_command(w) and S.is_command("سلف " + w)
+        assert mine(n, w)[0].edited == []
+    assert n.cl.sent == []
+
+
+def test_account_numbers(n):
+    async def dialogs(limit):
+        for g, c, b, u in ((1, 0, 0, 3), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)):
+            yield NS(is_group=g, is_channel=c, entity=NS(bot=bool(b)), unread_count=u)
+    n.cl.iter_dialogs = dialogs
+    m = mine(n, "سلف آمار")
+    out = " ".join(map(str, m[0].edited)) + " ".join(str(x) for x in list(n.q._queue)) + str(n.cl.sent) + str(m)
+    assert "نخوانده: 2" in out and "گروپ: 1" in out
