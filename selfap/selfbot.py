@@ -20,12 +20,12 @@ MEDIA_MB = [10, 20, 50]
 GAPS = [15, 30, 60, 120]
 STEPS = [5, 10, 30]
 HOURS = [1, 6, 24]
-ASK = {"away": ("sec", "متن تازهٔ منشی را بنویس. {نام} جای نام طرف می‌آید."),
-       "kw": ("kw", "پاسخ را این‌طور بنویس:\nسلام = سلام، خوبی؟\n\nاگر کلمه هرجای جمله بود:\nهرجا سلام = سلام، خوبی؟\n\nبرای چند جواب نوبتی بین آن‌ها | بگذار."),
-       "names": ("prof", "نام‌ها را با | جدا کن:\nاحمد | احمد جان"),
-       "bio": ("prof", "متن بیو را بنویس، تا 70 حرف.\n{ساعت} و {تاریخ} خودشان پر می‌شوند."),
-       "skip": ("skip", "شخص را از دکمه‌ها انتخاب کن.\nاگر نیست: @username او را بنویس، مخاطبش را بفرست، یا یک پیامش را اینجا فوروارد کن."),
-       "silent": ("silent", "شخص را از دکمه‌ها انتخاب کن.\nاگر نیست: @username او را بنویس، مخاطبش را بفرست، یا یک پیامش را اینجا فوروارد کن.")}
+PEOPLE = "شخص را از دکمه‌ها انتخاب کن.\nاگر نیست: @username او را بنویس، مخاطبش را بفرست، یا یک پیامش را اینجا فوروارد کن."
+ASK = {"away": "متن تازهٔ منشی را همین‌جا بنویس. {نام} جای نام طرف می‌آید.",
+       "kw": "پاسخ را همین‌جا این‌طور بنویس:\nسلام = سلام، خوبی؟\n\nاگر کلمه هرجای جمله بود:\nهرجا سلام = سلام، خوبی؟\n\nبرای چند جواب نوبتی، بین آن‌ها | بگذار.",
+       "names": "نام‌ها را همین‌جا بنویس و با | جدا کن:\nاحمد | احمد جان",
+       "bio": "متن بیو را همین‌جا بنویس، تا 70 حرف.\n{ساعت} و {تاریخ} خودشان پر می‌شوند.",
+       "skip": PEOPLE, "silent": PEOPLE}
 SHOP = "<b>AFGHAN SELF</b>\nسلف برای حساب تلگرام خودت. یکی را انتخاب کن:"
 SHOP_BUY = "<b>خرید سلف</b>\nقیمت و روش پرداخت را پشتیبانی برایت می‌نویسد. با دکمهٔ پایین، درخواستت به پشتیبانی می‌رسد."
 SHOP_GUIDE = ("<b>راهنما</b>\n\n"
@@ -39,36 +39,40 @@ SHOP_GUIDE = ("<b>راهنما</b>\n\n"
 SHOP_SUPPORT = "<b>پشتیبانی</b>\nپیامت را همین‌جا بنویس؛ جواب هم همین‌جا می‌آید. کد ورود یا رمز نفرست."
 
 
-HELP = {
-    "del": "پیام پیوی که طرف پاک کند، با نام و زمان در «ذخیره‌شده‌ها» می‌ماند.",
-    "edit": "اگر کسی پیام پیوی‌اش را ویرایش کند، متن قبلی و تازه نگه داشته می‌شود.",
-    "keepdays": "پیام‌های نگه‌داشته‌شده چند روز بمانند، بعد خودشان پاک می‌شوند.",
-    "mediamb": "بزرگ‌ترین حجم عکس و ویدیوی ذخیره‌شونده. بزرگ‌تر از این فقط متنش می‌ماند.",
-    "skip": "افراد معاف: پیامشان نگه داشته نمی‌شود و منشی نمی‌گیرند.\nبرای افزودن، روی عدد کنارش بزن.",
-    "mem": "همهٔ پیام‌های نگه‌داشته‌شده را همین حالا پاک می‌کند.",
-    "away": "وقتی روشن باشد، هر کس در پیوی پیام بدهد یک بار جواب خودکار می‌گیرد.",
-    "gap": "هر نفر هر چند دقیقه فقط یک بار جواب منشی بگیرد.",
-    "typing": "قبل از جواب منشی، چند لحظه «در حال نوشتن…» نشان داده می‌شود تا طبیعی باشد.",
-    "text": "متنی که منشی می‌فرستد. {نام} جای نام طرف می‌آید.",
-    "kw": "وقتی کسی در پیوی این کلمه را بنویسد، جواب آماده می‌گیرد.",
-    "silent": "پیام تازهٔ این افراد فقط از پیش تو پاک می‌شود؛ طرف خبر نمی‌شود.\nبرای افزودن، روی عدد کنارش بزن.",
-    "clock": "ساعت را پشت نام خانوادگی‌ات نشان می‌دهد. با خاموش کردن، نام خودت برمی‌گردد.",
-    "step": "ساعت هر چند دقیقه تازه شود. کمتر از 5 دقیقه نیست تا حسابت محدود نشود.",
-    "font": "شکل عددهای ساعت در نام و بیو.",
-    "names": "نام کوچکت نوبتی بین نام‌هایی که نوشتی عوض می‌شود.",
-    "hours": "هر نام چند ساعت بماند.",
-    "bio": "بیوی تو با این متن پر می‌شود. با خاموش کردن، بیوی خودت برمی‌گردد.",
-    "off": "همهٔ کارها را خاموش می‌کند و نام و بیوی خودت برمی‌گردد. برای قطع کامل: تنظیمات تلگرام ← دستگاه‌ها.",
+# section -> (title, its switch, explanation)
+SECTIONS = {
+    "del": ("ضد حذف", "del", "پیام پیوی که طرف پاک کند، با نام و زمان در «ذخیره‌شده‌ها» می‌ماند. عکس و ویدیو تا حجمی که انتخاب کنی. پیام زمان‌دار و چت محافظت‌شده ذخیره نمی‌شود."),
+    "edit": ("ضد ویرایش", "edit", "اگر کسی پیام پیوی‌اش را ویرایش کند، متن قبلی و تازه نگه داشته می‌شود."),
+    "away": ("منشی", "away", "وقتی نیستی، هر کس در پیوی پیام بدهد یک بار جواب خودکار می‌گیرد. با خاموش کردن، نام کسانی که پیام دادند می‌آید."),
+    "kw": ("پاسخ کلمه‌ای", "kw_on", "وقتی کسی در پیوی کلمه‌ای را که تعیین کردی بنویسد، جواب آماده می‌گیرد."),
+    "clock": ("ساعت در نام", "clock", "ساعت را پشت نام خانوادگی‌ات نشان می‌دهد. با خاموش کردن، نام خودت برمی‌گردد. کمتر از 5 دقیقه نیست تا حسابت محدود نشود."),
+    "names": ("نام چرخشی", "names_on", "نام کوچکت نوبتی بین نام‌هایی که نوشتی عوض می‌شود. با خاموش کردن، نام خودت برمی‌گردد."),
+    "bio": ("بیو", "bio_on", "بیوی تو با این متن پر می‌شود. با خاموش کردن، بیوی خودت برمی‌گردد."),
+    "skip": ("استثنا", None, "افراد معاف: پیامشان نگه داشته نمی‌شود و منشی نمی‌گیرند."),
+    "silent": ("سکوت", None, "پیام تازهٔ این افراد فقط از پیش تو پاک می‌شود؛ طرف خبر نمی‌شود."),
+    "mem": ("حافظه", None, "پیام‌های پیوی چند روز اینجا می‌مانند تا اگر پاک شدند نشانت داده شوند؛ بعد خودشان پاک می‌شوند."),
 }
+GUIDE = {
+    "prot": ("محافظت", "<code>ضد حذف روشن</code>\n<code>ضد حذف خاموش</code>\n<code>ضد ویرایش روشن</code>\n<code>ضد ویرایش خاموش</code>\n<code>پاک کردن حافظه</code>"),
+    "away": ("منشی", "<code>منشی روشن</code>\n<code>منشی خاموش</code>\n<code>متن منشی = نوشتهٔ تو با {نام}</code>"),
+    "kw": ("پاسخ کلمه‌ای", "<code>پاسخ سلام = سلام، خوبی؟</code>\n<code>پاسخ هرجا قیمت = برایت می‌نویسم</code>\n<code>حذف پاسخ سلام</code>\n"
+                          "<code>پاسخ‌ها روشن</code>\n<code>پاسخ‌ها خاموش</code>"),
+    "prof": ("پروفایل", "<code>ساعت روشن</code>\n<code>ساعت خاموش</code>\n<code>نام‌ها = احمد | احمد جان</code>\n<code>نام چرخشی روشن</code>\n<code>نام چرخشی خاموش</code>\n"
+                        "<code>بیو = متن {ساعت} {تاریخ}</code>\n<code>بیو روشن</code>\n<code>بیو خاموش</code>"),
+    "people": ("افراد", "<code>استثنا @username</code>\n<code>حذف استثنا @username</code>\n<code>سکوت @username</code>\n<code>حذف سکوت @username</code>"),
+    "save": ("ذخیره", "در هر چت، روی پیام ریپلای کن و بنویس:\n<code>ذخیره</code>\nپیام به «ذخیره‌شده‌ها» می‌آید."),
+    "self": ("سلف", "<code>پنل</code>\n<code>راهنما</code>\n<code>سلف روشن</code>\n<code>سلف خاموش</code>"),
+}
+RED, GREEN, BLUE = "danger", "success", "primary"
 
 
 def esc(x):
     return html.escape(str(x), quote=False)
 
 
-def btn(text, data):
+def btn(text, data, style=None):
     from aiogram.types import InlineKeyboardButton
-    return InlineKeyboardButton(text=text, callback_data=data)
+    return InlineKeyboardButton(text=text, callback_data=data, **({"style": style} if style else {}))
 
 
 def kb(rows):
@@ -76,83 +80,90 @@ def kb(rows):
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def tabs(active):
-    names = [("prot", "محافظت"), ("sec", "منشی"), ("prof", "پروفایل")]
-    return [btn(("● " if k == active else "") + fa, "t:" + k) for k, fa in names]
-
-
 def is_on(s):
     return any(s[k] for k in SWITCHES)
-
-
-def home_text(s, db):
-    return "<b>سلف افغان</b> · %s\nدر حافظه %d پیام · %d پاسخ کلمه‌ای · استثنا %d نفر" % (
-        "روشن" if is_on(s) else "خاموش", db.count(), len(db.kw_all()), len(s["skip"]))
 
 
 def short(t, n=300):
     return t if len(t) <= n else t[:n].rstrip() + "…"
 
 
+def home(s, db):
+    def b(sec):
+        title, key, _ = SECTIONS[sec]
+        n = " (%d)" % len(s[sec]) if sec in ("skip", "silent") and s[sec] else ""
+        return btn(title + n + (" ✓" if key and s[key] else ""), "v:" + sec)
+    on = is_on(s)
+    return "<b>سلف افغان</b>\nیکی از بخش‌ها را انتخاب کن. بخش‌های روشن ✓ دارند.", kb([
+        [btn("سلف: " + ("روشن" if on else "خاموش"), "noop", BLUE), btn("%d پیام" % db.count(), "v:mem", BLUE), btn("%d پاسخ" % len(db.kw_all()), "l:kw:0", BLUE)],
+        [b("del"), b("edit")],
+        [b("away")],
+        [b("kw")],
+        [b("clock"), b("names")],
+        [b("bio")],
+        [b("skip"), b("silent")],
+        [b("mem")],
+        [btn("راهنمای دستورها", "g:", BLUE)],
+        [btn("خاموش کردن سلف", "c:off", RED) if on else btn("روشن کردن سلف", "x:on", GREEN)],
+        [btn("بستن", "close", RED)]])
+
+
+def guide(which=""):
+    if which in GUIDE:
+        title, text = GUIDE[which]
+        return "<b>راهنمای %s</b>\nاین‌ها را در «ذخیره‌شده‌ها» بنویس:\n\n%s" % (title, text), kb([[btn("بازگشت", "g:", BLUE)]])
+    b = lambda k: btn(GUIDE[k][0], "g:" + k)
+    return "<b>راهنمای دستورها</b>\nبخش مورد نظرت را انتخاب کن:", kb([
+        [b("prot"), b("away")], [b("kw")], [b("prof"), b("people")], [b("save"), b("self")], [btn("بازگشت", "v:home", BLUE)]])
+
+
+def section(sec, s, db, now=None):
+    """one part of the self: what it is, on or off, and its own settings"""
+    title, key, about = SECTIONS[sec]
+    rows, more = [], ""
+    if key:
+        rows.append([btn("خاموش کردن", "x:" + sec, RED) if s[key] else btn("روشن کردن", "x:" + sec, GREEN)])
+    if sec == "del":
+        rows += [[btn("نگهداری: %d روز" % s["keep_days"], "x:keepdays"), btn("رسانه: تا %d MB" % s["media_mb"], "x:mediamb")]]
+    elif sec == "mem":
+        more = "\n<b>در حافظه:</b> %d پیام" % db.count()
+        rows += [[btn("نگهداری: %d روز" % s["keep_days"], "x:keepdays:mem")], [btn("پاک کردن حافظه", "c:clearmem", RED)]]
+    elif sec == "away":
+        more = "\n<b>متن:</b> " + esc(short(s["away_text"]))
+        rows += [[btn("ویرایش متن", "a:away", BLUE)],
+                 [btn("هر نفر: %d دقیقه" % s["away_gap"], "x:gap"), btn("در حال نوشتن: " + ("روشن" if s["typing"] else "خاموش"), "x:typing")]]
+    elif sec == "kw":
+        more = "\n<b>پاسخ‌ها:</b> %d" % len(db.kw_all())
+        rows += [[btn("افزودن پاسخ", "a:kw", BLUE), btn("فهرست پاسخ‌ها", "l:kw:0", BLUE)]]
+    elif sec == "clock":
+        rows += [[btn("هر %d دقیقه" % s["clock_step"], "x:step"), btn("فونت: " + styled("12:45", s["font"]), "x:font")]]
+    elif sec == "names":
+        more = "\n<b>نام‌ها:</b> " + (esc(short(" | ".join(s["names"]))) or "—")
+        rows += [[btn("ویرایش نام‌ها", "a:names", BLUE)], [btn("هر نام: %d ساعت" % s["names_hours"], "x:hours")]]
+    elif sec == "bio":
+        more = "\n<b>متن:</b> " + (esc(fill_time(s["bio"], s["font"], now or time.time())) or "—")
+        rows += [[btn("ویرایش بیو", "a:bio", BLUE)], [btn("فونت: " + styled("12:45", s["font"]), "x:font:bio")]]
+    rows.append([btn("بازگشت", "v:home", BLUE)])
+    state = "\n<b>وضعیت:</b> %s" % ("فعال" if s[key] else "غیرفعال") if key else ""
+    return "<b>• %s</b>\n%s%s\n\n<blockquote>%s</blockquote>" % (title, state, more, about), kb(rows)
+
+
 def listing(tab, s, db, at):
     """a list with a delete button on each row, 8 per page"""
+    title, _, about = SECTIONS[tab]
     if tab == "kw":
         items = [("dk:%d:%d" % (r["id"], at), r["key"] + (" (هرجا)" if r["mode"] == "any" else "")) for r in db.kw_all()]
-        head, empty = "پاسخ‌های کلمه‌ای", "هنوز پاسخی نیست."
     else:
         items = [("d%s:%s:%d" % (tab, uid, at), n) for uid, n in s[tab].items()]
-        head, empty = {"skip": "استثنا", "silent": "سکوت"}[tab], "هنوز کسی نیست."
     pages = max(1, (len(items) + 7) // 8)
     at = min(max(0, at), pages - 1)
-    rows = [[btn("حذف", d), btn(short(n, 30), "noop")] for d, n in items[at * 8:at * 8 + 8]]
+    rows = [[btn(short(n, 30), "noop"), btn("حذف", d, RED)] for d, n in items[at * 8:at * 8 + 8]]
     if pages > 1:
-        rows.append([btn("بعدی", "l:%s:%d" % (tab, (at + 1) % pages)), btn("%d از %d" % (at + 1, pages), "noop"),
-                     btn("قبلی", "l:%s:%d" % (tab, (at - 1) % pages))])
-    if tab == "kw":
-        rows.append([btn("افزودن پاسخ", "a:kw")])
-    else:
-        rows.append([btn("افزودن شخص", "a:" + tab)])
-    rows.append([btn("برگشت", "t:sec" if tab == "kw" else "t:prot")])
-    return "<b>%s</b> · %d" % (head, len(items)) + ("" if items else "\n" + esc(empty)), kb(rows)
-
-
-def page(tab, s, db, now=None):
-    on = lambda v: "روشن ✓" if v else "خاموش"
-    now = now or time.time()
-    rows, more = [tabs(tab)], ""
-    if tab == "sec":
-        rows += [
-            [btn(on(s["away"]), "x:away"), btn("روشن/خاموش", "h:away"), btn("منشی", "h:away")],
-            [btn("%d دقیقه" % s["away_gap"], "x:gap"), btn("فاصله", "h:gap"), btn("هر نفر", "h:gap")],
-            [btn(on(s["typing"]), "x:typing"), btn("نوشتن…", "h:typing"), btn("تایپینگ", "h:typing")],
-            [btn("ویرایش", "a:away"), btn("متن منشی", "h:text")],
-            [btn(on(s["kw_on"]), "x:kw_on"), btn("فهرست", "l:kw:0"), btn("پاسخ کلمه‌ای", "h:kw")],
-        ]
-        more = "\n\n<b>متن منشی:</b>\n" + esc(short(s["away_text"]))
-    elif tab == "prof":
-        rows += [
-            [btn(on(s["clock"]), "x:clock"), btn("در نام", "h:clock"), btn("ساعت", "h:clock")],
-            [btn("%d دقیقه" % s["clock_step"], "x:step"), btn("تازه شدن", "h:step"), btn("ساعت", "h:step")],
-            [btn(styled("12:45", s["font"]), "x:font"), btn("فونت", "h:font")],
-            [btn(on(s["names_on"]), "x:names_on"), btn("ویرایش", "a:names"), btn("نام چرخشی", "h:names")],
-            [btn("%d ساعت" % s["names_hours"], "x:hours"), btn("هر نام", "h:hours")],
-            [btn(on(s["bio_on"]), "x:bio_on"), btn("ویرایش", "a:bio"), btn("بیو", "h:bio")],
-        ]
-        more = "\n\n<b>نام‌ها:</b> %s\n<b>بیو:</b> %s" % (esc(short(" | ".join(s["names"]))) or "—",
-                                                     esc(fill_time(s["bio"], s["font"], now)) or "—")
-    else:  # protection
-        tab = "prot"
-        rows += [
-            [btn(on(s["del"]), "x:del"), btn("روشن/خاموش", "h:del"), btn("ضد حذف", "h:del")],
-            [btn(on(s["edit"]), "x:edit"), btn("روشن/خاموش", "h:edit"), btn("ضد ویرایش", "h:edit")],
-            [btn("%d روز" % s["keep_days"], "x:keepdays"), btn("نگهداری", "h:keepdays"), btn("مدت", "h:keepdays")],
-            [btn("تا %d MB" % s["media_mb"], "x:mediamb"), btn("رسانه", "h:mediamb"), btn("حجم", "h:mediamb")],
-            [btn("%d نفر" % len(s["skip"]), "l:skip:0"), btn("استثنا", "h:skip")],
-            [btn("%d نفر" % len(s["silent"]), "l:silent:0"), btn("سکوت", "h:silent")],
-            [btn("پاک کردن", "c:clearmem"), btn("حافظه", "h:mem")],
-        ]
-    rows.append([btn("بستن", "close"), btn("خاموش کردن سلف", "c:off") if is_on(s) else btn("روشن کردن سلف", "x:on")])
-    return home_text(s, db) + "\n\n" + {"prot": "محافظت پیوی", "sec": "منشی و پاسخ خودکار", "prof": "پروفایل"}[tab] + more, kb(rows)
+        rows.append([btn("قبلی", "l:%s:%d" % (tab, (at - 1) % pages)), btn("%d از %d" % (at + 1, pages), "noop"),
+                     btn("بعدی", "l:%s:%d" % (tab, (at + 1) % pages))])
+    rows.append([btn("افزودن پاسخ" if tab == "kw" else "افزودن شخص", "a:" + tab, GREEN)])
+    rows.append([btn("بازگشت", "v:kw" if tab == "kw" else "v:home", BLUE)])
+    return "<b>• %s</b>\n\n<b>تعداد:</b> %d\n\n<blockquote>%s</blockquote>" % (title, len(items), about), kb(rows)
 
 
 def remove(db, tab, arg):
@@ -168,7 +179,13 @@ def remove(db, tab, arg):
 
 
 def view_of(what, s, db):
-    return listing(what, s, db, 0) if what in ("kw", "skip", "silent") else page(what, s, db)
+    if what == "kwlist":
+        return listing("kw", s, db, 0)
+    if what in ("skip", "silent"):
+        return listing(what, s, db, 0)
+    if what == "help":
+        return guide()
+    return section(what, s, db) if what in SECTIONS else home(s, db)
 
 
 def ask(what, s, db):
@@ -176,8 +193,7 @@ def ask(what, s, db):
     rows = []
     if what in ("skip", "silent"):
         rows = [[btn(short(n, 30), "ap:%s:%d" % (what, uid))] for uid, n in db.recent_people() if str(uid) not in s[what]]
-    back = ASK[what][0]
-    return esc(ASK[what][1]), kb(rows + [[btn("برگشت", "l:%s:0" % back if back == what else "t:" + back)]])
+    return "<b>• %s</b>\n\n%s" % (SECTIONS[what][0], esc(ASK[what])), kb(rows + [[btn("لغو", "v:" + what, RED)]])
 
 
 def turn(options, v):
@@ -185,44 +201,34 @@ def turn(options, v):
 
 
 def change(s, act):
-    """one press on a value button; returns (tab, note, went through?)"""
-    if act in ("del", "edit"):
-        s[act] ^= 1
-    elif act == "keepdays":
-        s["keep_days"] = turn(KEEP_DAYS, s["keep_days"])
-    elif act == "mediamb":
-        s["media_mb"] = turn(MEDIA_MB, s["media_mb"])
-    elif act == "off":
+    """one press on a value button; returns (section, note, went through?)"""
+    act, _, where = act.partition(":")
+    if act in SECTIONS and SECTIONS[act][1]:
+        key = SECTIONS[act][1]
+        if act in ("names", "bio") and not s[key] and not s[act]:
+            return act, "اول با دکمهٔ «ویرایش» متنش را بنویس.", False
+        s[key] ^= 1
+        note = "%s %s شد" % (SECTIONS[act][0], "روشن" if s[key] else "خاموش")
+        return act, note + ("؛ تا یک دقیقهٔ دیگر در پروفایل دیده می‌شود" if act in ("clock", "names", "bio") else ""), True
+    if act == "off":
         master(s, False)
-        return "prot", "همه خاموش شد", True
-    elif act == "on":                            # what was on before; at least the protection
+        return "home", "همه خاموش شد", True
+    if act == "on":
         master(s, True)
-        return "prot", "سلف روشن شد", True
-    elif act in ("away", "typing", "kw_on"):
-        s[act] ^= 1
-        return "sec", ("منشی روشن شد" if s["away"] else "منشی خاموش شد") if act == "away" else "✓", True
-    elif act == "gap":
-        s["away_gap"] = turn(GAPS, s["away_gap"])
-        return "sec", "✓", True
-    elif act in ("names_on", "bio_on") and not s[act] and not s[act[:-3]]:
-        return "prof", "اول با «ویرایش» متنش را بنویس.", False
-    elif act in ("clock", "names_on", "bio_on"):
-        s[act] ^= 1
-        return "prof", "تا یک دقیقهٔ دیگر در پروفایل دیده می‌شود", True
-    elif act == "step":
-        s["clock_step"] = turn(STEPS, s["clock_step"])
-        return "prof", "✓", True
-    elif act == "hours":
-        s["names_hours"] = turn(HOURS, s["names_hours"])
-        return "prof", "✓", True
-    elif act == "font":
-        s["font"] = turn(list(FONTS), s["font"])
-        return "prof", "✓", True
-    return "prot", "✓", True
+        return "home", "سلف روشن شد", True
+    if act == "typing":
+        s["typing"] ^= 1
+        return "away", "✓", True
+    for name, key, options, sec in (("keepdays", "keep_days", KEEP_DAYS, "del"), ("mediamb", "media_mb", MEDIA_MB, "del"), ("gap", "away_gap", GAPS, "away"),
+                                    ("step", "clock_step", STEPS, "clock"), ("hours", "names_hours", HOURS, "names"), ("font", "font", list(FONTS), "clock")):
+        if act == name:
+            s[key] = turn(options, s[key])
+            return where if where in SECTIONS else sec, "✓", True
+    return "home", "✓", True
 
 
 def shop():
-    return SHOP, kb([[btn("خرید سلف", "s:buy")], [btn("راهنما", "s:guide"), btn("پشتیبانی", "s:support")]])
+    return SHOP, kb([[btn("خرید سلف", "s:buy", GREEN)], [btn("راهنما", "s:guide"), btn("پشتیبانی", "s:support")]])
 
 
 def install(dp, db, owner):
@@ -248,13 +254,19 @@ def install(dp, db, owner):
 
     async def to_owner(bot, u, title, message=None):
         """a card for the owner; an answer (reply) to it goes back to this person"""
-        ids = [(await bot.send_message(owner, "%s\n👤 %s\n<i>برای جواب، روی این پیام ریپلای کن.</i>" % (title, person(u)), parse_mode="HTML")).message_id]
+        async def note(mid):
+            now = int(time.time())
+            db.c.execute("delete from support where ts<?", (now - 30 * 86400,))
+            db.c.execute("insert or replace into support values(?,?,?)", (mid, u.id, now))
+            db.c.commit()
+        await note((await bot.send_message(owner, "%s\n👤 %s\n<i>برای جواب، روی این پیام ریپلای کن.</i>" % (title, person(u)), parse_mode="HTML")).message_id)
         if message is not None:
-            ids.append((await message.copy_to(owner)).message_id)
-        now = int(time.time())
-        db.c.execute("delete from support where ts<?", (now - 30 * 86400,))
-        db.c.executemany("insert or replace into support values(?,?,?)", [(i, u.id, now) for i in ids])
-        db.c.commit()
+            await note((await message.copy_to(owner)).message_id)
+
+    def in_talk(uid):
+        """asked for support just now, or a talk of the last 7 days goes on"""
+        last = db.c.execute("select max(ts) from support where uid=?", (uid,)).fetchone()[0] or 0
+        return time.time() - support.get(uid, 0) < SUPPORT_WAIT or time.time() - last < 7 * 86400
 
     async def show(q, view):
         try:
@@ -291,7 +303,7 @@ def install(dp, db, owner):
     @dp.message(private)
     async def on_message(m):
         uid = m.from_user.id
-        if uid != owner and not (m.text or "").startswith("/") and time.time() - support.get(uid, 0) < SUPPORT_WAIT:
+        if uid != owner and not (m.text or "").startswith("/") and in_talk(uid):
             if not allowed(uid):
                 return await m.answer("پیام‌هایت زیاد شد؛ چند دقیقه بعد دوباره بنویس.")
             try:
@@ -309,10 +321,10 @@ def install(dp, db, owner):
     @dp.callback_query(F.data.startswith("s:"))
     async def on_shop(q):
         what, uid = q.data[2:], q.from_user.id
-        back = [btn("برگشت", "s:home")]
+        back = [btn("بازگشت", "s:home", BLUE)]
         support.pop(uid, None)
         if what == "buy":
-            await show(q, (SHOP_BUY, kb([[btn("درخواست خرید", "s:order")], back])))
+            await show(q, (SHOP_BUY, kb([[btn("درخواست خرید", "s:order", GREEN)], back])))
         elif what == "guide":
             await show(q, (SHOP_GUIDE, kb([back])))
         elif what == "support":
@@ -349,16 +361,16 @@ def install(dp, db, owner):
             await show(q, shop())
             return await q.answer("پنل حالا در «ذخیره‌شده‌ها» است. همان‌جا بنویس: پنل", show_alert=True)
         op, _, arg = (q.data or "").partition(":")
-        if op == "h":
-            return await q.answer(HELP.get(arg, ""), show_alert=True)
         if op == "noop":
             return await q.answer()
         db.set_val("wait", None)                      # any other button ends the waiting for a text
         note = None
         if op == "close":
             await show(q, ("پنل بسته شد. برای باز کردن بنویس: پنل", None))
-        elif op == "t":
-            await show(q, page(arg, db.conf(), db))
+        elif op == "v":
+            await show(q, view_of(arg, db.conf(), db))
+        elif op == "g":
+            await show(q, guide(arg))
         elif op == "l":
             tab, _, at = arg.partition(":")
             if tab in ("kw", "skip", "silent"):
@@ -375,20 +387,20 @@ def install(dp, db, owner):
             await show(q, listing(tab, db.conf(), db, 0))
         elif op == "c" and arg in ("clearmem", "off"):
             t = "همهٔ پیام‌های نگه‌داشته‌شده پاک شود؟" if arg == "clearmem" else "همهٔ کارهای سلف خاموش شود؟"
-            await show(q, (t, kb([[btn("نه", "t:prot"), btn("بله", "x:" + arg)]])))
+            await show(q, (t, kb([[btn("بله", "x:" + arg, RED), btn("نه", "v:mem" if arg == "clearmem" else "v:home", BLUE)]])))
         elif op in ("dk", "dskip", "dsilent"):
             await show(q, remove(db, op[1:], arg))
             note = "حذف شد"
         elif op == "x" and arg == "clearmem":
             note = "حافظه پاک شد: %d پیام" % db.forget()
-            await show(q, page("prot", db.conf(), db))
+            await show(q, section("mem", db.conf(), db))
         elif op == "x":
             res = []
             s = db.update(lambda s: res.append(change(s, arg)))
             tab, note, went = res[0]
             if not went:
                 return await q.answer(note, show_alert=True)
-            await show(q, page(tab, s, db))
+            await show(q, view_of(tab, s, db))
         await q.answer(note)
 
 

@@ -537,7 +537,7 @@ def test_every_button_of_every_page_works(panel):
     panel.db.kw_add("سلام", "any", "text", "x", "")
     panel.db.add(1, 77, "Neu", "x", "", 1)
     panel.db.update(lambda s: s.update(skip={"5": "A"}, silent={"6": "B"}, names=["a", "b"], bio="{ساعت}"))
-    todo, seen = ["t:prot"], set()
+    todo, seen = ["v:home"], set()
     while todo:
         todo.sort(key=lambda x: x != "x:clearmem")     # empties the list of the last writers: at the very end
         d = todo.pop()
@@ -546,22 +546,21 @@ def test_every_button_of_every_page_works(panel):
         seen.add(d)
         r = panel.tap(d)
         assert r, d
-        if d.startswith("h:"):
-            assert 0 < len(r[0].text) <= 200, d       # Telegram's limit of a pop-up
+        assert all(len(m.text or "") <= 200 for m in r if type(m).__name__ == "AnswerCallbackQuery"), d      # Telegram's limit of a pop-up
         for m in r:
             if hasattr(getattr(m, "reply_markup", None), "inline_keyboard"):
                 assert m.inline_message_id == "i" and len(m.text) < 4096
                 todo += [x.callback_data for x in buttons(m)]
                 assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
-    assert {"t:prof", "x:font", "a:bio", "x:off", "dskip:5:0", "dsilent:6:0", "a:skip"} <= seen
+    assert {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0"} <= seen
     assert any(d.startswith("dk:") for d in seen) and any(d.startswith("ap:") for d in seen)
     assert not panel.db.kw_all()
 
 
 def test_inline_panel_only_for_the_owner(panel):
-    r = panel.query("panel prof")[0]
-    assert r.is_personal and r.cache_time == 0 and "پروفایل" in r.results[0].input_message_content.message_text
-    for q in ("", "panel kw", "panel skip", "x y"):
+    r = panel.query("panel bio")[0]
+    assert r.is_personal and r.cache_time == 0 and "بیو" in r.results[0].input_message_content.message_text
+    for q in ("", "panel kwlist", "panel skip", "panel help", "x y"):
         assert panel.query(q)[0].results[0].reply_markup.inline_keyboard
     assert panel.query("panel", uid=9)[0].results == []
 
@@ -630,17 +629,19 @@ def ask(b, what):
 
 
 def test_panel_opens_in_saved_messages(sb):
-    assert cmd(sb, "پنل") is None and sb.cl.sent == [("me", "panel prot")]
+    assert cmd(sb, "پنل") is None and sb.cl.sent == [("me", "panel home")]
     sb.cl.fail = type("BotInlineDisabledError", (Exception,), {})()
-    assert "/setinline" in cmd(sb, "پنل")
+    e = Ev(Msg("پنل", out=True), uid=ME)
+    go(sb.on_out(e))
+    assert "/setinline" in e.out[0] and "سلف خاموش" in e.out[1]
     sb.st.set_val("bot", None)
-    assert "باز نشد" in cmd(sb, "سلف")
+    assert cmd(sb, "سلف")
 
 
 def test_text_for_the_panel_written_in_saved_messages(sb):
     ask(sb, "away")
     cmd(sb, "نیستم {نام}")
-    assert sb.st.conf()["away_text"] == "نیستم {نام}" and sb.cl.sent == [("me", "panel sec")]
+    assert sb.st.conf()["away_text"] == "نیستم {نام}" and sb.cl.sent == [("me", "panel away")]
     assert cmd(sb, "a note for me") is None and sb.st.conf()["away_text"] == "نیستم {نام}"
     ask(sb, "kw")
     assert "❌" in cmd(sb, "بدون مساوی") and S.waiting(sb.st) == "kw"
@@ -688,13 +689,13 @@ def test_off_then_on_brings_the_same_back(panel):
     before = {k: panel.db.conf()[k] for k in S.SWITCHES}
     panel.tap("x:off")
     panel.tap("x:off")                              # double tap
-    assert "x:on" in [x.callback_data for x in buttons(panel.tap("t:prot")[0])]
+    assert "x:on" in [x.callback_data for x in buttons(panel.tap("v:home")[0])]
     panel.tap("x:on")
     assert {k: panel.db.conf()[k] for k in S.SWITCHES} == before
 
 
 def test_turn_on_without_text_is_refused(panel):
-    assert panel.tap("x:names_on")[0].show_alert and not panel.db.conf()["names_on"]
+    assert panel.tap("x:names")[0].show_alert and not panel.db.conf()["names_on"]
 
 
 def test_off_switches_everything_off(panel):
@@ -710,11 +711,39 @@ def test_many_answers_have_pages(panel):
     assert sum(x.callback_data.startswith("dk:") for x in buttons(r)) == 4
 
 
-def test_html_in_names_is_escaped(panel):
-    panel.db.update(lambda s: s.update(names=["<b>", "&"], bio="<i>", away_text="<a"))
-    for t in ("prof", "sec"):
-        m = panel.tap("t:" + t)[0].text
-        assert "<i>" not in m and "<a\n" not in m and "| &amp;" in m or t == "sec"
+def test_html_in_texts_is_escaped(panel):
+    panel.db.update(lambda s: s.update(names=["<b>", "&"], bio="<i>", away_text="<a", skip={"5": "<u>"}))
+    assert "&lt;b&gt; | &amp;" in panel.tap("v:names")[0].text and "&lt;i&gt;" in panel.tap("v:bio")[0].text and "&lt;a" in panel.tap("v:away")[0].text
+
+
+def test_colours_and_state(panel):
+    m = panel.tap("v:del")[0]
+    b = buttons(m)[0]
+    assert (b.text, b.model_dump()["style"]) == ("خاموش کردن", "danger") and "فعال" in m.text
+    b = buttons(panel.tap("x:del")[0])[0]
+    assert (b.text, b.model_dump()["style"]) == ("روشن کردن", "success") and not panel.db.conf()["del"]
+    assert "بیو" in panel.tap("x:font:bio")[0].text    # stays where it was pressed
+
+
+@pytest.mark.parametrize("what", ["away", "bio", "names", "kw", "skip"])
+@pytest.mark.parametrize("c", ["منشی خاموش", "ساعت روشن", "راهنما", "حذف پاسخ سلام", "سکوت @nobody_x"])
+def test_a_command_is_never_taken_as_text(sb, what, c):
+    sb.st.update(lambda s: s.update(away=1))
+    before = {k: sb.st.conf()[k] for k in ("away_text", "bio", "names", "skip")}
+    ask(sb, what)
+    cmd(sb, c)
+    now_ = sb.st.conf()
+    assert {k: now_[k] for k in before} == before and S.waiting(sb.st) is None and sb.st.kw_all() == []
+    assert now_["away"] == (c != "منشی خاموش") and now_["clock"] == (c == "ساعت روشن")
+
+
+def test_talk_goes_on_later(panel, now):
+    panel.tap("s:support", uid=9, inline=False)
+    panel.say("one", uid=9)
+    now.v += 2 * 86400
+    assert [x.chat_id for x in panel.say("two", uid=9)] == [ME, ME, 9]
+    now.v += 8 * 86400
+    assert [x.chat_id for x in panel.say("three", uid=9)] == [9]
 
 
 def test_old_settings_of_rev2_are_read(tmp_path):
@@ -722,7 +751,7 @@ def test_old_settings_of_rev2_are_read(tmp_path):
     st.set_val("s", {"del": 1, "edit": 0, "skip": {"5": "A"}, "kw_scope": "pv", "away_text": "x"})
     c = st.conf()
     assert c["edit"] == 0 and c["skip"] == {"5": "A"} and c["clock"] == 0
-    B.page("prof", c, st)
+    B.home(c, st)
 
 
 def test_two_programs_do_not_lose_settings(tmp_path):

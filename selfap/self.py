@@ -52,7 +52,7 @@ SWITCH_RX = re.compile(r"^(ساعت|بیو|نام چرخشی|پاسخ ?ها) (ر
 SILENT_RX = re.compile(r"^(حذف سکوت|سکوت) (@?\w{4,32}|\d{5,15})$")
 SWITCHES = ("del", "edit", "away", "kw_on", "clock", "names_on", "bio_on")
 MASTER_RX = re.compile(r"^(?:سلف (روشن|فعال|خاموش|غیر ?فعال)|(روشن|فعال|خاموش|غیر ?فعال) سلف)$")
-PANEL_WORDS = ("سلف", "پنل", "self", "panel")
+PANEL_WORDS = ("سلف", "پنل", "تنظیمات", "self", "panel")
 TOGGLE_RX = re.compile(r"^ضد (حذف|ویرایش) (روشن|خاموش)$")
 SKIP_RX = re.compile(r"^(حذف استثنا|استثنا) (@?\w{4,32}|\d{5,15})$")
 KW_ADD_RX = re.compile(r"^پاسخ\s+(?:(هرجا|هر جا)\s+)?(.{1,40}?)\s*=\s*([\s\S]{1,1000})$")
@@ -105,6 +105,12 @@ def set_text(s, what, raw):
             return "هر نام باید تا %d حرف باشد." % NAME_MAX
         s["names"] = names
     return ""
+
+
+def is_command(t):
+    """a written command always wins over a text the panel waits for"""
+    return t in PANEL_WORDS + ("راهنما", "پاک کردن حافظه", "پاکسازی حافظه") or any(
+        r.match(t) for r in (MASTER_RX, AWAY_RX, SWITCH_RX, TOGGLE_RX, SKIP_RX, SILENT_RX, SET_RX, KW_DEL_RX))
 
 
 def waiting(st):
@@ -375,7 +381,7 @@ def status_card(s, count):
             "<code>ساعت روشن</code> · <code>نام‌ها = احمد | احمد جان</code> · <code>نام چرخشی روشن</code>\n"
             "<code>بیو = متن {ساعت} {تاریخ}</code> · <code>بیو روشن</code>\n<code>سکوت @username</code> · <code>حذف سکوت @username</code>\n"
             "<code>ضد حذف خاموش</code> · <code>استثنا @username</code> · <code>پاک کردن حافظه</code>\n\n"
-            "<b>در هر چت</b>\nریپلای + <code>ذخیره</code>\n\n<i>برای پنل دکمه‌ای همین‌جا بنویس: پنل</i>") % (
+            "<b>در هر چت</b>\nریپلای + <code>ذخیره</code>\n\n<i>برای پنل دکمه‌ای بنویس: پنل</i>") % (
                 on(s["del"]), on(s["edit"]), on(s.get("away")), skip, count, s.get("keep_days", 3))
 
 
@@ -669,18 +675,19 @@ class Self:
             return await self.save(ev)
         if ev.chat_id != self.me or getattr(ev.message, "via_bot_id", None):
             return
-        if t not in PANEL_WORDS and not MASTER_RX.match(t):
-            what = waiting(self.st)
-            if what:
-                return await self.panel_text(ev, what, t)
+        what = waiting(self.st)
+        if what and is_command(t) and not getattr(ev.message, "fwd_from", None):
+            self.st.set_val("wait", None)
+        elif what:
+            return await self.panel_text(ev, what, t)
         if getattr(ev.message, "fwd_from", None):       # someone else's text is never a command
             return
         s = self.st.conf()
         if t in PANEL_WORDS:
             self.st.set_val("wait", None)
-            return await self.open_panel(ev, "prot")
+            return await self.open_panel(ev, "home")
         if t == "راهنما":
-            return await ev.reply(status_card(s, self.st.count()), parse_mode="html")
+            return await self.open_panel(ev, "help")
         mt = MASTER_RX.match(t)
         if mt:
             on = (mt[1] or mt[2]) in ("روشن", "فعال")
@@ -758,11 +765,12 @@ class Self:
                 why = "ربات پنل جواب نداد. چند لحظه بعد دوباره بنویس: پنل"
                 if type(e).__name__ == "BotInlineDisabledError":
                     why = "اول یک بار در @BotFather بنویس /setinline، ربات @%s را انتخاب کن و بنویس: panel" % bot
-        await ev.reply("❌ پنل باز نشد.\n%s\n\nدستورهای نوشتنی: راهنما" % why, parse_mode=None)
+        await ev.reply("❌ پنل باز نشد.\n%s" % esc(why), parse_mode="html")
+        await ev.reply(status_card(self.st.conf(), self.st.count()), parse_mode="html")      # the written commands always work
 
     async def panel_text(self, ev, what, t):
         """the answer to a question of the panel, written in Saved Messages"""
-        tab = {"away": "sec", "names": "prof", "bio": "prof"}.get(what, what)
+        tab = "kwlist" if what == "kw" else what
         if t == "لغو":
             self.st.set_val("wait", None)
             return await self.open_panel(ev, tab)
