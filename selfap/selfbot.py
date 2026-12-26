@@ -9,7 +9,7 @@ import os
 import sys
 import time
 
-from self import FONTS, REV, STATE, Store, fill_time, parse_kw, set_text, styled   # one source for settings and rules
+from self import FONTS, REV, STATE, SWITCHES, TELEGRAM, Store, fill_time, master, parse_kw, set_text, styled   # one source for settings and rules
 
 LOG = logging.getLogger("selfbot")
 WAIT = 600                       # a text is expected for 10 minutes after the button
@@ -18,6 +18,7 @@ MEDIA_MB = [10, 20, 50]
 GAPS = [15, 30, 60, 120]
 STEPS = [5, 10, 30]
 HOURS = [1, 6, 24]
+PICK = {"skip": 1, "silent": 2}  # the number Telegram sends back with the chosen people
 ASK = {"away": ("sec", "متن تازهٔ منشی را بنویس. {نام} جای نام طرف می‌آید."),
        "kw": ("kw", "پاسخ را این‌طور بنویس:\nسلام = سلام، خوبی؟\n\nاگر کلمه هرجای جمله بود:\nهرجا سلام = سلام، خوبی؟\n\nبرای چند جواب نوبتی بین آن‌ها | بگذار."),
        "names": ("prof", "نام‌ها را با | جدا کن:\nاحمد | احمد جان"),
@@ -29,14 +30,14 @@ HELP = {
     "edit": "اگر کسی پیام پیوی‌اش را ویرایش کند، متن قبلی و تازه نگه داشته می‌شود.",
     "keepdays": "پیام‌های نگه‌داشته‌شده چند روز بمانند، بعد خودشان پاک می‌شوند.",
     "mediamb": "بزرگ‌ترین حجم عکس و ویدیوی ذخیره‌شونده. بزرگ‌تر از این فقط متنش می‌ماند.",
-    "skip": "افراد معاف: پیامشان نگه داشته نمی‌شود و منشی نمی‌گیرند.\nدر «ذخیره‌شده‌ها» بنویس: استثنا @username",
+    "skip": "افراد معاف: پیامشان نگه داشته نمی‌شود و منشی نمی‌گیرند.\nبرای افزودن، روی عدد کنارش بزن.",
     "mem": "همهٔ پیام‌های نگه‌داشته‌شده را همین حالا پاک می‌کند.",
     "away": "وقتی روشن باشد، هر کس در پیوی پیام بدهد یک بار جواب خودکار می‌گیرد.",
     "gap": "هر نفر هر چند دقیقه فقط یک بار جواب منشی بگیرد.",
     "typing": "قبل از جواب منشی، چند لحظه «در حال نوشتن…» نشان داده می‌شود تا طبیعی باشد.",
     "text": "متنی که منشی می‌فرستد. {نام} جای نام طرف می‌آید.",
     "kw": "وقتی کسی در پیوی این کلمه را بنویسد، جواب آماده می‌گیرد.",
-    "silent": "پیام تازهٔ این افراد فقط از پیش تو پاک می‌شود؛ طرف خبر نمی‌شود.\nدر «ذخیره‌شده‌ها» بنویس: سکوت @username",
+    "silent": "پیام تازهٔ این افراد فقط از پیش تو پاک می‌شود؛ طرف خبر نمی‌شود.\nبرای افزودن، روی عدد کنارش بزن.",
     "clock": "ساعت را پشت نام خانوادگی‌ات نشان می‌دهد. با خاموش کردن، نام خودت برمی‌گردد.",
     "step": "ساعت هر چند دقیقه تازه شود. کمتر از 5 دقیقه نیست تا حسابت محدود نشود.",
     "font": "شکل عددهای ساعت در نام و بیو.",
@@ -67,7 +68,7 @@ def tabs(active):
 
 
 def is_on(s):
-    return any(s[k] for k in ("del", "edit", "away", "kw_on", "clock", "names_on", "bio_on"))
+    return any(s[k] for k in SWITCHES)
 
 
 def home_text(s, db):
@@ -86,7 +87,7 @@ def listing(tab, s, db, at):
         head, empty = "پاسخ‌های کلمه‌ای", "هنوز پاسخی نیست."
     else:
         items = [("d%s:%s:%d" % (tab, uid, at), n) for uid, n in s[tab].items()]
-        head, empty = {"skip": "استثنا", "silent": "سکوت"}[tab], HELP[tab]
+        head, empty = {"skip": "استثنا", "silent": "سکوت"}[tab], "هنوز کسی نیست."
     pages = max(1, (len(items) + 7) // 8)
     at = min(max(0, at), pages - 1)
     rows = [[btn("حذف", d), btn(short(n, 30), "noop")] for d, n in items[at * 8:at * 8 + 8]]
@@ -95,6 +96,8 @@ def listing(tab, s, db, at):
                      btn("قبلی", "l:%s:%d" % (tab, (at - 1) % pages))])
     if tab == "kw":
         rows.append([btn("افزودن پاسخ", "a:kw")])
+    else:
+        rows.append([btn("افزودن شخص", "p:" + tab)])
     rows.append([btn("برگشت", "t:sec" if tab == "kw" else "t:prot")])
     return "<b>%s</b> · %d" % (head, len(items)) + ("" if items else "\n" + esc(empty)), kb(rows)
 
@@ -134,7 +137,7 @@ def page(tab, s, db, now=None):
             [btn("%d نفر" % len(s["silent"]), "l:silent:0"), btn("سکوت", "h:silent")],
             [btn("پاک کردن", "c:clearmem"), btn("حافظه", "h:mem")],
         ]
-    rows.append([btn("بستن", "close"), btn("خاموش کردن سلف", "c:off")])
+    rows.append([btn("بستن", "close"), btn("خاموش کردن سلف", "c:off") if is_on(s) else btn("روشن کردن سلف", "x:on")])
     return home_text(s, db) + "\n\n" + {"prot": "محافظت پیوی", "sec": "منشی و پاسخ خودکار", "prof": "پروفایل"}[tab] + more, kb(rows)
 
 
@@ -163,8 +166,11 @@ def change(s, act):
     elif act == "mediamb":
         s["media_mb"] = turn(MEDIA_MB, s["media_mb"])
     elif act == "off":
-        s.update({k: 0 for k in ("del", "edit", "away", "kw_on", "clock", "names_on", "bio_on")})
+        master(s, False)
         return "prot", "همه خاموش شد", True
+    elif act == "on":                            # what was on before; at least the protection
+        master(s, True)
+        return "prot", "سلف روشن شد", True
     elif act in ("away", "typing", "kw_on"):
         s[act] ^= 1
         return "sec", ("منشی روشن شد" if s["away"] else "منشی خاموش شد") if act == "away" else "✓", True
@@ -191,6 +197,7 @@ def change(s, act):
 def install(dp, db, owner):
     from aiogram import F
     from aiogram.filters import CommandStart
+    from aiogram.types import KeyboardButton, KeyboardButtonRequestUsers, ReplyKeyboardMarkup, ReplyKeyboardRemove
     wait = {}                    # what the next text of the owner is for: {"what", "ts"}
 
     def mine(ev):
@@ -208,6 +215,32 @@ def install(dp, db, owner):
         if not mine(m):
             return await m.answer("این پنل فقط برای صاحب سلف است.")
         wait.clear()
+        text, k = page("prot", db.conf(), db)
+        await m.answer(text, reply_markup=k, parse_mode="HTML")
+
+    @dp.message(F.users_shared)
+    async def on_people(m):
+        if not mine(m) or m.chat.id != owner:
+            return
+        tab = {v: k for k, v in PICK.items()}.get(m.users_shared.request_id)
+        got = {str(u.user_id): " ".join(x for x in (u.first_name, u.last_name) if x)[:40] or "کاربر"
+               for u in m.users_shared.users if u.user_id not in (owner, TELEGRAM)}
+        if not tab or not got:
+            return await m.answer("❌ کسی افزوده نشد.", reply_markup=ReplyKeyboardRemove())
+        db.update(lambda s: s[tab].update(got))
+        if tab == "skip":
+            for uid in got:
+                db.forget(int(uid))
+        await m.answer("✅ %d نفر افزوده شد." % len(got), reply_markup=ReplyKeyboardRemove())
+        text, k = listing(tab, db.conf(), db, 0)
+        await m.answer(text, reply_markup=k, parse_mode="HTML")
+
+    @dp.message(F.text == "لغو")
+    async def on_cancel(m):
+        if not mine(m) or m.chat.id != owner:
+            return
+        wait.clear()
+        await m.answer("لغو شد.", reply_markup=ReplyKeyboardRemove())
         text, k = page("prot", db.conf(), db)
         await m.answer(text, reply_markup=k, parse_mode="HTML")
 
@@ -261,6 +294,11 @@ def install(dp, db, owner):
         elif op == "a" and arg in ASK:
             wait.update(what=arg, ts=time.time())
             await show(q, (esc(ASK[arg][1]), kb([[btn("لغو", "l:kw:0" if arg == "kw" else "t:" + ASK[arg][0])]])))
+        elif op == "p" and arg in PICK:
+            pick = KeyboardButtonRequestUsers(request_id=PICK[arg], user_is_bot=False, max_quantity=10, request_name=True)
+            await q.message.answer("دکمهٔ «انتخاب شخص» را در پایین صفحه بزن و تا 10 نفر را انتخاب کن.", reply_markup=ReplyKeyboardMarkup(
+                keyboard=[[KeyboardButton(text="انتخاب شخص", request_users=pick)], [KeyboardButton(text="لغو")]],
+                resize_keyboard=True, one_time_keyboard=True))
         elif op == "c" and arg in ("clearmem", "off"):
             t = "همهٔ پیام‌های نگه‌داشته‌شده پاک شود؟" if arg == "clearmem" else "همهٔ کارهای سلف خاموش شود؟"
             await show(q, (t, kb([[btn("نه", "t:prot"), btn("بله", "x:" + arg)]])))
@@ -298,7 +336,9 @@ async def run():
     token = json.loads(tf.read_text())["token"]
     bot = Bot(token)
     dp = Dispatcher()
-    install(dp, Store(STATE / "self.db"), owner)
+    db = Store(STATE / "self.db")
+    install(dp, db, owner)
+    db.set_val("bot", (await bot.get_me()).username)      # self.py opens the panel there when he writes «پنل»
     LOG.info("AFGHAN SELF control bot rev %d ready", REV)
     await dp.start_polling(bot, handle_signals=False)
     return 0

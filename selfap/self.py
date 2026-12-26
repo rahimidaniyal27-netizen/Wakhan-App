@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-REV = 3
+REV = 4
 HOME = Path(os.environ.get("SELF_HOME") or Path(__file__).resolve().parent)
 STATE = HOME / "state"
 MEDIA = STATE / "media"
@@ -49,6 +49,8 @@ CLOCK_TAIL = re.compile(r"\s*[%s]{2}:[%s]{2}$" % (("".join(FONTS.values()),) * 2
 SET_RX = re.compile(r"^(متن منشی|بیو|نام ?ها)\s*=")
 SWITCH_RX = re.compile(r"^(ساعت|بیو|نام چرخشی|پاسخ ?ها) (روشن|خاموش)$")
 SILENT_RX = re.compile(r"^(حذف سکوت|سکوت) (@?\w{4,32}|\d{5,15})$")
+SWITCHES = ("del", "edit", "away", "kw_on", "clock", "names_on", "bio_on")
+MASTER_RX = re.compile(r"^(?:سلف (روشن|فعال|خاموش|غیر ?فعال)|(روشن|فعال|خاموش|غیر ?فعال) سلف)$")
 TOGGLE_RX = re.compile(r"^ضد (حذف|ویرایش) (روشن|خاموش)$")
 SKIP_RX = re.compile(r"^(حذف استثنا|استثنا) (@?\w{4,32}|\d{5,15})$")
 KW_ADD_RX = re.compile(r"^پاسخ\s+(?:(هرجا|هر جا)\s+)?(.{1,40}?)\s*=\s*([\s\S]{1,1000})$")
@@ -101,6 +103,16 @@ def set_text(s, what, raw):
             return "هر نام باید تا %d حرف باشد." % NAME_MAX
         s["names"] = names
     return ""
+
+
+def master(s, on):
+    """the whole self off, or on again with what was on before; at least the protection"""
+    if on:
+        if not any(s[k] for k in SWITCHES):
+            s.update({k: 1 for k in s.get("before_off") or ("del", "edit") if k in SWITCHES})
+    else:
+        s["before_off"] = [k for k in SWITCHES if s[k]] or s.get("before_off", [])
+        s.update({k: 0 for k in SWITCHES})
 
 
 def tg_len(t):
@@ -326,7 +338,7 @@ def status_card(s, count):
     on = lambda v: "روشن" if v else "خاموش"
     skip = "، ".join(esc(n) for n in s["skip"].values()) or "هیچ‌کس"
     return ("<b>سلف افغان</b>\n\nضد حذف: %s · ضد ویرایش: %s · منشی: %s\nاستثنا: %s\nدر حافظه: %d پیام (تا %d روز)\n\n"
-            "<b>دستورها همین‌جا</b>\n<code>منشی روشن</code> · <code>منشی خاموش</code>\n<code>پاسخ سلام = سلام، خوبی؟</code> · <code>حذف پاسخ سلام</code>\n"
+            "<b>دستورها همین‌جا</b>\n<code>سلف روشن</code> · <code>سلف خاموش</code>\n<code>منشی روشن</code> · <code>منشی خاموش</code>\n<code>پاسخ سلام = سلام، خوبی؟</code> · <code>حذف پاسخ سلام</code>\n"
             "<code>متن منشی = نوشتهٔ تو با {نام}</code> · <code>پاسخ‌ها خاموش</code>\n"
             "<code>ساعت روشن</code> · <code>نام‌ها = احمد | احمد جان</code> · <code>نام چرخشی روشن</code>\n"
             "<code>بیو = متن {ساعت} {تاریخ}</code> · <code>بیو روشن</code>\n<code>سکوت @username</code> · <code>حذف سکوت @username</code>\n"
@@ -628,8 +640,15 @@ class Self:
         if getattr(ev.message, "fwd_from", None):       # someone else's text is never a command
             return
         s = self.st.conf()
+        if t in ("سلف", "پنل", "self") and await self.open_panel(ev):
+            return
         if t in ("سلف", "پنل", "راهنما", "self"):
             return await ev.reply(status_card(s, self.st.count()), parse_mode="html")
+        mt = MASTER_RX.match(t)
+        if mt:
+            on = (mt[1] or mt[2]) in ("روشن", "فعال")
+            self.st.update(lambda s: master(s, on))
+            return await ev.reply("✅ سلف %s شد." % ("روشن" if on else "خاموش"))
         if t in ("پاک کردن حافظه", "پاکسازی حافظه"):
             return await ev.reply("✅ حافظه پاک شد: %d پیام" % self.st.forget())
         mt = AWAY_RX.match(t)
@@ -686,6 +705,19 @@ class Self:
             if on:
                 self.st.forget(u.id)
             await ev.reply("✅ %s %s." % (full_name(u), "استثنا شد؛ پیام‌هایش نگه داشته نمی‌شود" if mt[1] == "استثنا" else "از استثنا بیرون شد"))
+
+    async def open_panel(self, ev):
+        """buttons can only come from a bot: write «پنل» to his own panel bot, which answers with the panel"""
+        bot = self.st.val("bot")
+        if not bot:
+            return False
+        try:
+            await self.cl.send_message(bot, "پنل")
+        except Exception as e:
+            LOG.warning("panel: %s", type(e).__name__)
+            return False
+        await ev.reply('✅ پنل باز شد: <a href="https://t.me/%s">واخان سلف</a>' % esc(bot), parse_mode="html", link_preview=False)
+        return True
 
     async def person(self, t):
         """a real person by @username or number, never a group, a bot or myself"""

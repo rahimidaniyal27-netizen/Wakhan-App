@@ -485,10 +485,12 @@ def panel(tmp_path):
     chat = lambda u: {"id": u, "type": "private"}
     user = lambda u: {"id": u, "is_bot": False, "first_name": "x"}
 
-    def feed(kind, val, uid=ME):
+    def feed(kind, val, uid=ME, **extra):
         n[0] += 1
         out.clear()
-        msg = {"message_id": n[0], "date": 1, "chat": chat(uid), "from": user(uid), "text": val if kind == "text" else "p"}
+        msg = {"message_id": n[0], "date": 1, "chat": chat(uid), "from": user(uid), "text": val if kind == "text" else "p", **extra}
+        if extra:
+            msg.pop("text")
         u = {"update_id": n[0], "message": msg} if kind == "text" else {"update_id": n[0], "callback_query": {
             "id": "1", "from": user(uid), "chat_instance": "1", "data": val, "message": msg}}
 
@@ -518,7 +520,7 @@ def test_every_button_of_every_page_works(panel):
         if d.startswith("h:"):
             assert 0 < len(r[0].text) <= 200, d       # Telegram's limit of a pop-up
         for m in r:
-            if getattr(m, "reply_markup", None):
+            if hasattr(getattr(m, "reply_markup", None), "inline_keyboard"):
                 assert len(m.text) < 4096
                 todo += [x.callback_data for x in buttons(m)]
                 assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
@@ -553,6 +555,46 @@ def test_write_text_in_panel(panel):
 
 def test_turn_on_without_text_is_refused(panel):
     assert panel.tap("x:names_on")[0].show_alert and not panel.db.conf()["names_on"]
+
+
+@pytest.mark.parametrize("tab,rid", [("skip", 1), ("silent", 2)])
+def test_add_people_with_the_picker(panel, tab, rid):
+    panel.db.add(1, 5, "Sara", "x", "", 1)
+    k = panel.tap("p:" + tab)[0].reply_markup.keyboard[0][0].request_users
+    assert k.request_id == rid and k.user_is_bot is False
+    shared = {"request_id": rid, "user_ids": [5], "users": [{"user_id": 5, "first_name": "Sara"}, {"user_id": ME, "first_name": "me"}]}
+    panel.say("", uid=9, users_shared=shared)
+    assert panel.db.conf()[tab] == {}
+    r = panel.say("", users_shared=shared)
+    assert panel.db.conf()[tab] == {"5": "Sara"} and "Sara" in [x.text for x in buttons(r[1])]
+    assert panel.db.count() == (0 if tab == "skip" else 1)
+    assert r[0].reply_markup.remove_keyboard and panel.say("لغو")[0].reply_markup.remove_keyboard
+
+
+def test_off_then_on_brings_the_same_back(panel):
+    panel.db.update(lambda s: s.update(clock=1, edit=0))
+    before = {k: panel.db.conf()[k] for k in B.SWITCHES}
+    panel.tap("x:off")
+    panel.tap("x:off")                              # double tap
+    r = panel.tap("t:prot")[0]
+    assert "x:on" in [x.callback_data for x in buttons(r)]
+    panel.tap("x:on")
+    assert {k: panel.db.conf()[k] for k in B.SWITCHES} == before
+
+
+@pytest.mark.parametrize("off,on", [("سلف خاموش", "سلف فعال"), ("سلف غیرفعال", "سلف روشن"), ("سلف غیر‌فعال", "فعال سلف")])
+def test_whole_self_by_word(b, off, on):
+    b.st.update(lambda s: s.update(clock=1, edit=0))
+    before = {k: b.st.conf()[k] for k in S.SWITCHES}
+    assert "خاموش شد" in cmd(b, off) and not B.is_on(b.st.conf())
+    assert "روشن شد" in cmd(b, on) and "روشن شد" in cmd(b, on)
+    assert {k: b.st.conf()[k] for k in S.SWITCHES} == before
+
+
+def test_panel_word_opens_the_bot(b):
+    assert "سلف افغان" in cmd(b, "پنل")                 # no panel bot known: the text card
+    b.st.set_val("bot", "x_bot")
+    assert "باز شد" in cmd(b, "پنل") and b.cl.sent == [("x_bot", "پنل")]
 
 
 def test_off_switches_everything_off(panel):
