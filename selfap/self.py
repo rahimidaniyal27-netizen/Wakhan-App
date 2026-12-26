@@ -53,7 +53,7 @@ LANGS = {"دری": "fa", "پشتو": "ps", "انگلیسی": "en", "آلمانی
 UNITS = {"دقیقه": 60, "ساعت": 3600, "روز": 86400}
 DEL_RX = re.compile(r"^حذف (\d{1,3})$")
 TR_RX = re.compile(r"^ترجمه(?: (\S+))?$")
-LATER_RX = re.compile(r"^\s*(یادآوری|زمان[\s\u200c]?دار)\s+(\d{1,3})\s+(دقیقه|ساعت|روز)\s+(\S[\s\S]*)$")
+LATER_RX = re.compile(r"^\s*(?:سلف\s+)?(یادآوری|زمان[\s\u200c]?دار)\s+(\d{1,3})\s+(دقیقه|ساعت|روز)\s+(\S[\s\S]*)$")
 SHORT_ADD_RX = re.compile(r"^میان ?بر\s+(.{1,40}?)\s*=\s*([\s\S]{1,2000})$")
 SHORT_DEL_RX = re.compile(r"^حذف میان ?بر\s+(.{1,40})$")
 FONTS = {"plain": "0123456789", "bold": "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗", "double": "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡", "sans": "𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵", "mono": "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿",
@@ -138,6 +138,7 @@ def set_text(s, what, raw):
 
 def is_command(t):
     """a written command always wins over a text the panel waits for"""
+    t = t if MASTER_RX.match(t) else re.sub(r"^سلف (?=\S)", "", t)
     return t in PANEL_WORDS + ("راهنما", "پاک کردن حافظه", "پاکسازی حافظه") or any(
         r.match(t) for r in (MASTER_RX, AWAY_RX, SWITCH_RX, TOGGLE_RX, SKIP_RX, SILENT_RX, SET_RX, KW_DEL_RX,
                            DEL_RX, TR_RX, LATER_RX, SHORT_ADD_RX, SHORT_DEL_RX)) or t in ("ذخیره", "اطلاعات")
@@ -435,7 +436,7 @@ def status_card(s, count):
             "<code>ساعت روشن</code> · <code>نام‌ها = احمد | احمد جان</code> · <code>نام چرخشی روشن</code>\n"
             "<code>بیو = متن {ساعت} {تاریخ}</code> · <code>بیو روشن</code>\n<code>سکوت @username</code> · <code>حذف سکوت @username</code>\n"
             "<code>ضد حذف خاموش</code> · <code>استثنا @username</code> · <code>پاک کردن حافظه</code>\n\n"
-            "<b>در هر چت</b>\nریپلای + <code>ذخیره</code> · <code>ترجمه</code> · <code>اطلاعات</code>\n<code>حذف 10</code> · <code>زمان‌دار 30 دقیقه متن</code>\n\n<i>برای پنل دکمه‌ای بنویس: پنل</i>") % (
+            "<b>در هر چت</b>\nریپلای + <code>ذخیره</code> · <code>ترجمه</code> · <code>اطلاعات</code>\n<code>حذف 10</code> · <code>زمان‌دار 30 دقیقه متن</code>\nدر گروپ با «سلف» اول آن: <code>سلف حذف 10</code>\n\n<i>برای پنل دکمه‌ای بنویس: پنل</i>") % (
                 on(s["del"]), on(s["edit"]), on(s.get("away")), skip, count, s.get("keep_days", 3))
 
 
@@ -872,6 +873,10 @@ class Self:
         """True when this message was a tool command or was changed here"""
         s = self.st.conf()
         saved = ev.chat_id == self.me
+        full, t = t, re.sub(r"^سلف (?=\S)", "", t)
+        # the guard bot in groups knows «حذف 10», «ترجمه» and «یادآوری …» too: there only «سلف حذف 10» is meant for me
+        if not ev.is_private and t == full:
+            return await self.dress(ev, full, s, saved) if any(s[k] for k in SWITCHES) else False
         try:
             mt = DEL_RX.match(t)
             if mt and int(mt[1]):
@@ -895,21 +900,21 @@ class Self:
             return True
         if waiting(self.st) and saved or not any(s[k] for k in SWITCHES):
             return False
-        return await self.dress(ev, t, s, saved)
+        return await self.dress(ev, full, s, saved)
 
     async def delete_mine(self, ev, n, saved):
         """my own last n messages of this chat and the command itself"""
         if saved:
             return await ev.reply("❌ اینجا نه؛ یادداشت‌هایت پاک می‌شود. این دستور برای چت‌های دیگر است.")
-        ids = []
+        ids = [ev.message.id]
         # a private chat has no search by sender: look through the last 1000 messages at most
         look = {"limit": 1000} if ev.is_private else {"limit": n + 1, "from_user": "me"}
         async for m in self.cl.iter_messages(ev.chat_id, **look):
-            if m.out and m.id <= ev.message.id:
+            if m.out and m.id < ev.message.id:
                 ids.append(m.id)
             if len(ids) > n:
                 break
-        await self.cl.delete_messages(ev.chat_id, ids or [ev.message.id], revoke=True)
+        await self.cl.delete_messages(ev.chat_id, ids, revoke=True)
 
     async def later(self, ev, mt):
         """Telegram itself keeps the text until then, so a restart loses nothing; it can be cancelled in the chat's scheduled list"""
@@ -918,7 +923,9 @@ class Self:
         if when > datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=364):
             return self.put("❌ تا 364 روز می‌شود.")
         text = "⏰ یادآوری\n" + mt[4] if remind else mt[4]
-        await self.cl.send_message("me" if remind else ev.chat_id, text[:4096], schedule=when, parse_mode=None)
+        r = getattr(ev.message, "reply_to", None)
+        topic = (getattr(r, "reply_to_top_id", None) or getattr(r, "reply_to_msg_id", None)) if getattr(r, "forum_topic", None) and not remind else None
+        await self.cl.send_message("me" if remind else ev.chat_id, text[:4096], schedule=when, parse_mode=None, reply_to=topic)
         if ev.chat_id == self.me:
             return await ev.reply("✅ تنظیم شد برای %s" % clock(when.timestamp()))
         await ev.delete()

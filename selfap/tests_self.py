@@ -732,25 +732,48 @@ class Chat(Client):
     async def iter_messages(self, chat, limit, from_user=None):
         self.asked.append((limit, from_user))
         for i in range(120, 0, -1):
-            yield NS(id=i, out=i in self.own)
+            yield NS(id=i, out=i in self.own and i != getattr(self, "late", None))
 
     async def delete_messages(self, chat, ids, revoke):
         self.gone.append((chat, ids, revoke))
 
     async def send_message(self, to, text, **k):
         self.later.append((to, text, k.get("schedule")))
+        self.topic = k.get("reply_to")
 
 
 def test_delete_only_my_own_last_messages(b):
     b.cl = Chat({120, 100, 99, 50, 40, 30})
     mine(b, "حذف 3")
     assert b.cl.gone == [(5, [100, 99, 50, 40], True)]      # the command and 3 more, nothing newer
-    mine(b, "حذف 3", private=False)
+    b.cl.late = 100                                  # the search does not know the command yet: still only 3 more
+    mine(b, "سلف حذف 3", private=False)
+    assert b.cl.gone[1] == b.cl.gone[0]
     assert b.cl.asked == [(1000, None), (4, "me")]
     b.cl.gone.clear()
     for t, kw in (("حذف 0", {}), ("حذف 3 تا", {}), ("حذف 3", dict(chat=ME)), ("حذف 3", dict(fwd_from=object())), ("حذف 3", dict(age=600))):
         mine(b, t, **kw)
     assert b.cl.gone == []
+
+
+@pytest.mark.parametrize("t", ["حذف 10", "ترجمه", "ترجمه آلمانی", "یادآوری 2 ساعت متن", "زمان‌دار 2 ساعت متن", "اطلاعات"])
+def test_words_of_the_guard_bot_are_left_alone_in_groups(b, t):
+    b.cl = Chat({100, 99})
+    cmd(b, "قالب روشن")
+    b.st.update(lambda s: s.update(own_scope="all"))
+
+    async def sender():
+        raise AssertionError("asked")
+    m, e = mine(b, t, private=False, reply=NS(id=1, raw_text="x", get_sender=sender))
+    assert b.cl.gone == b.cl.later == m.edited == m.deleted == e.out == [] and b.q.empty()
+
+
+def test_later_stays_in_the_topic(b):
+    b.cl = Chat(set())
+    mine(b, "سلف زمان‌دار 5 دقیقه x", private=False, reply_to=NS(forum_topic=True, reply_to_top_id=None, reply_to_msg_id=44))
+    assert b.cl.later[0][:2] == (5, "x") and b.cl.topic == 44
+    mine(b, "سلف یادآوری 5 دقیقه x", private=False, reply_to=NS(forum_topic=True, reply_to_top_id=44, reply_to_msg_id=50))
+    assert b.cl.later[1][0] == "me" and b.cl.topic is None
 
 
 def test_later_and_reminder(b):
