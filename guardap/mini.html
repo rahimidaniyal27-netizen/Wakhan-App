@@ -268,7 +268,7 @@ html.lock{overflow:hidden}
 .gx-run .tx{position:relative;padding:14px 16px;align-self:center;color:#fff;max-width:64%}.gx-run b{display:block;font-size:17px;line-height:1.4}.gx-run p{font-size:12.5px;color:#ffe3e3;margin:2px 0 10px}.gx-run .go{display:inline-block;background:#fff;color:#8f1e28;font-weight:700;font-size:13px;padding:8px 16px;border-radius:11px}
 .gx-run.maf .pic,[dir=ltr] .gx-run.maf .pic{background-size:auto 142%;background-position:0 30%}[dir=ltr] .gx-run.maf .pic{transform:scaleX(-1)}
 /* a game of our own in a frame: exactly over the visible part of the page (sizes in frameFit), black until it has drawn itself */
-.gfr{position:fixed;left:0;right:0;top:0;height:100%;z-index:950;overflow:hidden;background:#000;opacity:0;transition:opacity .18s ease-out}.gfr.on{opacity:1}
+.gfr{position:fixed;left:0;right:0;top:0;height:100%;z-index:950;overflow:hidden;background:#000;opacity:0;transition:opacity .18s ease-out}.gfr.on{opacity:1}.gfr.dn{visibility:hidden}
 .gfr iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}.gfr.on iframe{pointer-events:auto}
 .gfr s{position:absolute;visibility:hidden;padding-top:calc(max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px)) + var(--tg-content-safe-area-inset-bottom,0px))}
 .gfr u{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border-radius:50%;border:3px solid #ffffff24;border-top-color:var(--red);animation:gfr .8s linear infinite}.gfr.ok u{display:none}@keyframes gfr{to{transform:rotate(1turn)}}
@@ -1500,7 +1500,7 @@ async function invite(e, uid) { const R = RM; if (!R || e.classList.contains("do
 
 /* ---------------- games: six tiles; the ludo is the Wakhan app's own one, the mafia our own: each runs in its own frame over this page ---------------- */
 const GMS = [["mafia", "#7d1a24", "#2c1014"], ["court", "#7a5312", "#241a0e"], ["ludo", "#14655f", "#0f2322"], ["chess", "#2c4591", "#121a30"], ["quiz", "#176b41", "#0f2418"], ["word", "#80286b", "#28111f"]];
-let LUDO = null, LRES = null, LORG = null, PLAY = null;
+let LUDO = null, LRES = null, PLAY = null, LTRY = 0;
 const GV = k => (ME && ME.gv && ME.gv[k]) || "0", gimg = f => "/wk/gs/ui/" + GV("ui") + "/" + f + ".webp";
 async function gfetch(path, body, stop) {      /* like api(), but the group pages kept in memory stay (a game asks often) */
   const ask = init => fetch(path, {method: body ? "POST" : "GET", headers: {"X-Init-Data": init, "Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined, signal: stop});
@@ -1508,7 +1508,7 @@ async function gfetch(path, body, stop) {      /* like api(), but the group page
   if (r.status === 401) throw new Error("auth"); if (r.status >= 500) throw new Error("server"); return r.json();
 }
 function renderGames() {
-  $("ttl").textContent = T("games"); $("sub").textContent = ""; paintGames(); if (GV("ludo") !== "0" && !LUDO) gfetch("/wk/api/s/lg/home").then(h => { LRES = h && h.resume || null; paintGames(); }).catch(() => {});
+  $("ttl").textContent = T("games"); $("sub").textContent = ""; paintGames(); if (GV("ludo") !== "0" && !MAF) gfetch("/wk/api/s/ld/rooms").then(d => { const m = d && d.mine; LRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
   if (GV("mafia") !== "0" && !MAF) gfetch("/wk/api/s/mf/rooms").then(d => { const m = d && d.mine; MRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
   if (GV("fisk") !== "0" && !MAF) gfetch("/wk/api/s/fk/rooms").then(d => { const m = d && d.mine; FRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
   if (GV("chess") !== "0" && !MAF) gfetch("/wk/api/s/ch/rooms").then(d => { const m = d && d.mine; CRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
@@ -1524,43 +1524,48 @@ function paintGames() {
     (c ? runCard("maf", "openChess({c:'" + c.code + "'})", gimg("run_chess"), T(c.started ? "gm_crun" : "gm_cwait"), ppl((c.n || 0) + (c.w || 0) || 1)) : "") +
     (qz ? runCard("maf", "openQuiz({c:'" + qz.code + "'})", gimg("run_quiz"), T(qz.started ? "gm_qrun" : "gm_qwait"), ppl((qz.n || 0) + (qz.w || 0) || 1)) : "") +
     (wd ? runCard("maf", "openWord({c:'" + wd.code + "'})", gimg("run_word"), T(wd.started ? "gm_wrun" : "gm_wwait"), ppl((wd.n || 0) + (wd.w || 0) || 1)) : "") +
-    (r ? runCard("lud", "openLudo({m:'" + h(r.id) + "'})", "/wk/gs/ludo/" + h(GV("ludo")) + "/games-ui/assets/flow/gc_ludo.jpg", T(r.status === "waiting" ? "gm_wait" : "gm_run"), T("gm_ludo") + " · " + ppl(r.count)) : "") +
+    (r ? runCard("lud", "openLudo({c:'" + r.code + "'})", "/wk/gs/ludo/" + h(GV("ludo")) + "/games-ui/assets/flow/gc_ludo.jpg", T(r.started ? "gm_run" : "gm_wait"), T("gm_ludo") + " · " + ppl((r.n || 0) + (r.w || 0) || 1)) : "") +
     '<div class="gx-g">' + GMS.map(([k, a, b]) => '<div class="gx-t ' + k + '" role="button" style="--a:' + a + ";--b2:" + b + '" onclick="openGame(\'' + k + '\')">' + (k === "mafia" ? '<div class="cut">' : "") + '<img src="' + gimg("logo_" + k) + '" alt="">' + (k === "mafia" ? "</div>" : "") + '<div class="tx"><b>' + h(T("gm_" + k)) + "</b><small>" + h(T("gp_" + k)) + "</small></div></div>").join("") + '</div><div class="card"><div class="row" role="button" onclick="openGame(\'voice\')"><div class="ic">' + I("headset") + '</div><div class="lbl">' + h(T("gm_voice")) + "<small>" + h(T("gp_voice")) + "</small></div></div></div>");
 }
 function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); if (k === "mafia" && GV("mafia") !== "0") return openMafia(); if (k === "court" && GV("fisk") !== "0") return openFisk(); if (k === "chess" && GV("chess") !== "0") return openChess(); if (k === "quiz" && GV("quiz") !== "0") return openQuiz(); if (k === "word" && GV("word") !== "0") return openWord(); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
-async function openLudo(o) {
-  o = o || {}; if (MAF) return; haptic(); if (LUDO && LUDO.busy) return;
+/* -- ludo: its table is a page of our own like the other games (openMafia). Of the Wakhan app only the game itself is left. That page lies in a frame of its own UNDER the frame of the table and is
+      seen while the frame of the table hides (class "dn"). The table asks for it with the number of a match (mafiaHost.board) and is told what becomes of it: live, min (put away), over, exit -- */
+const openLudo = start => openMafia(start, "ludo");
+async function ludoBoard(M, mid, cb) {
+  if (MAF !== M || M.end) return; if (!mid) { M.bcb = null; return ludoOff(M); }
+  M.bcb = cb; M.bmid = mid; if (LUDO && LUDO.busy) return;
   if (!LUDO) {
-    LUDO = {busy: 1}; const base = "/wk/gs/ludo/" + GV("ludo") + "/";
+    const L = LUDO = {busy: 1}, base = "/wk/gs/ludo/" + GV("ludo") + "/";      /* L: this very load. A table that is closed meanwhile lets go of it, so the tiles of the other games answer at once */
     try {
-      const m = await import(base + "host.js"); let at = "x";
+      const m = await import(base + "host.js" + (LTRY ? "?r=" + LTRY : "")); let at = "x";      /* a load that failed may be remembered by the phone: the next try asks under another name */
       const A = m.installGames({request: gfetch, fetchBinary: u => fetch(u), origin: location.origin, assetOrigin: new URL(base, location.origin).href, getUid: () => ME.uid, getRoute: () => at, navigate: r => { at = r; },
-        linkUrl: t => "https://t.me/" + ME.bot + "?startapp=ludo_" + t, onHomeData: x => { LRES = x && x.resume || null; paintGames(); },
-        share: async (text, url) => { const u = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text); try { TG.openTelegramLink(u); } catch (e) { open(u, "_blank"); } return "shared"; }});
-      const w = new MutationObserver(() => ludoSeen(document.body.classList.contains("wk-games-open"))); w.observe(document.body, {attributes: true, attributeFilter: ["class"]}); LUDO = {api: A, w, on: false};
-    } catch (e) { LUDO = null; toast(T("err")); return; }
+        linkUrl: () => "https://t.me/" + ME.bot, onHomeData: () => {}, onTable: ev => ludoEv(M, ev), share: async () => "failed"});
+      if (LUDO !== L || MAF !== M || M.end || !M.bmid) { A.dispose(); if (LUDO === L) LUDO = null; return; }      /* the table went while the board was loading */
+      LUDO = {api: A};
+    } catch (e) { LTRY++; if (LUDO !== L) return; LUDO = null; return ludoEv(M, "exit"); }
   }
-  const A = LUDO.api, w = {origin: LORG}; if (o.t) A.joinLink(o.t); else if (o.m) A.openMatch(o.m, {join: !!o.join, origin: LORG}); else A.open("ludo", w);
+  LUDO.api.openMatch(M.bmid, {table: true});
 }
-const ludoBack = () => { if (LUDO && LUDO.api) LUDO.api.hide(); };
-function ludoSeen(on) {      /* the frame came or went: Telegram's own back button, swipe to close, and nothing keeps running without a room */
-  if (!LUDO || LUDO.on === on) return; LUDO.on = on;
-  try { on ? TG.disableVerticalSwipes() : TG.enableVerticalSwipes(); } catch (e) {} tgBack(on ? ludoBack : null);
-  if (on) return; const s = LUDO.api.snapshot, live = s && ["waiting", "starting", "active"].includes(s.status); LORG = null; if (!live) { LUDO.w.disconnect(); LUDO.api.dispose(); LUDO = null; LRES = null; } renderGames();
+function ludoOff(M) { M.bmid = null; M.box.classList.remove("dn"); if (LUDO && LUDO.api) { LUDO.api.dispose(); LUDO = null; } if (MAF === M && !M.end) tgBack(M.tb); }
+function ludoEv(M, ev) {
+  if (MAF !== M || M.end || !M.bmid) return;
+  if (ev === "live") { M.box.classList.add("dn"); tgBack(() => { if (LUDO && LUDO.api) LUDO.api.hide(); ludoEv(M, "min"); }); }
+  else if (ev !== "over") { M.box.classList.remove("dn"); tgBack(M.tb); if (ev === "exit" && LUDO && LUDO.api) LUDO.api.hide(); }
+  if (M.bcb) try { M.bcb(ev); } catch (e) {}
 }
 /* -- mafia, fiskot, chess, quiz and word game: our own pages in a frame over this one. All it knows of us is window.mafiaHost: who I am, the way to the server, Telegram's back button, sharing,
       the safe edges. The frame always covers exactly what can be seen, so a field at its lower end sits on the keyboard -- */
 let MAF = null, MRES = null, FRES = null, CRES = null, QRES = null, WRES = null;
 const openFisk = start => openMafia(start, "fisk"), openChess = start => openMafia(start, "chess"), openQuiz = start => openMafia(start, "quiz"), openWord = start => openMafia(start, "word");
 function openMafia(start, k = "mafia") {
-  if (MAF || LUDO && (LUDO.busy || LUDO.on)) return; haptic(); if (LUDO) { LUDO.w.disconnect(); LUDO.api.dispose(); LUDO = null; }      /* a ludo that waits in the background: one game at a time */
+  if (MAF || LUDO) return; haptic();      /* one game at a time; a board of the ludo goes with the frame of its table */
   const box = document.createElement("div"), M = MAF = {box, back: null, ok: false, on: false, full: false, end: false, kb: false, foc: 0, y: scrollY, stop: new AbortController()};
   box.className = "gfr"; box.innerHTML = '<u></u><s></s><iframe title="' + h(T(k === "fisk" ? "gm_court" : "gm_" + k)) + '" allow="microphone; autoplay" src="/wk/gs/' + k + '/' + h(GV(k)) + '/index.html"></iframe>'; M.f = box.querySelector("iframe");
   const edge = k => parseFloat(getComputedStyle(box.querySelector("s"))[k]) || 0;
   window.mafiaHost = {
     v: 1, full: true, me: {uid: ME.uid, name: ME.name, pic: ME.pic}, lang: LANG, bot: ME.bot, start: start || {},
     request: (path, body) => gfetch(path, body, body ? undefined : M.stop.signal),      /* a question that still waits ends with the frame; what was sent stays sent */
-    ready() { M.ok = true; clearTimeout(M.lost); box.classList.add("ok"); frameHear(M); frameShow(M); }, close() { frameClose(M); }, back(f) { M.back = typeof f === "function" ? f : null; },
+    ready() { M.ok = true; clearTimeout(M.lost); box.classList.add("ok"); frameHear(M); frameShow(M); }, close() { frameClose(M); }, back(f) { M.back = typeof f === "function" ? f : null; }, board(mid, cb) { ludoBoard(M, mid, typeof cb === "function" ? cb : null); },
     share(text, url) { const u = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text); try { TG.openTelegramLink(u); } catch (e) { open(u, "_blank"); } },
     haptic(k) { try { const H = TG.HapticFeedback; if (/^(success|warning|error)$/.test(k)) H.notificationOccurred(k); else if (k === "select") H.selectionChanged(); else H.impactOccurred(k || "light"); } catch (e) {} },
     safe: {get top() { return TG && TG.isFullscreen ? edge("paddingTop") : 0; }, get bottom() { return M.kb ? 0 : edge("paddingBottom"); }}      /* asked when needed: above only in full screen (else Telegram's bar is there), below not while the keyboard is open */
@@ -1571,7 +1576,7 @@ function openMafia(start, k = "mafia") {
   const lost = () => { frameClose(M); toast(T("err")); };      /* the page never said that it is there: no black screen without a way out */
   M.f.onload = () => { frameHear(M); if (!M.ok) { clearTimeout(M.lost); M.lost = setTimeout(lost, 12000); } }; M.lost = setTimeout(lost, 45000);
   document.body.append(box); frameFit(M); M.late = setTimeout(() => frameShow(M), 1500);
-  try { TG.disableVerticalSwipes(); } catch (e) {} tgBack(() => { if (M.back && M.ok) try { return M.back(); } catch (e) {} frameClose(M); });
+  M.tb = () => { if (M.back && M.ok) try { return M.back(); } catch (e) {} frameClose(M); }; try { TG.disableVerticalSwipes(); } catch (e) {} tgBack(M.tb);
 }
 function frameHear(M) { let d = null; try { d = M.f.contentDocument; } catch (e) {} if (!d || d === M.doc) return; M.doc = d; for (const k of ["focusin", "focusout"]) d.addEventListener(k, () => { M.foc = Date.now(); M.soon(); }); }
 function frameShow(M) { if (M.on || M.end) return; M.on = true; clearTimeout(M.late); frameFit(M); M.box.classList.add("on"); setTimeout(() => { if (!M.end) { M.full = true; document.documentElement.classList.add("inr"); frameFit(M); } }, 200); }      /* now nothing is left behind it that could scroll */
@@ -1582,16 +1587,14 @@ function frameFit(M) {
   M.kb = typing && F - H > 120; const top = (v ? Math.max(0, Math.round(v.offsetTop)) : 0) + "px", high = H + "px"; if (s.top !== top) s.top = top; if (s.height !== high) s.height = high; if (M.full && scrollY) scrollTo(0, 0);
 }
 function frameClose(M) {
-  if (M.end) return; M.end = true; clearTimeout(M.late); clearTimeout(M.lost); M.stop.abort(); M.hooks.forEach(e => e[0].removeEventListener(e[1], e[2])); try { TG.offEvent("viewportChanged", M.fit); } catch (e) {}
+  if (M.end) return; M.end = true; M.bcb = M.bmid = null; if (LUDO) { if (LUDO.api) LUDO.api.dispose(); LUDO = null; } clearTimeout(M.late); clearTimeout(M.lost); M.stop.abort(); M.hooks.forEach(e => e[0].removeEventListener(e[1], e[2])); try { TG.offEvent("viewportChanged", M.fit); } catch (e) {}
   try { M.f.contentDocument.activeElement.blur(); } catch (e) {} try { TG.enableVerticalSwipes(); } catch (e) {} tgBack(null);
   document.documentElement.classList.remove("inr"); scrollTo(0, M.y); M.box.classList.remove("on");
   setTimeout(() => { M.box.remove(); delete window.mafiaHost; MAF = null; if (curTab() === "games") renderGames(); }, 180);      /* with the frame go its microphone and its sound */
 }
 async function playFrom(q) {      /* opened by a link: an invitation, or the button of a group */
   if (q.mafia) { if (GV("mafia") !== "0") openMafia(q.mafia); return; } if (q.fisk) { if (GV("fisk") !== "0") openFisk(q.fisk); return; } if (q.chess) { if (GV("chess") !== "0") openChess(q.chess); return; } if (q.quiz) { if (GV("quiz") !== "0") openQuiz(q.quiz); return; } if (q.word) { if (GV("word") !== "0") openWord(q.word); return; }
-  if (GV("ludo") === "0") return; if (q.t) return openLudo({t: q.t});
-  let d = null; try { d = await gfetch("/wk/api/s/lg/group?cid=" + q.g); } catch (e) {} if (!d || !d.ok) { toast(T("gm_nogroup")); return openLudo(); }
-  LORG = d.origin; openLudo(d.room ? {m: d.room, join: !d.inside} : {});
+  if (q.ludo && GV("ludo") !== "0") openLudo(q.ludo);
 }
 function startParam() { const q = new URLSearchParams(location.search); return (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || q.get("p") || ""; }
 function startTab() {
@@ -1599,7 +1602,7 @@ function startTab() {
   const p = q.get("p"); if (p === "pc") { PSTART = /^[0-9a-f]{12}$/.test(q.get("r") || "") ? q.get("r") : ""; return "pc"; }
   if (!p && /^p[0-9a-f]{12}$/.test(sp)) { PSTART = sp.slice(1); return "pc"; }
   if (!p && /^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }
-  const lu = /^ludo_([A-Za-z0-9_-]{16,60})$/.exec(sp), lg = /^ludog_m(\d{5,20})$/.exec(sp); if (!p && (lu || lg)) { PLAY = lu ? {t: lu[1]} : {g: "-" + lg[1]}; return "games"; }
+  const lu = /^ludo(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20})|_[A-Za-z0-9_-]{16,60})$/.exec(sp); if (!p && lu) { PLAY = {ludo: lu[1] ? {c: lu[1]} : lu[2] ? {g: -Number(lu[2])} : {}}; return "games"; }      /* a link of the old kind opens the first page */
   const mf = /^mafia(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20}))$/.exec(sp); if (!p && mf) { PLAY = {mafia: mf[1] ? {c: mf[1]} : {g: -Number(mf[2])}}; return "games"; }
   const fk = /^fisk(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20}))$/.exec(sp); if (!p && fk) { PLAY = {fisk: fk[1] ? {c: fk[1]} : {g: -Number(fk[2])}}; return "games"; }
   const cs = /^chess(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20}))$/.exec(sp); if (!p && cs) { PLAY = {chess: cs[1] ? {c: cs[1]} : {g: -Number(cs[2])}}; return "games"; }

@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 31
+MINI_REV = 32
 import asyncio
 import contextvars
 import html
@@ -453,7 +453,7 @@ def _wants_old(q):
     if q.get("old"):
         return True
     sp = q.get("tgWebAppStartParam") or ""
-    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}|ludo_[A-Za-z0-9_-]{16,60}|ludog_m\d{5,20}|mafia_[A-HJ-KM-NP-Z2-9]{6}|mafiag_m\d{5,20}|fisk_[A-HJ-KM-NP-Z2-9]{6}|fiskg_m\d{5,20}|chess_[A-HJ-KM-NP-Z2-9]{6}|chessg_m\d{5,20}|(?:quiz|word)_[A-HJ-KM-NP-Z2-9]{6}|(?:quiz|word)g_m\d{5,20}", sp)
+    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}|ludo_[A-HJ-KM-NP-Z2-9]{6}|ludo_[A-Za-z0-9_-]{16,60}|ludog_m\d{5,20}|mafia_[A-HJ-KM-NP-Z2-9]{6}|mafiag_m\d{5,20}|fisk_[A-HJ-KM-NP-Z2-9]{6}|fiskg_m\d{5,20}|chess_[A-HJ-KM-NP-Z2-9]{6}|chessg_m\d{5,20}|(?:quiz|word)_[A-HJ-KM-NP-Z2-9]{6}|(?:quiz|word)g_m\d{5,20}", sp)
 
 
 @web.middleware
