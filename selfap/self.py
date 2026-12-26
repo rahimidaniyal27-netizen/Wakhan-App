@@ -811,12 +811,16 @@ async def login():
 
 
 async def check():
+    """0 logged in, 1 not logged in, 2 Telegram not reached"""
     if not (STATE / "api.json").exists():
         return 1
     cl = make_client()
-    await cl.connect()
     try:
+        await asyncio.wait_for(cl.connect(), 60)
         return 0 if await cl.is_user_authorized() else 1
+    except Exception as e:                # no answer from Telegram says nothing about the login
+        LOG.warning("check: %s", type(e).__name__)
+        return 2
     finally:
         await cl.disconnect()
 
