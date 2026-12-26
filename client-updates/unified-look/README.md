@@ -8,3 +8,4 @@ Apply inside `project/`: `patch -p2 < unified-look-0286.patch`. No version bump 
 - Music keeps the song tint at the top of its page (owner's choice, 2026-12-27).
 - Bottom bar and music page are readable on the light theme.
 - Room ticket: the small square always shows the room photo; the ticket picture is only the ticket background (`sln3.js`, two changes declared in `tests/salon-patch-manifest.json`).
+- Bottom bar icons (owner's pick, sample 1): home, music notes, rooms as a sofa, chat as two bubbles, me. The «با دوستان بشنو» tile in music uses the same sofa.
