@@ -2,8 +2,8 @@
 # AFGHAN SELF rev 3 — own folder, own venv, own service. Touches nothing else on the server.
 set -uo pipefail
 trap '' HUP
-CODE_COMMIT=5434ef8341318aa26816604411193526b463f7e4
-SHA_SELF=8cec03abad82d982eec3f4b2d08f835609d0368b99c92af294cf4851625169ee
+CODE_COMMIT=6e4f0083d8a5d4ba60c3d5528bd745a8d55f362e
+SHA_SELF=c012e1d8091a859a9a0ce20a897ac26a00423d440d6d02ffb9d51c7c1a5f58d1
 SHA_BOT=05069092dc81323ebd9bab2f20681c1f30b0a8a4d1b3a69f5ffc0c1900e0f184
 APP=/home/ubuntu/afghan-self; U=ubuntu; SVC=afghan-self; UNIT=/etc/systemd/system/$SVC.service
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
@@ -41,7 +41,9 @@ if os.path.exists(sys.argv[1]):
     c.commit()
 PYB
 fi
+BT_NEW=0
 back(){ systemctl stop $SVC afghan-selfbot 2>/dev/null
+  [ $BT_NEW = 1 ] && rm -f "$APP/state/bot.json"      # a wrong token must not block the next try
   if [ $OLD = 1 ]; then
     cp -a "$BK/self.py" "$APP/"
     if [ -f "$BK/selfbot.py" ]; then cp -a "$BK/selfbot.py" "$APP/"; else rm -f "$APP/selfbot.py"; fi
@@ -73,7 +75,7 @@ if [ ! -f state/bot.json ]; then
   echo; echo "${Y}== توکن ربات «واخان سلف» را از BotFather بچسبان (دیده نمی‌شود) ==${N}"
   read -r -s BT </dev/tty; echo
   if printf '%s' "$BT" | grep -qE '^[0-9]{6,12}:[A-Za-z0-9_-]{30,}$'; then
-    printf '{"token":"%s"}' "$BT" > state/bot.json; chmod 600 state/bot.json; chown $U:$U state/bot.json; say "bot_token=saved"
+    printf '{"token":"%s"}' "$BT" > state/bot.json; chmod 600 state/bot.json; chown $U:$U state/bot.json; BT_NEW=1; say "bot_token=saved"
   else say "${R}bot token format wrong — panel skipped, self still runs${N}"; fi
   unset BT
 fi
