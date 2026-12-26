@@ -676,7 +676,7 @@ class Self:
         if ev.chat_id != self.me or getattr(ev.message, "via_bot_id", None):
             return
         what = waiting(self.st)
-        if what and is_command(t) and not getattr(ev.message, "fwd_from", None):
+        if what and (is_command(t) or (what != "kw" and KW_ADD_RX.match(t))) and not getattr(ev.message, "fwd_from", None):
             self.st.set_val("wait", None)
         elif what:
             return await self.panel_text(ev, what, t)

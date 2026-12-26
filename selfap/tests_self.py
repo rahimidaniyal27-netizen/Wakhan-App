@@ -716,6 +716,14 @@ def test_html_in_texts_is_escaped(panel):
     assert "&lt;b&gt; | &amp;" in panel.tap("v:names")[0].text and "&lt;i&gt;" in panel.tap("v:bio")[0].text and "&lt;a" in panel.tap("v:away")[0].text
 
 
+@pytest.mark.parametrize("what", ["away", "bio", "names", "skip", "kw"])
+def test_a_new_answer_is_never_taken_as_another_text(sb, what):
+    before = sb.st.conf()
+    ask(sb, what)
+    cmd(sb, "پاسخ سلام = خوبی")
+    assert sb.st.conf() == before and [r["key"] for r in sb.st.kw_all()] == ["سلام"] and S.waiting(sb.st) is None
+
+
 def test_colours_and_state(panel):
     m = panel.tap("v:del")[0]
     b = buttons(m)[0]
