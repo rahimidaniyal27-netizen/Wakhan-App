@@ -591,10 +591,24 @@ def test_whole_self_by_word(b, off, on):
     assert {k: b.st.conf()[k] for k in S.SWITCHES} == before
 
 
+def test_off_deletes_nothing_and_on_restores_after_one_switch(b):
+    b.st.update(lambda s: s.update(silent={"5": "A"}))
+    cmd(b, "سلف خاموش")
+    m = Msg("hi")
+    go(b.on_private(Ev(m)))
+    assert m.deleted == [] and b.st.count() == 0
+    cmd(b, "ساعت روشن")
+    cmd(b, "سلف روشن")
+    s = b.st.conf()
+    assert s["del"] and s["edit"] and s["kw_on"] and s["clock"]
+    go(b.on_private(Ev(m)))
+    assert m.deleted == [False]
+
+
 def test_panel_word_opens_the_bot(b):
     assert "سلف افغان" in cmd(b, "پنل")                 # no panel bot known: the text card
     b.st.set_val("bot", "x_bot")
-    assert "باز شد" in cmd(b, "پنل") and b.cl.sent == [("x_bot", "پنل")]
+    assert "اینجا باز کن" in cmd(b, "پنل") and b.cl.sent == [("x_bot", "پنل")]
 
 
 def test_off_switches_everything_off(panel):

@@ -108,8 +108,8 @@ def set_text(s, what, raw):
 def master(s, on):
     """the whole self off, or on again with what was on before; at least the protection"""
     if on:
-        if not any(s[k] for k in SWITCHES):
-            s.update({k: 1 for k in s.get("before_off") or ("del", "edit") if k in SWITCHES})
+        back = s.pop("before_off", None) or ([] if any(s[k] for k in SWITCHES) else ["del", "edit"])
+        s.update({k: 1 for k in back if k in SWITCHES})
     else:
         s["before_off"] = [k for k in SWITCHES if s[k]] or s.get("before_off", [])
         s.update({k: 0 for k in SWITCHES})
@@ -399,7 +399,7 @@ class Self:
         s = self.st.conf()
         name = full_name(u)
         # 1) silent: this person's private messages are wiped on arrival
-        if str(u.id) in s.get("silent", {}):
+        if str(u.id) in s.get("silent", {}) and any(s[k] for k in SWITCHES):     # whole self off: nothing is deleted
             try:
                 await m.delete(revoke=False)      # only on my side
             except Exception:
@@ -716,7 +716,7 @@ class Self:
         except Exception as e:
             LOG.warning("panel: %s", type(e).__name__)
             return False
-        await ev.reply('✅ پنل باز شد: <a href="https://t.me/%s">واخان سلف</a>' % esc(bot), parse_mode="html", link_preview=False)
+        await ev.reply('✅ پنل را اینجا باز کن: <a href="https://t.me/%s">واخان سلف</a>' % esc(bot), parse_mode="html", link_preview=False)
         return True
 
     async def person(self, t):
