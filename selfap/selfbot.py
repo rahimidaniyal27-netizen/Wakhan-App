@@ -1,6 +1,7 @@
-"""AFGHAN SELF — control bot: the button panel. Runs beside self.py and shares state/self.db.
-Answers ONLY the owner (state/owner.txt, written by self.py). Token in state/bot.json. Design: one tabbed table, every row a
-section with its own options, ✓ = on. Usage: selfbot.py run"""
+"""AFGHAN SELF — the bot beside self.py, sharing state/self.db. Two separate jobs:
+1) its own chat is the shop window for everybody: buy, guide, support. No settings there.
+2) the settings panel of the owner (state/owner.txt): handed over by inline mode, self.py posts it in Saved Messages.
+Token in state/bot.json. Usage: selfbot.py run"""
 import asyncio
 import html
 import json
@@ -9,20 +10,33 @@ import os
 import sys
 import time
 
-from self import FONTS, REV, STATE, SWITCHES, TELEGRAM, Store, fill_time, master, parse_kw, set_text, styled   # one source for settings and rules
+from self import FONTS, REV, STATE, SWITCHES, Store, fill_time, master, styled   # one source for settings and rules
 
 LOG = logging.getLogger("selfbot")
-WAIT = 600                       # a text is expected for 10 minutes after the button
+SUPPORT_WAIT = 1800              # after «support», the next messages of 30 minutes go to the owner
+SUPPORT_PERSON, SUPPORT_ALL = 5, 60        # messages in 10 minutes
 KEEP_DAYS = [1, 3, 7]
 MEDIA_MB = [10, 20, 50]
 GAPS = [15, 30, 60, 120]
 STEPS = [5, 10, 30]
 HOURS = [1, 6, 24]
-PICK = {"skip": 1, "silent": 2}  # the number Telegram sends back with the chosen people
 ASK = {"away": ("sec", "متن تازهٔ منشی را بنویس. {نام} جای نام طرف می‌آید."),
        "kw": ("kw", "پاسخ را این‌طور بنویس:\nسلام = سلام، خوبی؟\n\nاگر کلمه هرجای جمله بود:\nهرجا سلام = سلام، خوبی؟\n\nبرای چند جواب نوبتی بین آن‌ها | بگذار."),
        "names": ("prof", "نام‌ها را با | جدا کن:\nاحمد | احمد جان"),
-       "bio": ("prof", "متن بیو را بنویس، تا 70 حرف.\n{ساعت} و {تاریخ} خودشان پر می‌شوند.")}
+       "bio": ("prof", "متن بیو را بنویس، تا 70 حرف.\n{ساعت} و {تاریخ} خودشان پر می‌شوند."),
+       "skip": ("skip", "شخص را از دکمه‌ها انتخاب کن.\nاگر نیست: @username او را بنویس، مخاطبش را بفرست، یا یک پیامش را اینجا فوروارد کن."),
+       "silent": ("silent", "شخص را از دکمه‌ها انتخاب کن.\nاگر نیست: @username او را بنویس، مخاطبش را بفرست، یا یک پیامش را اینجا فوروارد کن.")}
+SHOP = "<b>AFGHAN SELF</b>\nسلف برای حساب تلگرام خودت. یکی را انتخاب کن:"
+SHOP_BUY = "<b>خرید سلف</b>\nقیمت و روش پرداخت را پشتیبانی برایت می‌نویسد. با دکمهٔ پایین، درخواستت به پشتیبانی می‌رسد."
+SHOP_GUIDE = ("<b>راهنما</b>\n\n"
+              "<b>محافظت پیوی:</b> پیام پاک‌شده و ویرایش‌شده در «ذخیره‌شده‌ها» می‌ماند.\n"
+              "<b>منشی:</b> وقتی نیستی، یک بار جواب خودکار می‌دهد و بعد می‌گوید چه کسانی نوشتند.\n"
+              "<b>پاسخ کلمه‌ای:</b> برای کلمه‌هایی که خودت تعیین می‌کنی، جواب آماده می‌فرستد.\n"
+              "<b>پروفایل:</b> ساعت پشت نام، نام چرخشی و بیو.\n\n"
+              "تنظیمات در پنل است: صاحب سلف در «ذخیره‌شده‌ها»ی خودش می‌نویسد: پنل\n\n"
+              "<i>عکس و پیام زمان‌دار و چت محافظت‌شده ذخیره نمی‌شود. هیچ سلفی برای حساب کاملاً بی‌خطر نیست.\n"
+              "کد ورود و رمز حسابت را هیچ‌وقت در این چت ننویس.</i>")
+SHOP_SUPPORT = "<b>پشتیبانی</b>\nپیامت را همین‌جا بنویس؛ جواب هم همین‌جا می‌آید. کد ورود یا رمز نفرست."
 
 
 HELP = {
@@ -97,7 +111,7 @@ def listing(tab, s, db, at):
     if tab == "kw":
         rows.append([btn("افزودن پاسخ", "a:kw")])
     else:
-        rows.append([btn("افزودن شخص", "p:" + tab)])
+        rows.append([btn("افزودن شخص", "a:" + tab)])
     rows.append([btn("برگشت", "t:sec" if tab == "kw" else "t:prot")])
     return "<b>%s</b> · %d" % (head, len(items)) + ("" if items else "\n" + esc(empty)), kb(rows)
 
@@ -153,6 +167,19 @@ def remove(db, tab, arg):
     return listing(tab, db.conf(), db, int(at or 0))
 
 
+def view_of(what, s, db):
+    return listing(what, s, db, 0) if what in ("kw", "skip", "silent") else page(what, s, db)
+
+
+def ask(what, s, db):
+    """the question for a text; for people also the last writers as buttons"""
+    rows = []
+    if what in ("skip", "silent"):
+        rows = [[btn(short(n, 30), "ap:%s:%d" % (what, uid))] for uid, n in db.recent_people() if str(uid) not in s[what]]
+    back = ASK[what][0]
+    return esc(ASK[what][1]), kb(rows + [[btn("برگشت", "l:%s:0" % back if back == what else "t:" + back)]])
+
+
 def turn(options, v):
     return options[(options.index(v) + 1) % len(options)] if v in options else options[0]
 
@@ -194,111 +221,158 @@ def change(s, act):
     return "prot", "✓", True
 
 
+def shop():
+    return SHOP, kb([[btn("خرید سلف", "s:buy")], [btn("راهنما", "s:guide"), btn("پشتیبانی", "s:support")]])
+
+
 def install(dp, db, owner):
     from aiogram import F
-    from aiogram.filters import CommandStart
-    from aiogram.types import KeyboardButton, KeyboardButtonRequestUsers, ReplyKeyboardMarkup, ReplyKeyboardRemove
-    wait = {}                    # what the next text of the owner is for: {"what", "ts"}
+    from aiogram.types import InlineQueryResultArticle, InputTextMessageContent
+    support = {}                 # uid -> ts: whose messages go to the owner now
+    sent = []                    # (ts, uid) of the last 10 minutes
+    private = F.chat.type == "private"
 
     def mine(ev):
         return ev.from_user and ev.from_user.id == owner
 
+    def allowed(uid):
+        now = time.time()
+        sent[:] = [x for x in sent if now - x[0] < 600]
+        if len(sent) >= SUPPORT_ALL or sum(x[1] == uid for x in sent) >= SUPPORT_PERSON:
+            return False
+        sent.append((now, uid))
+        return True
+
+    def person(u):
+        return '<a href="tg://user?id=%d">%s</a>%s' % (u.id, esc(short(u.full_name, 60)), " · @" + u.username if u.username else "")
+
+    async def to_owner(bot, u, title, message=None):
+        """a card for the owner; an answer (reply) to it goes back to this person"""
+        ids = [(await bot.send_message(owner, "%s\n👤 %s\n<i>برای جواب، روی این پیام ریپلای کن.</i>" % (title, person(u)), parse_mode="HTML")).message_id]
+        if message is not None:
+            ids.append((await message.copy_to(owner)).message_id)
+        now = int(time.time())
+        db.c.execute("delete from support where ts<?", (now - 30 * 86400,))
+        db.c.executemany("insert or replace into support values(?,?,?)", [(i, u.id, now) for i in ids])
+        db.c.commit()
+
     async def show(q, view):
         try:
-            await q.message.edit_text(view[0], reply_markup=view[1], parse_mode="HTML")
+            if q.inline_message_id:
+                await q.bot.edit_message_text(view[0], inline_message_id=q.inline_message_id, reply_markup=view[1], parse_mode="HTML")
+            elif q.message is not None:
+                await q.message.edit_text(view[0], reply_markup=view[1], parse_mode="HTML")
         except Exception as e:                       # the same page again is not an error worth showing
             LOG.info("edit: %s", type(e).__name__)
 
-    @dp.message(CommandStart())
-    @dp.message(F.text.in_({"پنل", "سلف", "panel"}))
-    async def open_panel(m):
-        if not mine(m):
-            return await m.answer("این پنل فقط برای صاحب سلف است.")
-        wait.clear()
-        text, k = page("prot", db.conf(), db)
+    # ---- the panel for Saved Messages ----
+    @dp.inline_query()
+    async def on_inline(q):
+        if not mine(q):
+            return await q.answer([], cache_time=0, is_personal=True)
+        tab = (q.query.split() or [""])[-1]
+        text, k = view_of(tab, db.conf(), db)
+        await q.answer([InlineQueryResultArticle(id="panel", title="پنل سلف", reply_markup=k, input_message_content=InputTextMessageContent(
+            message_text=text, parse_mode="HTML"))], cache_time=0, is_personal=True)
+
+    # ---- the bot's own chat: shop window ----
+    @dp.message(private, F.reply_to_message, F.from_user.id == owner)
+    async def on_answer(m):
+        r = db.c.execute("select uid from support where mid=?", (m.reply_to_message.message_id,)).fetchone()
+        if not r:
+            return await m.answer("این پیام مشتری نیست؛ روی پیام خود مشتری ریپلای کن.")
+        try:
+            await m.copy_to(r[0])
+        except Exception as e:
+            LOG.info("answer: %s", type(e).__name__)
+            return await m.answer("❌ نرسید؛ شاید ربات را بسته است.")
+        await m.answer("✅ فرستاده شد.")
+
+    @dp.message(private)
+    async def on_message(m):
+        uid = m.from_user.id
+        if uid != owner and not (m.text or "").startswith("/") and time.time() - support.get(uid, 0) < SUPPORT_WAIT:
+            if not allowed(uid):
+                return await m.answer("پیام‌هایت زیاد شد؛ چند دقیقه بعد دوباره بنویس.")
+            try:
+                await to_owner(m.bot, m.from_user, "💬 <b>پیام پشتیبانی</b>", m)
+            except Exception as e:
+                LOG.warning("support: %s", type(e).__name__)
+                return await m.answer("❌ پیام نرسید؛ کمی بعد دوباره بنویس.")
+            return await m.answer("✅ به پشتیبانی رسید.")
+        if uid == owner and m.text in ("پنل", "سلف", "panel"):
+            return await m.answer("پنل در «ذخیره‌شده‌ها» باز می‌شود. همان‌جا بنویس: پنل")
+        support.pop(uid, None)
+        text, k = shop()
         await m.answer(text, reply_markup=k, parse_mode="HTML")
 
-    @dp.message(F.users_shared)
-    async def on_people(m):
-        if not mine(m) or m.chat.id != owner:
-            return
-        tab = {v: k for k, v in PICK.items()}.get(m.users_shared.request_id)
-        got = {str(u.user_id): " ".join(x for x in (u.first_name, u.last_name) if x)[:40] or "کاربر"
-               for u in m.users_shared.users if u.user_id not in (owner, TELEGRAM)}
-        if not tab or not got:
-            return await m.answer("❌ کسی افزوده نشد.", reply_markup=ReplyKeyboardRemove())
-        db.update(lambda s: s[tab].update(got))
-        if tab == "skip":
-            for uid in got:
-                db.forget(int(uid))
-        await m.answer("✅ %d نفر افزوده شد." % len(got), reply_markup=ReplyKeyboardRemove())
-        text, k = listing(tab, db.conf(), db, 0)
-        await m.answer(text, reply_markup=k, parse_mode="HTML")
-
-    @dp.message(F.text == "لغو")
-    async def on_cancel(m):
-        if not mine(m) or m.chat.id != owner:
-            return
-        wait.clear()
-        await m.answer("لغو شد.", reply_markup=ReplyKeyboardRemove())
-        text, k = page("prot", db.conf(), db)
-        await m.answer(text, reply_markup=k, parse_mode="HTML")
-
-    @dp.message(F.text)
-    async def on_text(m):
-        if not mine(m) or m.chat.id != owner:
-            return
-        what = wait.get("what") if time.time() - wait.get("ts", 0) < WAIT else None
-        if not what:
-            return await m.answer("برای باز کردن پنل بنویس: پنل")
-        if what == "kw":
-            t = m.text.strip()
-            kw = parse_kw(t if t.startswith("پاسخ ") else "پاسخ " + t)
-            err = "" if kw else "درست نیست. نمونه:\nسلام = سلام، خوبی؟"
-            if kw:
-                db.kw_add(kw[0], kw[1], "text", kw[2], "")
+    @dp.callback_query(F.data.startswith("s:"))
+    async def on_shop(q):
+        what, uid = q.data[2:], q.from_user.id
+        back = [btn("برگشت", "s:home")]
+        support.pop(uid, None)
+        if what == "buy":
+            await show(q, (SHOP_BUY, kb([[btn("درخواست خرید", "s:order")], back])))
+        elif what == "guide":
+            await show(q, (SHOP_GUIDE, kb([back])))
+        elif what == "support":
+            if uid == owner:
+                return await q.answer("پیام مشتری‌ها همین‌جا می‌آید. برای جواب، روی پیامشان ریپلای کن.", show_alert=True)
+            for k in [k for k, t in support.items() if time.time() - t > SUPPORT_WAIT]:
+                support.pop(k)
+            support[uid] = time.time()
+            await show(q, (SHOP_SUPPORT, kb([back])))
+        elif what == "order":
+            if uid == owner:
+                return await q.answer("این دکمه برای مشتری است؛ درخواستش همین‌جا به تو می‌رسد.", show_alert=True)
+            key = "order:%d" % uid
+            if time.time() - db.at(key) < 3600 or not allowed(uid):
+                return await q.answer("درخواستت قبلاً رسیده؛ منتظر جواب باش.", show_alert=True)
+            try:
+                await to_owner(q.bot, q.from_user, "🛒 <b>درخواست خرید سلف</b>")
+            except Exception as e:
+                LOG.warning("order: %s", type(e).__name__)
+                return await q.answer("نرسید؛ کمی بعد دوباره بزن.", show_alert=True)
+            db.set_at(key, time.time())
+            support[uid] = time.time()
+            await show(q, ("✅ درخواستت رسید. جواب همین‌جا می‌آید؛ اگر چیزی می‌خواهی اضافه کنی، بنویس.", kb([back])))
         else:
-            got = []
-            db.update(lambda s: got.append(set_text(s, what, m.text)))
-            err = got[0]
-        if err:
-            return await m.answer("❌ " + err, reply_markup=kb([[btn("لغو", "t:" + ("sec" if what == "kw" else ASK[what][0]))]]))
-        wait.clear()
-        s = db.conf()
-        text, k = listing("kw", s, db, 0) if what == "kw" else page(ASK[what][0], s, db)
-        await m.answer("✅ ذخیره شد.\n\n" + text, reply_markup=k, parse_mode="HTML")
+            await show(q, shop())
+        await q.answer()
 
+    # ---- buttons of the panel ----
     @dp.callback_query()
     async def on_cb(q):
         if not mine(q):
             return await q.answer("فقط صاحب سلف.", show_alert=True)
+        if not q.inline_message_id:                   # a panel of an older version, still standing in the bot's chat
+            await show(q, shop())
+            return await q.answer("پنل حالا در «ذخیره‌شده‌ها» است. همان‌جا بنویس: پنل", show_alert=True)
         op, _, arg = (q.data or "").partition(":")
         if op == "h":
             return await q.answer(HELP.get(arg, ""), show_alert=True)
-        if op == "noop" or q.message is None:
+        if op == "noop":
             return await q.answer()
-        wait.clear()                                  # any other button ends the waiting for a text
+        db.set_val("wait", None)                      # any other button ends the waiting for a text
         note = None
         if op == "close":
-            try:
-                await q.message.delete()
-            except Exception:
-                pass
-            return await q.answer("بسته شد")
-        if op == "t":
+            await show(q, ("پنل بسته شد. برای باز کردن بنویس: پنل", None))
+        elif op == "t":
             await show(q, page(arg, db.conf(), db))
         elif op == "l":
             tab, _, at = arg.partition(":")
             if tab in ("kw", "skip", "silent"):
                 await show(q, listing(tab, db.conf(), db, int(at or 0)))
         elif op == "a" and arg in ASK:
-            wait.update(what=arg, ts=time.time())
-            await show(q, (esc(ASK[arg][1]), kb([[btn("لغو", "l:kw:0" if arg == "kw" else "t:" + ASK[arg][0])]])))
-        elif op == "p" and arg in PICK:
-            pick = KeyboardButtonRequestUsers(request_id=PICK[arg], user_is_bot=False, max_quantity=10, request_name=True)
-            await q.message.answer("دکمهٔ «انتخاب شخص» را در پایین صفحه بزن و تا 10 نفر را انتخاب کن.", reply_markup=ReplyKeyboardMarkup(
-                keyboard=[[KeyboardButton(text="انتخاب شخص", request_users=pick)], [KeyboardButton(text="لغو")]],
-                resize_keyboard=True, one_time_keyboard=True))
+            db.set_val("wait", {"what": arg, "ts": time.time()})      # self.py takes the text from Saved Messages
+            await show(q, ask(arg, db.conf(), db))
+        elif op == "ap":
+            tab, _, uid = arg.partition(":")
+            name = dict(db.recent_people(50)).get(int(uid))
+            if tab in ("skip", "silent") and name:
+                db.add_person(tab, int(uid), name)
+                note = "افزوده شد"
+            await show(q, listing(tab, db.conf(), db, 0))
         elif op == "c" and arg in ("clearmem", "off"):
             t = "همهٔ پیام‌های نگه‌داشته‌شده پاک شود؟" if arg == "clearmem" else "همهٔ کارهای سلف خاموش شود؟"
             await show(q, (t, kb([[btn("نه", "t:prot"), btn("بله", "x:" + arg)]])))

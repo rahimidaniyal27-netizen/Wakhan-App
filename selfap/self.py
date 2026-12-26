@@ -18,7 +18,8 @@ import sys
 import time
 from pathlib import Path
 
-REV = 4
+REV = 5
+WAIT = 600                       # after a button of the panel, a text is expected for 10 minutes
 HOME = Path(os.environ.get("SELF_HOME") or Path(__file__).resolve().parent)
 STATE = HOME / "state"
 MEDIA = STATE / "media"
@@ -51,6 +52,7 @@ SWITCH_RX = re.compile(r"^(ساعت|بیو|نام چرخشی|پاسخ ?ها) (ر
 SILENT_RX = re.compile(r"^(حذف سکوت|سکوت) (@?\w{4,32}|\d{5,15})$")
 SWITCHES = ("del", "edit", "away", "kw_on", "clock", "names_on", "bio_on")
 MASTER_RX = re.compile(r"^(?:سلف (روشن|فعال|خاموش|غیر ?فعال)|(روشن|فعال|خاموش|غیر ?فعال) سلف)$")
+PANEL_WORDS = ("سلف", "پنل", "self", "panel")
 TOGGLE_RX = re.compile(r"^ضد (حذف|ویرایش) (روشن|خاموش)$")
 SKIP_RX = re.compile(r"^(حذف استثنا|استثنا) (@?\w{4,32}|\d{5,15})$")
 KW_ADD_RX = re.compile(r"^پاسخ\s+(?:(هرجا|هر جا)\s+)?(.{1,40}?)\s*=\s*([\s\S]{1,1000})$")
@@ -103,6 +105,26 @@ def set_text(s, what, raw):
             return "هر نام باید تا %d حرف باشد." % NAME_MAX
         s["names"] = names
     return ""
+
+
+def waiting(st):
+    """what the panel is waiting for («away», «kw», «names», «bio», «skip», «silent») or None"""
+    w = st.val("wait") or {}
+    return w.get("what") if time.time() - w.get("ts", 0) < WAIT else None
+
+
+def apply_text(st, what, raw):
+    """a text that was asked for by the panel; returns the error in Dari or ''"""
+    if what == "kw":
+        t = raw.strip()
+        kw = parse_kw(t if t.startswith("پاسخ ") else "پاسخ " + t)
+        if not kw:
+            return "درست نیست. نمونه:\nسلام = سلام، خوبی؟"
+        st.kw_add(kw[0], kw[1], "text", kw[2], "")
+        return ""
+    err = []
+    st.update(lambda s: err.append(set_text(s, what, raw)))
+    return err[0]
 
 
 def master(s, on):
@@ -159,6 +181,7 @@ class Store:
             body text default '', file text default '', ts integer);
         create table if not exists seen(uid integer primary key, name text, ts integer, replied integer default 0);""")
         self.c.execute("create table if not exists cd(k text primary key, ts real)")
+        self.c.execute("create table if not exists support(mid integer primary key, uid integer, ts integer)")
         self.c.commit()
 
     def conf(self):
@@ -246,6 +269,15 @@ class Store:
     def drop(self, mid):
         self.c.execute("delete from msgs where msg_id=?", (mid,))
         self.c.commit()
+
+    def recent_people(self, n=8):
+        """who wrote lately, for the one-tap list of the panel"""
+        return [(r[0], r[1]) for r in self.c.execute("select uid, name from msgs group by uid order by max(ts) desc limit ?", (n,))]
+
+    def add_person(self, tab, uid, name):
+        self.update(lambda s: s[tab].update({str(uid): name}))
+        if tab == "skip":
+            self.forget(uid)
 
     def forget(self, uid=None):
         q, a = ("where uid=?", (uid,)) if uid else ("", ())
@@ -343,7 +375,7 @@ def status_card(s, count):
             "<code>ساعت روشن</code> · <code>نام‌ها = احمد | احمد جان</code> · <code>نام چرخشی روشن</code>\n"
             "<code>بیو = متن {ساعت} {تاریخ}</code> · <code>بیو روشن</code>\n<code>سکوت @username</code> · <code>حذف سکوت @username</code>\n"
             "<code>ضد حذف خاموش</code> · <code>استثنا @username</code> · <code>پاک کردن حافظه</code>\n\n"
-            "<b>در هر چت</b>\nریپلای + <code>ذخیره</code>\n\n<i>برای پنل دکمه‌ای، ربات «واخان سلف» را باز کن.</i>") % (
+            "<b>در هر چت</b>\nریپلای + <code>ذخیره</code>\n\n<i>برای پنل دکمه‌ای همین‌جا بنویس: پنل</i>") % (
                 on(s["del"]), on(s["edit"]), on(s.get("away")), skip, count, s.get("keep_days", 3))
 
 
@@ -635,14 +667,19 @@ class Self:
             self.st.mark_replied(ev.chat_id)
         if t == "ذخیره" and ev.is_reply:
             return await self.save(ev)
-        if ev.chat_id != self.me:
+        if ev.chat_id != self.me or getattr(ev.message, "via_bot_id", None):
             return
+        if t not in PANEL_WORDS and not MASTER_RX.match(t):
+            what = waiting(self.st)
+            if what:
+                return await self.panel_text(ev, what, t)
         if getattr(ev.message, "fwd_from", None):       # someone else's text is never a command
             return
         s = self.st.conf()
-        if t in ("سلف", "پنل", "self") and await self.open_panel(ev):
-            return
-        if t in ("سلف", "پنل", "راهنما", "self"):
+        if t in PANEL_WORDS:
+            self.st.set_val("wait", None)
+            return await self.open_panel(ev, "prot")
+        if t == "راهنما":
             return await ev.reply(status_card(s, self.st.count()), parse_mode="html")
         mt = MASTER_RX.match(t)
         if mt:
@@ -700,24 +737,54 @@ class Self:
             u = await self.person(mt[2])
             if u is None:
                 return await ev.reply("❌ این کاربر پیدا نشد.")
-            on = mt[1] == "استثنا"
-            self.st.update(lambda s: s["skip"].update({str(u.id): full_name(u)}) if on else s["skip"].pop(str(u.id), None))
-            if on:
-                self.st.forget(u.id)
+            if mt[1] == "استثنا":
+                self.st.add_person("skip", u.id, full_name(u))
+            else:
+                self.st.update(lambda s: s["skip"].pop(str(u.id), None))
             await ev.reply("✅ %s %s." % (full_name(u), "استثنا شد؛ پیام‌هایش نگه داشته نمی‌شود" if mt[1] == "استثنا" else "از استثنا بیرون شد"))
 
-    async def open_panel(self, ev):
-        """buttons can only come from a bot: write «پنل» to his own panel bot, which answers with the panel"""
+    async def open_panel(self, ev, tab):
+        """only a bot may show buttons: his bot hands the panel over (inline mode) and it is posted right here, in Saved Messages"""
         bot = self.st.val("bot")
-        if not bot:
-            return False
-        try:
-            await self.cl.send_message(bot, "پنل")
-        except Exception as e:
-            LOG.warning("panel: %s", type(e).__name__)
-            return False
-        await ev.reply('✅ پنل را اینجا باز کن: <a href="https://t.me/%s">واخان سلف</a>' % esc(bot), parse_mode="html", link_preview=False)
-        return True
+        why = "ربات پنل هنوز روشن نیست."
+        if bot:
+            try:
+                res = await self.cl.inline_query(bot, "panel " + tab)
+                if res:
+                    return await res[0].click("me")
+                why = "ربات پنل جواب خالی داد."
+            except Exception as e:
+                LOG.warning("panel: %s", type(e).__name__)
+                why = "ربات پنل جواب نداد. چند لحظه بعد دوباره بنویس: پنل"
+                if type(e).__name__ == "BotInlineDisabledError":
+                    why = "اول یک بار در @BotFather بنویس /setinline، ربات @%s را انتخاب کن و بنویس: panel" % bot
+        await ev.reply("❌ پنل باز نشد.\n%s\n\nدستورهای نوشتنی: راهنما" % why, parse_mode=None)
+
+    async def panel_text(self, ev, what, t):
+        """the answer to a question of the panel, written in Saved Messages"""
+        tab = {"away": "sec", "names": "prof", "bio": "prof"}.get(what, what)
+        if t == "لغو":
+            self.st.set_val("wait", None)
+            return await self.open_panel(ev, tab)
+        m = ev.message
+        if what in ("skip", "silent"):
+            fwd = getattr(m, "fwd_from", None)
+            who_ = getattr(getattr(m, "contact", None), "user_id", None) or getattr(getattr(fwd, "from_id", None), "user_id", None)
+            if not who_ and not fwd:
+                x = re.fullmatch(r"(?:https?://)?(?:t\.me/)?(@?\w{4,32}|\d{5,15})", (ev.raw_text or "").strip(), re.ASCII)
+                who_ = x and x[1]
+            u = await self.person(str(who_)) if who_ else None
+            err = "" if u else "این شخص پیدا نشد. یوزرنیمش را مثل @username بنویس، یا مخاطبش را بفرست."
+            if u:
+                self.st.add_person(what, u.id, full_name(u))
+        elif getattr(m, "fwd_from", None):
+            return                                 # someone else's text is never a setting
+        else:
+            err = apply_text(self.st, what, ev.raw_text or "")
+        if err:
+            return await ev.reply("❌ %s\n\nبرای برگشتن بنویس: لغو" % err, parse_mode=None)
+        self.st.set_val("wait", None)
+        await self.open_panel(ev, tab)
 
     async def person(self, t):
         """a real person by @username or number, never a group, a bot or myself"""

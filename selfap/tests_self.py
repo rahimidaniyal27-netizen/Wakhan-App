@@ -460,128 +460,6 @@ def test_limited_account_rests_a_day(b, now):
     assert incoming(b, "x", uid=6) == []
 
 
-# ---- panel, through the real aiogram dispatcher ----
-@pytest.fixture
-def panel(tmp_path):
-    from aiogram import Bot, Dispatcher
-    from aiogram.client.session.base import BaseSession
-    from aiogram.types import Update
-    out = []
-
-    class Sess(BaseSession):
-        async def close(self):
-            pass
-
-        async def make_request(self, bot, method, timeout=None):
-            out.append(method)
-            return True
-
-        async def stream_content(self, *a, **k):
-            yield b""
-    db = S.Store(tmp_path / "p.db")
-    dp = Dispatcher()
-    B.install(dp, db, ME)
-    n = [0]
-    chat = lambda u: {"id": u, "type": "private"}
-    user = lambda u: {"id": u, "is_bot": False, "first_name": "x"}
-
-    def feed(kind, val, uid=ME, **extra):
-        n[0] += 1
-        out.clear()
-        msg = {"message_id": n[0], "date": 1, "chat": chat(uid), "from": user(uid), "text": val if kind == "text" else "p", **extra}
-        if extra:
-            msg.pop("text")
-        u = {"update_id": n[0], "message": msg} if kind == "text" else {"update_id": n[0], "callback_query": {
-            "id": "1", "from": user(uid), "chat_instance": "1", "data": val, "message": msg}}
-
-        async def f():
-            bot = Bot("123456:" + "a" * 35, session=Sess())
-            await dp.feed_update(bot, Update.model_validate(u, context={"bot": bot}))
-        asyncio.run(f())
-        return list(out)
-    return NS(db=db, tap=lambda d, **k: feed("tap", d, **k), say=lambda t, **k: feed("text", t, **k))
-
-
-def buttons(m):
-    return [x for r in m.reply_markup.inline_keyboard for x in r]
-
-
-def test_every_button_of_every_page_works(panel):
-    panel.db.kw_add("سلام", "any", "text", "x", "")
-    panel.db.update(lambda s: s.update(skip={"5": "A"}, silent={"6": "B"}, names=["a", "b"], bio="{ساعت}"))
-    todo, seen = ["t:prot"], set()
-    while todo:
-        d = todo.pop()
-        if d in seen:
-            continue
-        seen.add(d)
-        r = panel.tap(d)
-        assert r, d
-        if d.startswith("h:"):
-            assert 0 < len(r[0].text) <= 200, d       # Telegram's limit of a pop-up
-        for m in r:
-            if hasattr(getattr(m, "reply_markup", None), "inline_keyboard"):
-                assert len(m.text) < 4096
-                todo += [x.callback_data for x in buttons(m)]
-                assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
-    assert {"t:prof", "x:font", "a:bio", "x:off", "dskip:5:0", "dsilent:6:0"} <= seen and any(d.startswith("dk:") for d in seen)
-    assert not panel.db.kw_all() and panel.db.conf()["skip"] == {} == panel.db.conf()["silent"]
-
-
-def test_stranger_gets_nothing(panel):
-    before = panel.db.conf()
-    assert "فقط" in panel.say("پنل", uid=9)[0].text
-    panel.tap("x:off", uid=9)
-    panel.say("hello", uid=9)
-    assert panel.db.conf() == before
-
-
-def test_write_text_in_panel(panel):
-    panel.tap("a:away")
-    panel.say("نیستم")
-    assert panel.db.conf()["away_text"] == "نیستم"
-    panel.say("this is not a setting")
-    assert panel.db.conf()["away_text"] == "نیستم"
-    panel.tap("a:kw")
-    assert "❌" in panel.say("بدون مساوی")[0].text
-    panel.say("هرجا سلام = خوبی؟")
-    r = panel.db.kw_all()[0]
-    assert (r["key"], r["mode"], r["body"]) == ("سلام", "any", "خوبی؟")
-    panel.tap("a:bio")
-    panel.tap("t:prof")                             # another button cancels
-    panel.say("not a bio")
-    assert panel.db.conf()["bio"] == ""
-
-
-def test_turn_on_without_text_is_refused(panel):
-    assert panel.tap("x:names_on")[0].show_alert and not panel.db.conf()["names_on"]
-
-
-@pytest.mark.parametrize("tab,rid", [("skip", 1), ("silent", 2)])
-def test_add_people_with_the_picker(panel, tab, rid):
-    panel.db.add(1, 5, "Sara", "x", "", 1)
-    k = panel.tap("p:" + tab)[0].reply_markup.keyboard[0][0].request_users
-    assert k.request_id == rid and k.user_is_bot is False
-    shared = {"request_id": rid, "user_ids": [5], "users": [{"user_id": 5, "first_name": "Sara"}, {"user_id": ME, "first_name": "me"}]}
-    panel.say("", uid=9, users_shared=shared)
-    assert panel.db.conf()[tab] == {}
-    r = panel.say("", users_shared=shared)
-    assert panel.db.conf()[tab] == {"5": "Sara"} and "Sara" in [x.text for x in buttons(r[1])]
-    assert panel.db.count() == (0 if tab == "skip" else 1)
-    assert r[0].reply_markup.remove_keyboard and panel.say("لغو")[0].reply_markup.remove_keyboard
-
-
-def test_off_then_on_brings_the_same_back(panel):
-    panel.db.update(lambda s: s.update(clock=1, edit=0))
-    before = {k: panel.db.conf()[k] for k in B.SWITCHES}
-    panel.tap("x:off")
-    panel.tap("x:off")                              # double tap
-    r = panel.tap("t:prot")[0]
-    assert "x:on" in [x.callback_data for x in buttons(r)]
-    panel.tap("x:on")
-    assert {k: panel.db.conf()[k] for k in B.SWITCHES} == before
-
-
 @pytest.mark.parametrize("off,on", [("سلف خاموش", "سلف فعال"), ("سلف غیرفعال", "سلف روشن"), ("سلف غیر‌فعال", "فعال سلف")])
 def test_whole_self_by_word(b, off, on):
     b.st.update(lambda s: s.update(clock=1, edit=0))
@@ -605,10 +483,218 @@ def test_off_deletes_nothing_and_on_restores_after_one_switch(b):
     assert m.deleted == [False]
 
 
-def test_panel_word_opens_the_bot(b):
-    assert "سلف افغان" in cmd(b, "پنل")                 # no panel bot known: the text card
+# ---- the bot, through the real aiogram dispatcher ----
+@pytest.fixture
+def panel(tmp_path):
+    from aiogram import Bot, Dispatcher
+    from aiogram.client.session.base import BaseSession
+    from aiogram.types import Message, MessageId, Update
+    out, mid = [], [1000]
+
+    class Sess(BaseSession):
+        async def close(self):
+            pass
+
+        async def make_request(self, bot, method, timeout=None):
+            out.append(method)
+            mid[0] += 1
+            name = type(method).__name__
+            if name == "SendMessage":
+                return Message.model_validate({"message_id": mid[0], "date": 1, "chat": {"id": 1, "type": "private"}, "text": "x"})
+            return MessageId(message_id=mid[0]) if name == "CopyMessage" else True
+
+        async def stream_content(self, *a, **k):
+            yield b""
+    db = S.Store(tmp_path / "p.db")
+    dp = Dispatcher()
+    B.install(dp, db, ME)
+    n = [0]
+
+    def feed(kind, val, uid=ME, inline=True, reply=None):
+        n[0] += 1
+        out.clear()
+        user = {"id": uid, "is_bot": False, "first_name": "Zed <b>", "username": "zed_x"}
+        msg = {"message_id": n[0], "date": 1, "chat": {"id": uid, "type": "private"}, "from": user, "text": val or "p"}
+        if reply:
+            msg["reply_to_message"] = {"message_id": reply, "date": 1, "chat": {"id": uid, "type": "private"}, "text": "c"}
+        body = {"say": {"message": msg}, "query": {"inline_query": {"id": "1", "from": user, "query": val, "offset": ""}},
+                "tap": {"callback_query": {"id": "1", "from": user, "chat_instance": "1", "data": val,
+                                           **({"inline_message_id": "i"} if inline else {"message": msg})}}}[kind]
+
+        async def f():
+            bot = Bot("123456:" + "a" * 35, session=Sess())
+            await dp.feed_update(bot, Update.model_validate({"update_id": n[0], **body}, context={"bot": bot}))
+        asyncio.run(f())
+        return list(out)
+    return NS(db=db, mid=mid, tap=lambda d, **k: feed("tap", d, **k), say=lambda t, **k: feed("say", t, **k), query=lambda t, **k: feed("query", t, **k))
+
+
+def buttons(m):
+    return [x for r in m.reply_markup.inline_keyboard for x in r]
+
+
+def test_every_button_of_every_page_works(panel):
+    panel.db.kw_add("سلام", "any", "text", "x", "")
+    panel.db.add(1, 77, "Neu", "x", "", 1)
+    panel.db.update(lambda s: s.update(skip={"5": "A"}, silent={"6": "B"}, names=["a", "b"], bio="{ساعت}"))
+    todo, seen = ["t:prot"], set()
+    while todo:
+        todo.sort(key=lambda x: x != "x:clearmem")     # empties the list of the last writers: at the very end
+        d = todo.pop()
+        if d in seen:
+            continue
+        seen.add(d)
+        r = panel.tap(d)
+        assert r, d
+        if d.startswith("h:"):
+            assert 0 < len(r[0].text) <= 200, d       # Telegram's limit of a pop-up
+        for m in r:
+            if hasattr(getattr(m, "reply_markup", None), "inline_keyboard"):
+                assert m.inline_message_id == "i" and len(m.text) < 4096
+                todo += [x.callback_data for x in buttons(m)]
+                assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
+    assert {"t:prof", "x:font", "a:bio", "x:off", "dskip:5:0", "dsilent:6:0", "a:skip"} <= seen
+    assert any(d.startswith("dk:") for d in seen) and any(d.startswith("ap:") for d in seen)
+    assert not panel.db.kw_all()
+
+
+def test_inline_panel_only_for_the_owner(panel):
+    r = panel.query("panel prof")[0]
+    assert r.is_personal and r.cache_time == 0 and "پروفایل" in r.results[0].input_message_content.message_text
+    for q in ("", "panel kw", "panel skip", "x y"):
+        assert panel.query(q)[0].results[0].reply_markup.inline_keyboard
+    assert panel.query("panel", uid=9)[0].results == []
+
+
+def test_stranger_changes_nothing(panel):
+    before = panel.db.conf()
+    for d in ("x:off", "a:away", "ap:skip:5", "x:clearmem"):
+        assert panel.tap(d, uid=9)[0].show_alert
+    assert panel.db.conf() == before and S.waiting(panel.db) is None
+
+
+def test_bot_chat_has_no_settings(panel):
+    for uid in (ME, 9):
+        for word in ("/start", "پنل", "hello"):
+            m = panel.say(word, uid=uid)[-1]
+            assert not m.reply_markup or {x.callback_data[:2] for x in buttons(m)} == {"s:"}
+    panel.tap("x:off", inline=False)                  # an old panel that still stands there
+    assert B.is_on(panel.db.conf())
+
+
+def test_support_goes_to_owner_and_back(panel):
+    assert len(panel.say("hello", uid=9)) == 1        # not asked for support: nothing is passed on
+    panel.tap("s:support", uid=9, inline=False)
+    r = panel.say("help me", uid=9)
+    assert [type(x).__name__ for x in r] == ["SendMessage", "CopyMessage", "SendMessage"]
+    assert r[0].chat_id == ME == r[1].chat_id and "Zed &lt;b&gt;" in r[0].text and r[2].chat_id == 9
+    copy = panel.mid[0] - 1
+    r = panel.say("answer", reply=copy)
+    assert type(r[0]).__name__ == "CopyMessage" and r[0].chat_id == 9
+    assert "مشتری نیست" in panel.say("answer", reply=3)[0].text
+    n = sum(len(panel.say("x", uid=9)) == 3 for _ in range(20))
+    assert n == B.SUPPORT_PERSON - 1
+    assert not any(type(x).__name__ == "CopyMessage" for x in panel.say("answer", uid=9, reply=copy))
+
+
+def test_order_once(panel):
+    r = panel.tap("s:order", uid=9, inline=False)
+    assert r[0].chat_id == ME and "خرید" in r[0].text
+    assert panel.tap("s:order", uid=9, inline=False)[0].show_alert
+    for d in ("s:home", "s:buy", "s:guide", "s:support", "s:order"):
+        assert all(getattr(x, "chat_id", 9) == 9 for x in panel.tap(d, uid=9, inline=False))
+
+
+class Inline(Client):
+    """the account's side of the inline panel"""
+    async def inline_query(self, bot, q):
+        if self.fail:
+            raise self.fail
+        cl = self
+
+        class R:
+            async def click(self, to):
+                cl.sent.append((to, q))
+        return [R()]
+
+
+@pytest.fixture
+def sb(b):
+    b.cl = Inline()
     b.st.set_val("bot", "x_bot")
-    assert "اینجا باز کن" in cmd(b, "پنل") and b.cl.sent == [("x_bot", "پنل")]
+    return b
+
+
+def ask(b, what):
+    b.st.set_val("wait", {"what": what, "ts": time.time()})
+
+
+def test_panel_opens_in_saved_messages(sb):
+    assert cmd(sb, "پنل") is None and sb.cl.sent == [("me", "panel prot")]
+    sb.cl.fail = type("BotInlineDisabledError", (Exception,), {})()
+    assert "/setinline" in cmd(sb, "پنل")
+    sb.st.set_val("bot", None)
+    assert "باز نشد" in cmd(sb, "سلف")
+
+
+def test_text_for_the_panel_written_in_saved_messages(sb):
+    ask(sb, "away")
+    cmd(sb, "نیستم {نام}")
+    assert sb.st.conf()["away_text"] == "نیستم {نام}" and sb.cl.sent == [("me", "panel sec")]
+    assert cmd(sb, "a note for me") is None and sb.st.conf()["away_text"] == "نیستم {نام}"
+    ask(sb, "kw")
+    assert "❌" in cmd(sb, "بدون مساوی") and S.waiting(sb.st) == "kw"
+    cmd(sb, "هرجا سلام = خوبی؟")
+    assert [(r["key"], r["mode"]) for r in sb.st.kw_all()] == [("سلام", "any")] and S.waiting(sb.st) is None
+    ask(sb, "bio")
+    cmd(sb, "لغو")
+    assert sb.st.conf()["bio"] == "" and S.waiting(sb.st) is None
+    ask(sb, "bio")
+    cmd(sb, "سلف خاموش")
+    assert sb.st.conf()["bio"] == "" and not B.is_on(sb.st.conf())
+
+
+def test_waiting_ends_and_counts_only_in_saved_messages(sb, now):
+    ask(sb, "bio")
+    go(sb.on_out(Ev(Msg("to a friend", out=True), uid=5)))
+    go(sb.on_out(Ev(Msg("the panel itself", out=True, via_bot_id=3), uid=ME)))
+    go(sb.on_out(Ev(Msg("foreign text", out=True, fwd_from=NS(from_id=None)), uid=ME)))
+    assert sb.st.conf()["bio"] == ""
+    now.v += 700
+    cmd(sb, "too late")
+    assert sb.st.conf()["bio"] == ""
+
+
+@pytest.mark.parametrize("m", [Msg("@sara_x", out=True), Msg("https://t.me/sara_x", out=True), Msg("", out=True, contact=NS(user_id=55555)),
+                               Msg("hi", out=True, fwd_from=NS(from_id=NS(user_id=55555)))])
+def test_add_a_person(sb, m):
+    u = NS(id=55555, first_name="Sara", last_name=None)
+    sb.cl.people = {"@sara_x": u, "sara_x": u, 55555: u}
+    sb.st.add(1, 55555, "Sara", "x", "", 1)
+    ask(sb, "skip")
+    go(sb.on_out(Ev(m, uid=ME)))
+    assert sb.st.conf()["skip"] == {"55555": "Sara"} and sb.st.count() == 0 and sb.cl.sent == [("me", "panel skip")]
+
+
+def test_hidden_forward_is_explained(sb):
+    ask(sb, "silent")
+    e = Ev(Msg("@sara_x", out=True, fwd_from=NS(from_id=None)), uid=ME)
+    go(sb.on_out(e))
+    assert "پیدا نشد" in e.out[0] and sb.st.conf()["silent"] == {}
+
+
+def test_off_then_on_brings_the_same_back(panel):
+    panel.db.update(lambda s: s.update(clock=1, edit=0))
+    before = {k: panel.db.conf()[k] for k in S.SWITCHES}
+    panel.tap("x:off")
+    panel.tap("x:off")                              # double tap
+    assert "x:on" in [x.callback_data for x in buttons(panel.tap("t:prot")[0])]
+    panel.tap("x:on")
+    assert {k: panel.db.conf()[k] for k in S.SWITCHES} == before
+
+
+def test_turn_on_without_text_is_refused(panel):
+    assert panel.tap("x:names_on")[0].show_alert and not panel.db.conf()["names_on"]
 
 
 def test_off_switches_everything_off(panel):
