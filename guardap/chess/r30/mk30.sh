@@ -1,0 +1,5 @@
+#!/bin/bash
+# a complete copy of the app at rev 30 (app30/) out of the checked rev-29 copy
+set -e; cd /home/claude/agents/r30; PY=/home/claude/rig/venv/bin/python; O=/home/claude/agents/r29/app29; D=/home/claude/agents/r30/app30; mkdir -p new; python3 /home/claude/chessg/mk_web.py; $PY -B patch30.py $O new; python3 mk_patch5.py; python3 ui30.py
+rm -rf /home/claude/agents/r30/app30; cp -a $O "$D"; cp new/mini.html new/wmini.py new/wmini_tr.py "$D/"; $PY -I new/patch_fix5.py "$D" | tail -1; cp /home/claude/chessg/engine/wchess.py "$D/"; rm -rf "$D/wkgames/ui" "$D/wkgames/SUMS"; cp -r ui "$D/wkgames/ui"; G="$D/wkgames/chess"; mkdir "$G"; cd /home/claude/chessg/web; cp --parents index.html base.css chess.css ui.js tr.js app.js a/r.woff2 a/b.woff2 a/table.webp a/logo.webp a/p/*.webp a/s/*.mp3 "$G/"
+cd "$G"; echo "c$(find . -type f ! -name VERSION | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-9)" > VERSION; find "$D" -name __pycache__ -type d -prune -exec rm -r {} +; echo "chess page $(cat VERSION) $(du -sk . | cut -f1) kB"

@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 29
+MINI_REV = 30
 import asyncio
 import contextvars
 import html
@@ -453,7 +453,7 @@ def _wants_old(q):
     if q.get("old"):
         return True
     sp = q.get("tgWebAppStartParam") or ""
-    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}|ludo_[A-Za-z0-9_-]{16,60}|ludog_m\d{5,20}|mafia_[A-HJ-KM-NP-Z2-9]{6}|mafiag_m\d{5,20}|fisk_[A-HJ-KM-NP-Z2-9]{6}|fiskg_m\d{5,20}", sp)
+    return bool(sp) and not q.get("p") and not re.fullmatch(r"gm?\d+|p[0-9a-f]{12}|ludo_[A-Za-z0-9_-]{16,60}|ludog_m\d{5,20}|mafia_[A-HJ-KM-NP-Z2-9]{6}|mafiag_m\d{5,20}|fisk_[A-HJ-KM-NP-Z2-9]{6}|fiskg_m\d{5,20}|chess_[A-HJ-KM-NP-Z2-9]{6}|chessg_m\d{5,20}", sp)
 
 
 @web.middleware
@@ -1516,7 +1516,7 @@ UI = {"d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you
       "safe_l": "امن", "manual_l": "دستی", "owner_l": "مالک", "senior_l": "ارشد", "manual_hint": "ادمین دستی را ربات نمی‌تواند هنگام خیانت عزل کند؛ از تلگرام ادمینی‌اش را بردار تا «ادمین امن کن» بیاید.",
       "promote_hint": "ادمین تازه: در گروپ روی پیامش ریپلای کن و بنویس «ترفیع»", "link": "لینک درخواستی", "copy": "کپی", "copied": "کپی شد",
       "sub_until": "فعال تا", "sub_off": "اشتراک تمام شده", "sub_wait": "در انتظار تأیید واخان", "days": "روز", "buy": "خرید و تمدید", "sub_hint": "خرید در صفحهٔ پرداخت واخان انجام می‌شود",
-      "open_games": "باز کردن بازی‌ها", "gm_mafia": "مافیا", "gm_court": "فیسکوت", "gm_ludo": "لدو", "gm_chess": "شطرنج", "gm_quiz": "مسابقه", "gm_word": "کلمه‌یابی", "gm_voice": "اتاق صوتی گروپ", "gp_voice": "تا 8 نفر با صدا، داخل همین برنامه", "gp_mafia": "4 تا 16 نفر", "gm_frun": "بازی فیسکوت جریان دارد", "gm_fwait": "میز فیسکوت منتظر است", "gm_mrun": "بازی مافیا جریان دارد", "gm_mwait": "بازی مافیا منتظر است", "gp_court": "4 نفر", "gp_ludo": "2 تا 4 نفر", "gp_chess": "2 نفر", "gp_quiz": "10 سوال", "gp_word": "6 فرصت", "gm_run": "بازی‌ات ادامه دارد", "gm_wait": "بازی‌ات منتظر است", "gm_go": "برگرد به بازی", "gm_n": "{n} نفر", "gm_nogroup": "تو در آن گروپ عضو نیستی", "old_more": "چت‌ها و پروفایل", "old_more_h": "چت‌های خصوصی، پروفایل و مدال‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
+      "open_games": "باز کردن بازی‌ها", "gm_mafia": "مافیا", "gm_court": "فیسکوت", "gm_ludo": "لدو", "gm_chess": "شطرنج", "gm_quiz": "مسابقه", "gm_word": "کلمه‌یابی", "gm_voice": "اتاق صوتی گروپ", "gp_voice": "تا 8 نفر با صدا، داخل همین برنامه", "gp_mafia": "4 تا 16 نفر", "gm_crun": "بازی شطرنج جریان دارد", "gm_cwait": "میز شطرنج منتظر است", "gm_frun": "بازی فیسکوت جریان دارد", "gm_fwait": "میز فیسکوت منتظر است", "gm_mrun": "بازی مافیا جریان دارد", "gm_mwait": "بازی مافیا منتظر است", "gp_court": "4 نفر", "gp_ludo": "2 تا 4 نفر", "gp_chess": "2 نفر", "gp_quiz": "10 سوال", "gp_word": "6 فرصت", "gm_run": "بازی‌ات ادامه دارد", "gm_wait": "بازی‌ات منتظر است", "gm_go": "برگرد به بازی", "gm_n": "{n} نفر", "gm_nogroup": "تو در آن گروپ عضو نیستی", "old_more": "چت‌ها و پروفایل", "old_more_h": "چت‌های خصوصی، پروفایل و مدال‌ها", "back": "بازگشت", "loading": "در حال بارگذاری…", "retry": "دوباره", "auth": "این صفحه فقط از داخل تلگرام باز می‌شود",
       "none": "هنوز گروپی زیر چتر تو نیست. ربات را به گروپت اضافه و ادمین کن.", "save_text": "ذخیره", "porn_on": "ضد پورن روشن", "porn_off": "ضد پورن خاموش",
       "all_calm": "آرام", "week": "7 روز گذشته", "locks": "قفل‌ها", "locks_hint": "22 قفل · 5 حالت", "admins": "ادمین‌ها", "attention": "امروز کار داشتیم",
       "custom": "تنظیم دلخواه", "rights_hint": "روی هر حق بزن تا باز یا بسته شود", "r_ban": "بن", "r_mute": "سکوت", "r_warn": "اخطار", "r_purge": "پاکسازی",
@@ -3864,7 +3864,7 @@ def _games(app):
                 fault(k, e)
         return run
     jobs = (app.on_startup, app.on_shutdown, app.on_cleanup)      # aiohttp stops the whole web server when one of these fails
-    for k in ("ludo", "mafia", "fisk"):
+    for k in ("ludo", "mafia", "fisk", "chess"):
         n = [len(j) for j in jobs]
         try:
             importlib.import_module("w" + k).install(app, W)
