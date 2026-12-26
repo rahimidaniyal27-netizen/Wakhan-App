@@ -1,27 +1,36 @@
-"""AFGHAN SELF — stage 1: runs on the owner's own account.
-Keeps private messages that were deleted or edited, and saves any message with «ذخیره». Everything lands in Saved Messages.
+"""AFGHAN SELF: runs on the owner's own account.
+Keeps private messages that were deleted or edited, saves any message with «ذخیره», answers while he is away, and keeps
+a clock / rotating name / bio on the profile. Everything it keeps lands in Saved Messages.
 Never kept: self-destructing / view-once media, auto-delete chats, protected content, bots, Telegram's own login messages.
 Usage: self.py login | check | run"""
 import asyncio
+import copy
 import datetime
 import getpass
 import html
 import json
 import logging
 import os
+import random
 import re
 import sqlite3
 import sys
 import time
 from pathlib import Path
 
-REV = 2
+REV = 3
 HOME = Path(os.environ.get("SELF_HOME") or Path(__file__).resolve().parent)
 STATE = HOME / "state"
 MEDIA = STATE / "media"
-KEEP = 3 * 86400                 # a message is remembered for 3 days
 MAX_FILE = 10 * 1024 * 1024
 MAX_CACHE = 500 * 1024 * 1024
+FRESH = 120                      # older messages (e.g. caught up after a restart) never get an automatic answer
+AUTO_MINUTE = 5                  # automatic answers per minute, all people together
+AUTO_PERSON = 6                  # automatic answers per person in 10 minutes
+AUTO_GAP = 20                    # seconds between two automatic answers to one person
+PROFILE_GAP = 60                 # seconds between two profile changes
+BIO_MAX = 70
+NAME_MAX = 64
 TELEGRAM = 777000                # login codes come from here: never stored
 LOG = logging.getLogger("self")
 KINDS = (("photo", "عکس"), ("voice", "ویس"), ("video_note", "ویدیو مسیج"), ("sticker", "استیکر"), ("gif", "گیف"), ("video", "ویدیو"),
@@ -30,7 +39,16 @@ AWAY_DEFAULT = "سلام {نام} جان 🌙\nارشاد فعلاً در دست
 DEFAULTS = {"del": 1, "edit": 1, "skip": {},                 # protection
             "keep_days": 3, "media_mb": 10, "silent": {},    # protection options
             "away": 0, "away_text": AWAY_DEFAULT, "away_gap": 30, "typing": 1,   # secretary
-            "kw_on": 1, "kw_scope": "pv"}                     # keyword replies (pv = private only)
+            "kw_on": 1,                                       # keyword replies, private chats only
+            "clock": 0, "clock_step": 5, "font": "plain",     # clock behind the family name
+            "names_on": 0, "names": [], "names_hours": 6,     # rotating first name
+            "bio_on": 0, "bio": ""}
+FONTS = {"plain": "0123456789", "bold": "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗", "double": "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟𝟠𝟡", "sans": "𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵", "mono": "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿",
+         "small": "⁰¹²³⁴⁵⁶⁷⁸⁹", "circle": "⓪①②③④⑤⑥⑦⑧⑨"}
+CLOCK_TAIL = re.compile(r"\s*[%s]{2}:[%s]{2}$" % (("".join(FONTS.values()),) * 2))
+SET_RX = re.compile(r"^(متن منشی|بیو|نام ?ها)\s*=")
+SWITCH_RX = re.compile(r"^(ساعت|بیو|نام چرخشی|پاسخ ?ها) (روشن|خاموش)$")
+SILENT_RX = re.compile(r"^(حذف سکوت|سکوت) (@?\w{4,32}|\d{5,15})$")
 TOGGLE_RX = re.compile(r"^ضد (حذف|ویرایش) (روشن|خاموش)$")
 SKIP_RX = re.compile(r"^(حذف استثنا|استثنا) (@?\w{4,32}|\d{5,15})$")
 KW_ADD_RX = re.compile(r"^پاسخ\s+(?:(هرجا|هر جا)\s+)?(.{1,40}?)\s*=\s*([\s\S]{1,1000})$")
@@ -42,6 +60,52 @@ PUNCT = "؟?!.,،؛;:…~ـ "
 def norm(t):
     t = (t or "").replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ")
     return re.sub(r"\s+", " ", t).strip().lstrip("./").strip()
+
+
+def kw_key(t):
+    return re.sub(r"[%s]+" % re.escape(PUNCT), " ", norm(t)).strip()
+
+
+def parse_kw(raw):
+    """«پاسخ [هرجا] X = Y» -> (key, mode, answer) or None"""
+    mt = KW_ADD_RX.match(norm(raw))
+    if not mt or "=" not in raw:
+        return None
+    key, body = kw_key(mt[2]), raw.split("=", 1)[1].strip()
+    if len(key) < 2 or not [a for a in body.split("|") if a.strip()]:
+        return None
+    return key, "any" if mt[1] else "exact", body
+
+
+def set_text(s, what, raw):
+    """puts an owner's text into the settings; returns an error in Dari, or '' when it was accepted"""
+    t = raw.strip()
+    if not t:
+        return "متن خالی است."
+    if what == "away":
+        if len(t) > 1000:
+            return "متن منشی باید تا 1000 حرف باشد."
+        s["away_text"] = t
+    elif what == "bio":
+        t = re.sub(r"\s+", " ", t)
+        n = tg_len(fill_time(t, "plain", 0))
+        if n > BIO_MAX:
+            return "بیو باید تا %d حرف باشد؛ این %d حرف است." % (BIO_MAX, n)
+        s["bio"] = t
+    else:
+        names = [re.sub(r"\s+", " ", x).strip() for x in t.split("|")]
+        names = [x for x in names if x]
+        if len(names) < 2 or len(names) > 20:
+            return "بین 2 تا 20 نام بنویس و با | جدا کن."
+        if any(tg_len(x) > NAME_MAX for x in names):
+            return "هر نام باید تا %d حرف باشد." % NAME_MAX
+        s["names"] = names
+    return ""
+
+
+def tg_len(t):
+    """Telegram counts UTF-16 units: a styled digit or an emoji is 2"""
+    return len(t.encode("utf-16-le")) // 2
 
 
 def esc(x):
@@ -82,14 +146,40 @@ class Store:
         create table if not exists kw(id integer primary key autoincrement, key text unique, mode text default 'exact', kind text default 'text',
             body text default '', file text default '', ts integer);
         create table if not exists seen(uid integer primary key, name text, ts integer, replied integer default 0);""")
+        self.c.execute("create table if not exists cd(k text primary key, ts real)")
         self.c.commit()
 
     def conf(self):
-        r = self.c.execute("select v from conf where k='s'").fetchone()
-        return {**DEFAULTS, **(json.loads(r[0]) if r else {})}
+        return {**copy.deepcopy(DEFAULTS), **self.val("s", {})}
 
-    def set_conf(self, d):
-        self.c.execute("insert or replace into conf values('s',?)", (json.dumps(d, ensure_ascii=False),))
+    def update(self, fn):
+        """change the settings in one step: the panel and this program write the same row"""
+        self.c.execute("begin immediate")
+        try:
+            s = self.conf()
+            fn(s)
+            self.c.execute("insert or replace into conf values('s',?)", (json.dumps(s, ensure_ascii=False),))
+            self.c.commit()
+            return s
+        except BaseException:
+            self.c.rollback()
+            raise
+
+    def val(self, k, default=None):
+        r = self.c.execute("select v from conf where k=?", (k,)).fetchone()
+        return json.loads(r[0]) if r else default
+
+    def set_val(self, k, v):
+        self.c.execute("insert or replace into conf values(?,?)", (k, json.dumps(v, ensure_ascii=False)))
+        self.c.commit()
+
+    # ---- times that must survive a restart ----
+    def at(self, k):
+        r = self.c.execute("select ts from cd where k=?", (k,)).fetchone()
+        return r[0] if r else 0
+
+    def set_at(self, k, ts):
+        self.c.execute("insert or replace into cd values(?,?)", (k, ts))
         self.c.commit()
 
     # ---- keyword replies ----
@@ -110,7 +200,7 @@ class Store:
     # ---- secretary report: who wrote while away ----
     def note_sender(self, uid, name):
         self.c.execute("insert into seen(uid,name,ts,replied) values(?,?,?,0) "
-                       "on conflict(uid) do update set name=excluded.name,ts=excluded.ts", (uid, name, int(time.time())))
+                       "on conflict(uid) do update set name=excluded.name,ts=excluded.ts,replied=0", (uid, name, int(time.time())))
         self.c.commit()
 
     def mark_replied(self, uid):
@@ -155,7 +245,10 @@ class Store:
         return n
 
     def clean(self):
-        for r in self.c.execute("select msg_id, file from msgs where ts<?", (int(time.time()) - KEEP,)).fetchall():
+        now = int(time.time())
+        self.c.execute("delete from cd where ts<?", (now - 86400,))
+        self.c.commit()
+        for r in self.c.execute("select msg_id, file from msgs where ts<?", (now - int(self.conf()["keep_days"]) * 86400,)).fetchall():
             if r["file"]:
                 Path(r["file"]).unlink(missing_ok=True)
             self.drop(r["msg_id"])
@@ -170,13 +263,48 @@ class Store:
         return self.c.execute("select count(*) from msgs").fetchone()[0]
 
 
-def clock(ts):
+def local(ts):
     try:
         from zoneinfo import ZoneInfo
-        d = datetime.datetime.fromtimestamp(ts, ZoneInfo("Europe/Berlin"))
+        return datetime.datetime.fromtimestamp(ts, ZoneInfo("Europe/Berlin"))
     except Exception:
-        d = datetime.datetime.fromtimestamp(ts)
-    return d.strftime("%H:%M · %d.%m")
+        return datetime.datetime.fromtimestamp(ts)
+
+
+def clock(ts):
+    return local(ts).strftime("%H:%M · %d.%m")
+
+
+def styled(t, font):
+    return t.translate(str.maketrans(FONTS["plain"], FONTS.get(font, FONTS["plain"])))
+
+
+def fill_time(t, font, ts):
+    d = local(ts)
+    return t.replace("{ساعت}", styled(d.strftime("%H:%M"), font)).replace("{تاریخ}", d.strftime("%d.%m.%Y"))
+
+
+def cut(t, n):
+    while tg_len(t) > n:
+        t = t[:-1]
+    return t.rstrip()
+
+
+def profile_want(s, base, now):
+    """what first name, family name and bio should be now; a field is missing when its function is off"""
+    step = max(5, int(s["clock_step"])) * 60
+    ts = int(now // step * step)
+    w = {}
+    if s["names_on"] and s["names"]:
+        d = local(now)
+        hours = d.toordinal() * 24 + d.hour
+        w["first"] = s["names"][hours // max(1, int(s["names_hours"])) % len(s["names"])]
+    if s["clock"]:
+        t = styled(local(ts).strftime("%H:%M"), s["font"])
+        w["last"] = (cut(base.get("last") or "", NAME_MAX - tg_len(t) - 1) + " " + t).strip()
+    if s["bio_on"] and s["bio"]:
+        w["bio"] = cut(fill_time(s["bio"], s["font"], ts), BIO_MAX)
+    return w
 
 
 def who(r):
@@ -199,6 +327,9 @@ def status_card(s, count):
     skip = "، ".join(esc(n) for n in s["skip"].values()) or "هیچ‌کس"
     return ("<b>سلف افغان</b>\n\nضد حذف: %s · ضد ویرایش: %s · منشی: %s\nاستثنا: %s\nدر حافظه: %d پیام (تا %d روز)\n\n"
             "<b>دستورها همین‌جا</b>\n<code>منشی روشن</code> · <code>منشی خاموش</code>\n<code>پاسخ سلام = سلام، خوبی؟</code> · <code>حذف پاسخ سلام</code>\n"
+            "<code>متن منشی = نوشتهٔ تو با {نام}</code> · <code>پاسخ‌ها خاموش</code>\n"
+            "<code>ساعت روشن</code> · <code>نام‌ها = احمد | احمد جان</code> · <code>نام چرخشی روشن</code>\n"
+            "<code>بیو = متن {ساعت} {تاریخ}</code> · <code>بیو روشن</code>\n<code>سکوت @username</code> · <code>حذف سکوت @username</code>\n"
             "<code>ضد حذف خاموش</code> · <code>استثنا @username</code> · <code>پاک کردن حافظه</code>\n\n"
             "<b>در هر چت</b>\nریپلای + <code>ذخیره</code>\n\n<i>برای پنل دکمه‌ای، ربات «واخان سلف» را باز کن.</i>") % (
                 on(s["del"]), on(s["edit"]), on(s.get("away")), skip, count, s.get("keep_days", 3))
@@ -210,9 +341,10 @@ class Self:
         self.q = asyncio.Queue(maxsize=500)
         self.dl = asyncio.Semaphore(2)
         self.tasks = set()
-        self.last_active = {}    # peer id -> ts of my own last message there
-        self.away_cd = {}        # uid -> ts of the last away reply
-        self.kw_cd = {}          # key -> ts of the last keyword reply
+        self.autos = []          # (ts, uid) of the automatic answers of the last 10 minutes
+        self.said = {}           # (uid, text) -> ts: a repeated text gets no second answer
+        self.shield = {}         # uid -> (ask again at, protected?)
+        self.was_away = store.conf()["away"]
 
     def spawn(self, coro):
         t = asyncio.get_running_loop().create_task(coro)
@@ -247,7 +379,10 @@ class Self:
 
     async def on_private(self, ev):
         m = ev.message
-        if m.out or getattr(m, "action", None):
+        if m.out:
+            return
+        if getattr(m, "action", None):
+            self.shield.pop(ev.chat_id, None)     # maybe «no forwarding» was switched: ask again next time
             return
         u = await ev.get_sender()
         if u is None or getattr(u, "bot", False) or u.id in (self.me, TELEGRAM):
@@ -257,76 +392,188 @@ class Self:
         # 1) silent: this person's private messages are wiped on arrival
         if str(u.id) in s.get("silent", {}):
             try:
-                await m.delete()
+                await m.delete(revoke=False)      # only on my side
             except Exception:
                 pass
             return
         # 2) keep for anti-delete / anti-edit
         if keepable(m) and str(u.id) not in s["skip"] and (s["del"] or s["edit"]):
             kind = kind_of(m)
-            if kind or m.raw_text:
+            if (kind or m.raw_text) and not await self.protected(u.id):
                 self.st.add(m.id, u.id, name, m.raw_text or "", kind, int(m.date.timestamp()))
                 size = getattr(getattr(m, "file", None), "size", None) or 0
                 cap = (s.get("media_mb") or 10) * 1024 * 1024
                 if s["del"] and kind in ("عکس", "ویس", "ویدیو مسیج", "استیکر", "گیف", "ویدیو", "آهنگ", "فایل") and size <= cap:
                     self.spawn(self.fetch(m))
+        fresh = time.time() - m.date.timestamp() < FRESH
         # 3) keyword reply
-        if s.get("kw_on") and m.raw_text and await self.keyword(ev, m, s):
-            return
+        if s.get("kw_on") and m.raw_text:
+            hit = self.keyword(m.raw_text)
+            if hit:
+                if fresh and self.allowed(u.id, norm(m.raw_text)):
+                    self.spawn(self.answer(ev, u.id, random.choice(hit), name))
+                if s["away"] and str(u.id) not in s["skip"]:
+                    self.st.note_sender(u.id, name)
+                return
         # 4) secretary (away)
         if s.get("away") and str(u.id) not in s["skip"]:
-            await self.away(ev, u, name, s)
+            self.st.note_sender(u.id, name)
+            if fresh:
+                self.away(ev, u, name, s)
+
+    async def ask_protected(self, uid):
+        from telethon.tl.functions.users import GetFullUserRequest
+        f = (await self.cl(GetFullUserRequest(uid))).full_user
+        return bool(getattr(f, "noforwards_peer_enabled", False) or getattr(f, "noforwards_my_enabled", False) or getattr(f, "ttl_period", None))
+
+    async def protected(self, uid):
+        """content protection of the whole private chat. Asked once in 12 hours; no answer counts as protected."""
+        until, yes = self.shield.get(uid, (0, True))
+        if time.time() < until:
+            return yes
+        try:
+            yes, wait = await asyncio.wait_for(self.ask_protected(uid), 10), 43200
+        except Exception as e:
+            yes, wait = True, max(300, getattr(e, "seconds", 0) or 0)
+            LOG.warning("protected: %s", type(e).__name__)
+        self.shield[uid] = (time.time() + wait, yes)
+        return yes
 
     def _fill(self, t, name):
         return t.replace("{نام}", name).replace("{name}", name)
 
-    async def keyword(self, ev, m, s):
-        t = norm(m.raw_text)
-        key = re.sub(r"[%s]+" % re.escape(PUNCT), " ", t).strip()
-        if not key:
+    def allowed(self, uid, text=None):
+        """the account's protection: False when one more automatic answer would be too much. Counts it when True."""
+        now = time.time()
+        if now < self.st.at("flood"):
             return False
-        padded = " %s " % key
-        hit = None
-        for r in self.st.kw_all():
-            if r["mode"] == "exact" and key == r["key"]:
-                hit = r
-                break
-        if hit is None:
-            for r in self.st.kw_all():
-                if r["mode"] == "any" and (" %s " % r["key"]) in padded:
-                    hit = r
-                    break
-        if hit is None:
+        self.autos = [a for a in self.autos if now - a[0] < 600]
+        self.said = {k: t for k, t in self.said.items() if now - t < 600}
+        mine = [t for t, x in self.autos if x == uid]
+        if sum(now - t < 60 for t, _ in self.autos) >= AUTO_MINUTE or len(mine) >= AUTO_PERSON or (mine and now - mine[-1] < AUTO_GAP):
             return False
-        if time.time() - self.kw_cd.get(hit["key"], 0) < 10:
-            return True
-        self.kw_cd[hit["key"]] = time.time()
-        name = full_name(await ev.get_sender())
-        try:
-            ans = [a for a in (hit["body"] or "").split("|") if a.strip()]
-            if ans:
-                await ev.reply(self._fill(__import__("random").choice(ans).strip(), name))
-        except Exception as e:
-            LOG.warning("kw: %s", type(e).__name__)
+        if text is not None:
+            if (uid, text) in self.said:
+                return False
+            self.said[(uid, text)] = now
+        self.autos.append((now, uid))
         return True
 
-    async def away(self, ev, u, name, s):
+    async def answer(self, ev, uid, text, name, typing=False):
+        """runs beside the message handler, so waiting here never delays the next message"""
+        try:
+            if typing:
+                async with self.cl.action(ev.chat_id, "typing"):
+                    await asyncio.sleep(min(4, 1 + len(text) / 40))
+            await ev.reply(self._fill(text, name)[:4000], parse_mode=None)
+        except Exception as e:
+            sec = getattr(e, "seconds", None)
+            if sec:
+                self.st.set_at("flood", time.time() + sec + 5)
+            LOG.warning("auto answer: %s", type(e).__name__)
+
+    def keyword(self, raw):
+        """the possible answers to this text, or None"""
+        key = kw_key(raw)
+        if not key:
+            return None
+        rows = self.st.kw_all()
+        hit = next((r for r in rows if r["mode"] == "exact" and r["key"] == key), None) or \
+            next((r for r in rows if r["mode"] == "any" and " %s " % r["key"] in " %s " % key), None)
+        return [a.strip() for a in (hit["body"] or "").split("|") if a.strip()] or None if hit else None
+
+    def away(self, ev, u, name, s):
         gap = max(5, int(s.get("away_gap") or 30)) * 60
         now = time.time()
-        if now - self.away_cd.get(u.id, 0) < gap:
-            self.st.note_sender(u.id, name)
+        if now - self.st.at("away:%d" % u.id) < gap or now - self.st.at("me:%d" % u.id) < gap:   # answered, or I wrote there myself
             return
-        if now - self.last_active.get(u.id, 0) < gap:   # I spoke to them recently: stay quiet
+        if not self.allowed(u.id):
             return
-        self.away_cd[u.id] = now
-        self.st.note_sender(u.id, name)
+        self.st.set_at("away:%d" % u.id, now)
+        self.spawn(self.answer(ev, u.id, s.get("away_text") or AWAY_DEFAULT, name, bool(s.get("typing"))))
+
+    # ---- secretary report when it was switched off in the panel ----
+    def away_report(self):
+        rows = self.st.report(clear=True)
+        if not rows:
+            return ""
+        return "<b>در نبودت %d نفر پیام دادند:</b>\n%s" % (len(rows), "\n".join("• %s — %s" % (who(r), clock(r["ts"])) for r in rows))
+
+    def watch_away(self):
+        on = self.st.conf()["away"]
+        if self.was_away and not on:
+            t = self.away_report()
+            if t:
+                self.put(t)
+        elif on and not self.was_away:
+            self.st.report(clear=True)
+        self.was_away = on
+
+    # ---- profile: clock, rotating name, bio ----
+    async def read_profile(self, bio):
+        me = await self.cl.get_me()
+        cur = {"first": me.first_name or "", "last": me.last_name or ""}
+        if bio:
+            from telethon.tl.functions.users import GetFullUserRequest
+            cur["bio"] = (await self.cl(GetFullUserRequest("me"))).full_user.about or ""
+        return cur
+
+    async def write_profile(self, ch):
+        from telethon.tl.functions.account import UpdateProfileRequest
+        await self.cl(UpdateProfileRequest(first_name=ch.get("first"), last_name=ch.get("last"), about=ch.get("bio")))
+
+    async def profile(self):
+        """«base» is his own text, «set» the last two texts written here. When the profile shows something else, he changed it
+        by hand: that becomes the new base. A function that is switched off gives his own text back."""
+        now = time.time()
+        s, p = self.st.conf(), self.st.val("prof", {})
+        base, done = p.get("base", {}), p.get("set", {})
+        want = profile_want(s, base, now)
+        fields = [f for f in ("first", "last", "bio") if (f in want and (not done.get(f) or done[f][-1] != want[f])) or (f not in want and f in done)]
+        if not fields or now < self.st.at("prof_wait"):
+            return
+        self.st.set_at("prof_wait", now + PROFILE_GAP)
         try:
-            if s.get("typing"):
-                async with self.cl.action(ev.chat_id, "typing"):
-                    await asyncio.sleep(min(4, 1 + len(s.get("away_text", "")) / 40))
-            await ev.reply(self._fill(s.get("away_text") or AWAY_DEFAULT, name))
+            cur = await self.read_profile("bio" in fields)
+            for f in fields:
+                if cur[f] not in done.get(f, []):
+                    base[f] = CLOCK_TAIL.sub("", cur[f]) if f == "last" else cur[f]
+                    if f not in want:
+                        done.pop(f)              # changed by hand and switched off: nothing to give back
+            want = profile_want(s, base, now)
+            ch = {}
+            for f in fields:
+                if f in want:
+                    ch[f] = want[f]
+                    done[f] = [want[f], (done.get(f) or [None])[-1]]    # new text first: not confirmed yet, so it is tried again
+                elif f in done:
+                    ch[f] = base.get(f, "")
+            self.st.set_val("prof", {"base": base, "set": done})      # before the change: a crash in between loses nothing
+            ch = {f: v for f, v in ch.items() if cur[f] != v and (v or f != "first")}
+            if ch:
+                await self.write_profile(ch)
+            for f in fields:
+                if f in want:
+                    done[f] = done[f][::-1]
+                else:
+                    done.pop(f, None)
+                    base.pop(f, None)
+            self.st.set_val("prof", {"base": base, "set": done})
         except Exception as e:
-            LOG.warning("away: %s", type(e).__name__)
+            sec = getattr(e, "seconds", None)
+            self.st.set_at("prof_wait", now + (sec + 5 if sec else 900))
+            LOG.warning("profile: %s", type(e).__name__)
+
+    async def ticker(self):
+        while True:
+            for f in (self.watch_away, self.profile):
+                try:
+                    x = f()
+                    if x is not None:
+                        await x
+                except Exception as e:
+                    LOG.warning("tick: %s", type(e).__name__)
+            await asyncio.sleep(5)
 
     async def fetch(self, m):
         async with self.dl:
@@ -367,7 +614,7 @@ class Self:
         t = norm(ev.raw_text)
         # remember that I spoke in this private chat, so the secretary stays quiet there
         if getattr(ev, "is_private", False):
-            self.last_active[ev.chat_id] = time.time()
+            self.st.set_at("me:%d" % ev.chat_id, time.time())
             self.st.mark_replied(ev.chat_id)
         if t == "ذخیره" and ev.is_reply:
             return await self.save(ev)
@@ -380,43 +627,66 @@ class Self:
             return await ev.reply("✅ حافظه پاک شد: %d پیام" % self.st.forget())
         mt = AWAY_RX.match(t)
         if mt:
-            s["away"] = int(mt[1] == "روشن")
-            self.st.set_conf(s)
-            if mt[1] == "روشن":
+            self.was_away = int(mt[1] == "روشن")
+            self.st.update(lambda s: s.update(away=self.was_away))
+            if self.was_away:
+                self.st.report(clear=True)
                 return await ev.reply("✅ منشی روشن شد.")
-            rows = self.st.report(clear=True)
-            if not rows:
-                return await ev.reply("✅ منشی خاموش شد. کسی پیام نداد.")
-            lst = "\n".join("• %s — %s" % (esc(r["name"]), clock(r["ts"])) for r in rows)
-            return await ev.reply("✅ منشی خاموش شد.\n<b>در نبودت %d نفر پیام دادند:</b>\n%s" % (len(rows), lst), parse_mode="html")
+            rep = self.away_report()
+            return await ev.reply("✅ منشی خاموش شد.\n" + (rep or "کسی پیام نداد."), parse_mode="html")
+        mt = SET_RX.match(t)
+        if mt and "=" in ev.raw_text:
+            what = {"متن منشی": "away", "بیو": "bio"}.get(mt[1], "names")
+            err = []
+            self.st.update(lambda s: err.append(set_text(s, what, ev.raw_text.split("=", 1)[1])))
+            return await ev.reply("❌ " + err[0] if err[0] else "✅ ذخیره شد." + (
+                " حالا بنویس: %s روشن" % ("بیو" if what == "bio" else "نام چرخشی") if what != "away" and not s[what + "_on"] else ""))
+        mt = SWITCH_RX.match(t)
+        if mt:
+            k = {"ساعت": "clock", "بیو": "bio_on", "نام چرخشی": "names_on"}.get(mt[1], "kw_on")
+            on = int(mt[2] == "روشن")
+            if on and k in ("bio_on", "names_on") and not s[k[:-3]]:
+                return await ev.reply("❌ اول متنش را بنویس: %s" % ("بیو = متن تو" if k == "bio_on" else "نام‌ها = نام اول | نام دوم"))
+            self.st.update(lambda s: s.update({k: on}))
+            return await ev.reply("✅ %s %s شد." % (mt[1], mt[2]))
         mt = KW_DEL_RX.match(t)
         if mt:
-            key = re.sub(r"[%s]+" % re.escape(PUNCT), " ", norm(mt[1])).strip()
-            return await ev.reply("✅ پاسخ «%s» پاک شد." % esc(key) if self.st.kw_del(key) else "❌ چنین پاسخی نبود.")
-        mt = KW_ADD_RX.match(t)
-        if mt and "=" in ev.raw_text:
-            key = re.sub(r"[%s]+" % re.escape(PUNCT), " ", norm(mt[2])).strip()
-            if len(key) >= 2:
-                self.st.kw_add(key, "any" if mt[1] else "exact", "text", ev.raw_text.split("=", 1)[1].strip(), "")
-                return await ev.reply("✅ پاسخ «%s» ثبت شد." % esc(key))
+            key = kw_key(mt[1])
+            return await ev.reply("✅ پاسخ «%s» پاک شد." % key if self.st.kw_del(key) else "❌ چنین پاسخی نبود.")
+        kw = parse_kw(ev.raw_text)
+        if kw:
+            self.st.kw_add(kw[0], kw[1], "text", kw[2], "")
+            return await ev.reply("✅ پاسخ «%s» ثبت شد." % kw[0])
         mt = TOGGLE_RX.match(t)
         if mt:
-            s["del" if mt[1] == "حذف" else "edit"] = int(mt[2] == "روشن")
-            self.st.set_conf(s)
+            self.st.update(lambda s: s.update({"del" if mt[1] == "حذف" else "edit": int(mt[2] == "روشن")}))
             return await ev.reply("✅ ضد %s %s شد." % (mt[1], mt[2]))
+        mt = SILENT_RX.match(t)
+        if mt:
+            u = await self.person(mt[2])
+            if u is None:
+                return await ev.reply("❌ این کاربر پیدا نشد.")
+            on = mt[1] == "سکوت"
+            self.st.update(lambda s: s["silent"].update({str(u.id): full_name(u)}) if on else s["silent"].pop(str(u.id), None))
+            return await ev.reply("✅ %s %s" % (full_name(u), "بی‌صدا شد؛ پیام‌های تازه‌اش فقط از پیش تو پاک می‌شود." if on else "از سکوت بیرون شد."))
         mt = SKIP_RX.match(t)
         if mt:
-            try:
-                u = await self.cl.get_entity(int(mt[2]) if mt[2].isdigit() else mt[2])
-            except Exception:
+            u = await self.person(mt[2])
+            if u is None:
                 return await ev.reply("❌ این کاربر پیدا نشد.")
-            if mt[1] == "استثنا":
-                s["skip"][str(u.id)] = full_name(u)
+            on = mt[1] == "استثنا"
+            self.st.update(lambda s: s["skip"].update({str(u.id): full_name(u)}) if on else s["skip"].pop(str(u.id), None))
+            if on:
                 self.st.forget(u.id)
-            else:
-                s["skip"].pop(str(u.id), None)
-            self.st.set_conf(s)
             await ev.reply("✅ %s %s." % (full_name(u), "استثنا شد؛ پیام‌هایش نگه داشته نمی‌شود" if mt[1] == "استثنا" else "از استثنا بیرون شد"))
+
+    async def person(self, t):
+        """a real person by @username or number, never a group, a bot or myself"""
+        try:
+            u = await self.cl.get_entity(int(t) if t.isdigit() else t)
+        except Exception:
+            return None
+        return u if hasattr(u, "first_name") and not getattr(u, "bot", False) and u.id != self.me else None
 
     async def save(self, ev):
         r = await ev.get_reply_message()
@@ -567,6 +837,7 @@ async def run():
     cl.add_event_handler(b.on_out, events.NewMessage(outgoing=True))
     b.spawn(b.sender())
     b.spawn(b.cleaner())
+    b.spawn(b.ticker())
     LOG.info("AFGHAN SELF rev %d ready", REV)
     await cl.run_until_disconnected()
     return 1

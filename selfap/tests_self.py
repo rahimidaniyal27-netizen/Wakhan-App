@@ -1,0 +1,515 @@
+"""Tests with a fake Telegram: nothing here goes online. Run: python -m pytest -q selfap/tests_self.py"""
+import asyncio
+import datetime
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import pytest
+
+os.environ["SELF_HOME"] = tempfile.mkdtemp()
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import self as S  # noqa: E402
+import selfbot as B  # noqa: E402
+
+ME = 1
+S.MEDIA.mkdir(parents=True, exist_ok=True)
+
+
+class Flood(Exception):
+    seconds = 500
+
+
+class Client:
+    """remembers everything that would have been sent"""
+    def __init__(self):
+        self.sent, self.people, self.first, self.last, self.about, self.changes, self.fail = [], {}, "Ali", "Ahmadi", "my bio", [], None
+
+    async def send_message(self, to, text, **k):
+        self.sent.append((to, text))
+
+    async def send_file(self, to, f, caption="", **k):
+        self.sent.append((to, caption))
+
+    async def get_entity(self, x):
+        return self.people[x]
+
+    async def get_me(self):
+        return NS(first_name=self.first, last_name=self.last)
+
+
+class Msg:
+    def __init__(self, text="", uid=5, mid=1, out=False, age=0, **k):
+        self.raw_text, self.id, self.out, self.media, self.action = text, mid, out, None, None
+        self.date = datetime.datetime.fromtimestamp(time.time() - age, datetime.timezone.utc)
+        self.deleted = []
+        self.__dict__.update(k)
+
+    async def delete(self, revoke=True):
+        self.deleted.append(revoke)
+
+
+class Ev:
+    is_reply = False
+    is_private = True
+
+    def __init__(self, m, uid=5, bot=False, chat=None):
+        self.message, self.raw_text, self.chat_id, self.out = m, m.raw_text, chat or uid, []
+        self.u = NS(id=uid, bot=bot, first_name="Sara", last_name=None)
+
+    async def get_sender(self):
+        return self.u
+
+    async def reply(self, t, **k):
+        self.out.append(t)
+
+
+@pytest.fixture
+def b(tmp_path):
+    x = S.Self(Client(), S.Store(tmp_path / "x.db"), ME, gap=0)
+    x.st.update(lambda s: s.update(typing=0))
+
+    async def no(uid):
+        return False
+    x.ask_protected = no
+
+    async def read(bio):
+        d = {"first": x.cl.first, "last": x.cl.last}
+        return {**d, "bio": x.cl.about} if bio else d
+
+    async def write(ch):
+        if x.cl.fail:
+            raise x.cl.fail
+        x.cl.changes.append(dict(ch))
+        x.cl.first, x.cl.last, x.cl.about = ch.get("first", x.cl.first), ch.get("last", x.cl.last), ch.get("bio", x.cl.about)
+    x.read_profile, x.write_profile = read, write
+    return x
+
+
+def go(*coros):
+    async def f():
+        r = [await c for c in coros]
+        while [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]:
+            await asyncio.sleep(0.01)
+        return r
+    return asyncio.run(f())
+
+
+def cmd(b, text):
+    e = Ev(Msg(text, out=True), uid=ME)
+    go(b.on_out(e))
+    return e.out[-1] if e.out else None
+
+
+def incoming(b, text, uid=5, mid=1, **k):
+    bot = k.pop("bot", False)
+    e = Ev(Msg(text, mid=mid, **k), uid=uid, bot=bot)
+    go(b.on_private(e))
+    return e.out
+
+
+@pytest.fixture
+def now(monkeypatch):
+    t = NS(v=time.time())
+    monkeypatch.setattr(S.time, "time", lambda: t.v)
+    return t
+
+
+# ---- protection ----
+def test_deleted_and_edited(b):
+    incoming(b, "hello <b>", mid=7)
+    m = Msg("new", mid=7)
+    go(b.on_edit(Ev(m)))
+    go(b.on_delete(NS(chat_id=None, deleted_ids=[7])))
+    cards = [b.q.get_nowait()[0] for _ in range(b.q.qsize())]
+    assert "hello &lt;b&gt;" in cards[0] and "new" in cards[1] and b.st.count() == 0
+
+
+@pytest.mark.parametrize("k", [dict(ttl_period=60), dict(noforwards=True), dict(media=NS(ttl_seconds=5))])
+def test_never_stored(b, k):
+    incoming(b, "x", **k)
+    assert b.st.count() == 0
+
+
+def test_login_codes_and_bots_never_stored_or_answered(b):
+    cmd(b, "منشی روشن")
+    assert not incoming(b, "code 12345", uid=S.TELEGRAM) and not incoming(b, "hi", bot=True) and b.st.count() == 0
+
+
+def test_protected_chat_not_stored_and_error_counts_as_protected(b):
+    async def yes(uid):
+        return True
+
+    async def err(uid):
+        raise Flood()
+    b.ask_protected = yes
+    incoming(b, "a", mid=1)
+    b.shield.clear()
+    b.ask_protected = err
+    incoming(b, "a", mid=2)
+    assert b.st.count() == 0 and b.shield[5][0] > time.time() + 400
+
+
+def test_keep_days_is_used_and_files_go(b, tmp_path):
+    f = S.MEDIA / "old"
+    f.write_text("x")
+    b.st.add(1, 5, "n", "x", "", int(time.time()) - 2 * 86400)
+    b.st.set_file(1, f)
+    b.st.clean()
+    assert b.st.count() == 1
+    b.st.update(lambda s: s.update(keep_days=1))
+    b.st.clean()
+    assert b.st.count() == 0 and not f.exists()
+
+
+def test_silent_only_on_my_side(b):
+    b.cl.people["@sara_x"] = NS(id=5, first_name="Sara", last_name=None)
+    assert "بی‌صدا" in cmd(b, "سکوت @sara_x")
+    m = Msg("hi")
+    go(b.on_private(Ev(m)))
+    assert m.deleted == [False] and b.st.count() == 0
+    cmd(b, "حذف سکوت @sara_x")
+    assert b.st.conf()["silent"] == {}
+
+
+def test_a_group_is_no_person(b):
+    b.cl.people["@group_x"] = NS(id=9, title="g")
+    assert "پیدا نشد" in cmd(b, "استثنا @group_x")
+
+
+# ---- automatic answers ----
+def test_away_text_command_and_once_per_gap(b):
+    assert "ذخیره شد" in cmd(b, "متن منشی = نیستم {نام}\nبعداً")
+    cmd(b, "منشی روشن")
+    assert incoming(b, "a") == ["نیستم Sara\nبعداً"]
+    assert incoming(b, "b") == []
+    b2 = S.Self(b.cl, b.st, ME)                     # restart: still not a second time
+    b2.ask_protected = b.ask_protected
+    assert incoming(b2, "c") == []
+
+
+def test_old_messages_after_restart_get_no_answer(b):
+    cmd(b, "منشی روشن")
+    cmd(b, "پاسخ سلام = خوبی")
+    assert incoming(b, "x", age=600) == [] and incoming(b, "سلام", uid=6, age=600) == []
+    assert len(b.st.report()) == 2                  # but he hears that they wrote
+
+
+def test_quiet_where_i_just_wrote(b):
+    cmd(b, "منشی روشن")
+    go(b.on_out(Ev(Msg("hi", out=True), uid=5)))
+    assert incoming(b, "x") == []
+
+
+def test_report_names_who_wrote_again(b):
+    cmd(b, "منشی روشن")
+    incoming(b, "x")
+    go(b.on_out(Ev(Msg("ok", out=True), uid=5)))
+    assert b.st.report() == []
+    incoming(b, "y")
+    assert "1 نفر" in cmd(b, "منشی خاموش")
+
+
+def test_report_when_switched_off_in_panel(b):
+    cmd(b, "منشی روشن")
+    incoming(b, "x")
+    b.st.update(lambda s: s.update(away=0))
+    b.watch_away()
+    b.watch_away()
+    assert b.q.qsize() == 1
+
+
+def test_keyword_modes_and_switch(b):
+    cmd(b, "پاسخ قیمت = 5")
+    cmd(b, "پاسخ هرجا آدرس = کابل")
+    assert incoming(b, "قیمت؟", uid=11) == ["5"] and incoming(b, "قیمت چند", uid=12) == [] and incoming(b, "آدرس را بده", uid=13) == ["کابل"]
+    cmd(b, "پاسخ‌ها خاموش")
+    assert incoming(b, "قیمت", uid=14) == []
+    assert "پاک شد" in cmd(b, "حذف پاسخ قیمت")
+
+
+def test_empty_answer_is_refused(b):
+    assert cmd(b, "پاسخ سلام = |") is None and b.st.kw_all() == []
+
+
+def test_two_automatic_accounts_stop(b, now):
+    cmd(b, "پاسخ هرجا سلام = سلام")
+    n = 0
+    for i in range(100):                            # 100 different texts, one every 5 seconds
+        now.v += 5
+        n += len(incoming(b, "سلام %d" % i))
+    assert n == S.AUTO_PERSON
+
+
+def test_same_text_once(b, now):
+    cmd(b, "پاسخ سلام = خوبی")
+    r = []
+    for _ in range(3):
+        now.v += 60
+        r += incoming(b, "سلام")
+    assert r == ["خوبی"]
+
+
+def test_limit_per_minute(b, now):
+    cmd(b, "منشی روشن")
+    assert sum(len(incoming(b, "x", uid=100 + i)) for i in range(20)) == S.AUTO_MINUTE
+    now.v += 61
+    assert len(incoming(b, "x", uid=119)) == 1       # a refused person is not lost, the next message is answered
+
+
+def test_floodwait_stops_all_answers_also_after_restart(b, now):
+    cmd(b, "منشی روشن")
+    e = Ev(Msg("x"), uid=5)
+
+    async def boom(*a, **k):
+        raise Flood()
+    e.reply = boom
+    go(b.on_private(e))
+    b2 = S.Self(b.cl, b.st, ME)
+    b2.ask_protected = b.ask_protected
+    now.v += 400
+    assert incoming(b2, "x", uid=6) == []
+    now.v += 200
+    assert len(incoming(b2, "x", uid=7)) == 1
+
+
+# ---- profile ----
+def test_clock_on_and_back(b, now):
+    cmd(b, "ساعت روشن")
+    go(b.profile())
+    assert b.cl.last.startswith("Ahmadi ") and S.CLOCK_TAIL.search(b.cl.last) and list(b.cl.changes[0]) == ["last"]
+    go(b.profile())
+    assert len(b.cl.changes) == 1                   # nothing new: no call
+    now.v += 300
+    go(b.profile())
+    assert len(b.cl.changes) == 2 and b.cl.last.count(":") == 1
+    cmd(b, "ساعت خاموش")
+    now.v += 61
+    go(b.profile())
+    assert b.cl.last == "Ahmadi" and b.st.val("prof") == {"base": {}, "set": {}}
+
+
+def test_changed_by_hand_is_kept(b, now):
+    cmd(b, "ساعت روشن")
+    go(b.profile())
+    b.cl.last = "Karimi " + b.cl.last.split()[-1]
+    now.v += 300
+    go(b.profile())
+    assert b.cl.last.startswith("Karimi ") and b.cl.last.count(":") == 1
+    b.cl.last = "Own"
+    cmd(b, "ساعت خاموش")
+    now.v += 61
+    go(b.profile())
+    assert b.cl.last == "Own"
+
+
+def test_no_family_name(b, now):
+    b.cl.last = ""
+    cmd(b, "ساعت روشن")
+    go(b.profile())
+    assert len(b.cl.last) == 5
+    cmd(b, "ساعت خاموش")
+    now.v += 61
+    go(b.profile())
+    assert b.cl.last == ""
+
+
+def test_names_and_bio(b, now):
+    assert "اول" in cmd(b, "بیو روشن")
+    assert "❌" in cmd(b, "نام‌ها = یکی") and "❌" in cmd(b, "بیو = " + "x" * 71)
+    cmd(b, "نام‌ها = A | B")
+    cmd(b, "بیو = ساعت {ساعت}")
+    cmd(b, "نام چرخشی روشن")
+    cmd(b, "بیو روشن")
+    seen = set()
+    for _ in range(4):
+        go(b.profile())
+        seen.add(b.cl.first)
+        assert b.cl.about.startswith("ساعت ") and "{" not in b.cl.about
+        now.v += 6 * 3600
+    assert seen == {"A", "B"}
+    b.st.update(lambda s: s.update(names_on=0, bio_on=0))
+    go(b.profile())
+    assert (b.cl.first, b.cl.about, b.cl.last) == ("Ali", "my bio", "Ahmadi")
+
+
+def test_flood_waits_then_tries_again_and_keeps_own_name(b, now):
+    cmd(b, "بیو = ثابت")
+    cmd(b, "بیو روشن")
+    b.cl.fail = Flood()
+    go(b.profile())
+    b.cl.fail = None
+    now.v += 400
+    go(b.profile())
+    assert b.cl.changes == []
+    now.v += 200
+    go(b.profile())
+    assert b.cl.about == "ثابت"
+    b.st.update(lambda s: s.update(bio_on=0))
+    now.v += 61
+    go(b.profile())
+    assert b.cl.about == "my bio"
+
+
+def test_fast_switching_is_limited(b, now):
+    for i in range(20):
+        b.st.update(lambda s: s.update(clock=1 - s["clock"]))
+        go(b.profile())
+        now.v += 5
+    assert len(b.cl.changes) <= 2
+
+
+@pytest.mark.parametrize("font", list(S.FONTS))
+def test_long_name_and_fonts(font):
+    w = S.profile_want({**S.DEFAULTS, "clock": 1, "font": font}, {"last": "😀" * 60}, time.time())
+    assert S.tg_len(w["last"]) <= 64 and S.CLOCK_TAIL.search(w["last"])
+
+
+def test_off_by_default(b):
+    go(b.profile())
+    assert b.cl.changes == [] and incoming(b, "x") == []
+
+
+def test_real_requests_match_telethon():
+    from telethon.tl.functions.account import UpdateProfileRequest
+    calls = []
+
+    class C(Client):
+        async def __call__(self, r):
+            calls.append(r)
+    asyncio.run(S.Self(C(), S.Store(":memory:"), ME).write_profile({"last": ""}))
+    assert isinstance(calls[0], UpdateProfileRequest) and calls[0].first_name is None and calls[0].last_name == "" and bytes(calls[0])
+
+
+# ---- panel, through the real aiogram dispatcher ----
+@pytest.fixture
+def panel(tmp_path):
+    from aiogram import Bot, Dispatcher
+    from aiogram.client.session.base import BaseSession
+    from aiogram.types import Update
+    out = []
+
+    class Sess(BaseSession):
+        async def close(self):
+            pass
+
+        async def make_request(self, bot, method, timeout=None):
+            out.append(method)
+            return True
+
+        async def stream_content(self, *a, **k):
+            yield b""
+    db = S.Store(tmp_path / "p.db")
+    dp = Dispatcher()
+    B.install(dp, db, ME)
+    n = [0]
+    chat = lambda u: {"id": u, "type": "private"}
+    user = lambda u: {"id": u, "is_bot": False, "first_name": "x"}
+
+    def feed(kind, val, uid=ME):
+        n[0] += 1
+        out.clear()
+        msg = {"message_id": n[0], "date": 1, "chat": chat(uid), "from": user(uid), "text": val if kind == "text" else "p"}
+        u = {"update_id": n[0], "message": msg} if kind == "text" else {"update_id": n[0], "callback_query": {
+            "id": "1", "from": user(uid), "chat_instance": "1", "data": val, "message": msg}}
+
+        async def f():
+            bot = Bot("123456:" + "a" * 35, session=Sess())
+            await dp.feed_update(bot, Update.model_validate(u, context={"bot": bot}))
+        asyncio.run(f())
+        return list(out)
+    return NS(db=db, tap=lambda d, **k: feed("tap", d, **k), say=lambda t, **k: feed("text", t, **k))
+
+
+def buttons(m):
+    return [x for r in m.reply_markup.inline_keyboard for x in r]
+
+
+def test_every_button_of_every_page_works(panel):
+    panel.db.kw_add("سلام", "any", "text", "x", "")
+    panel.db.update(lambda s: s.update(skip={"5": "A"}, silent={"6": "B"}, names=["a", "b"], bio="{ساعت}"))
+    todo, seen = ["t:prot"], set()
+    while todo:
+        d = todo.pop()
+        if d in seen:
+            continue
+        seen.add(d)
+        r = panel.tap(d)
+        assert r, d
+        if d.startswith("h:"):
+            assert 0 < len(r[0].text) <= 200, d       # Telegram's limit of a pop-up
+        for m in r:
+            if getattr(m, "reply_markup", None):
+                assert len(m.text) < 4096
+                todo += [x.callback_data for x in buttons(m)]
+                assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
+    assert {"t:prof", "x:font", "a:bio", "x:off", "dskip:5:0", "dsilent:6:0"} <= seen and any(d.startswith("dk:") for d in seen)
+    assert not panel.db.kw_all() and panel.db.conf()["skip"] == {} == panel.db.conf()["silent"]
+
+
+def test_stranger_gets_nothing(panel):
+    before = panel.db.conf()
+    assert "فقط" in panel.say("پنل", uid=9)[0].text
+    panel.tap("x:off", uid=9)
+    panel.say("hello", uid=9)
+    assert panel.db.conf() == before
+
+
+def test_write_text_in_panel(panel):
+    panel.tap("a:away")
+    panel.say("نیستم")
+    assert panel.db.conf()["away_text"] == "نیستم"
+    panel.say("this is not a setting")
+    assert panel.db.conf()["away_text"] == "نیستم"
+    panel.tap("a:kw")
+    assert "❌" in panel.say("بدون مساوی")[0].text
+    panel.say("هرجا سلام = خوبی؟")
+    r = panel.db.kw_all()[0]
+    assert (r["key"], r["mode"], r["body"]) == ("سلام", "any", "خوبی؟")
+    panel.tap("a:bio")
+    panel.tap("t:prof")                             # another button cancels
+    panel.say("not a bio")
+    assert panel.db.conf()["bio"] == ""
+
+
+def test_turn_on_without_text_is_refused(panel):
+    assert panel.tap("x:names_on")[0].show_alert and not panel.db.conf()["names_on"]
+
+
+def test_off_switches_everything_off(panel):
+    panel.db.update(lambda s: s.update(clock=1, kw_on=1, away=1))
+    panel.tap("x:off")
+    assert not B.is_on(panel.db.conf())
+
+
+def test_many_answers_have_pages(panel):
+    for i in range(20):
+        panel.db.kw_add("کلمه %d" % i, "exact", "text", "x", "")
+    r = panel.tap("l:kw:2")[0]
+    assert sum(x.callback_data.startswith("dk:") for x in buttons(r)) == 4
+
+
+def test_html_in_names_is_escaped(panel):
+    panel.db.update(lambda s: s.update(names=["<b>", "&"], bio="<i>", away_text="<a"))
+    for t in ("prof", "sec"):
+        m = panel.tap("t:" + t)[0].text
+        assert "<i>" not in m and "<a\n" not in m and "| &amp;" in m or t == "sec"
+
+
+def test_old_settings_of_rev2_are_read(tmp_path):
+    st = S.Store(tmp_path / "o.db")
+    st.set_val("s", {"del": 1, "edit": 0, "skip": {"5": "A"}, "kw_scope": "pv", "away_text": "x"})
+    c = st.conf()
+    assert c["edit"] == 0 and c["skip"] == {"5": "A"} and c["clock"] == 0
+    B.page("prof", c, st)
+
+
+def test_two_programs_do_not_lose_settings(tmp_path):
+    a, b = S.Store(tmp_path / "t.db"), S.Store(tmp_path / "t.db")
+    a.update(lambda s: s.update(clock=1))
+    b.update(lambda s: s.update(away=1))
+    c = a.conf()
+    assert c["clock"] and c["away"] and S.DEFAULTS["skip"] == {}
