@@ -2,8 +2,8 @@
 # AFGHAN SELF rev 5 — own folder, own venv, own service. Touches nothing else on the server.
 set -uo pipefail
 trap '' HUP
-CODE_COMMIT=bfde3eaa65ba9ad7cd37245c9c1466ab9e773c7a
-SHA_SELF=5144ad324c1a3ea6ef4e4d8f29cd20dc21e457602df762cc41c5444e70970f07
+CODE_COMMIT=db1302fa53d727ea354cc1052bcafab9d0ffa5c0
+SHA_SELF=e765416e031a3eca5eef4557d24daf423f5f13e7d15021678563a78460476af0
 SHA_BOT=6f3a4dff66fafe5266bf7d3b1e43fc864ca6f7281c1eecfd9c1675eb707b4c72
 APP=/home/ubuntu/afghan-self; U=ubuntu; SVC=afghan-self; UNIT=/etc/systemd/system/$SVC.service
 RAW=https://raw.githubusercontent.com/rahimidaniyal27-netizen/Wakhan-App
