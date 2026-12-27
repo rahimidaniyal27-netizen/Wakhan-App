@@ -235,12 +235,12 @@ def table_ludo():
     mid = (v.get("my") or {}).get("mid")
     if not bad and not (isinstance(mid, str) and len(mid) == 32 and (v.get("g") or {}).get("sat") == [1, 2]):
         bad = "no match (%s)" % str(v.get("g"))[:40]
-    inst, n = ["%031x9" % (41 + k) for k in (0, 1)], 0
+    inst, n, own = [os.urandom(16).hex() for k in (0, 1)], 0, os.urandom(12).hex()      # new numbers every time: the match service remembers used ones for days
     for k in (0, 1) if not bad else ():
         n += 1
-        st, a = yield k, "%s/action" % mid, {"instance": inst[k], "action_id": "%032x" % (7000 + n), "action": {"type": "resume"}}, "lg"
+        st, a = yield k, "%s/action" % mid, {"instance": inst[k], "action_id": own + "%08x" % n, "action": {"type": "resume"}}, "lg"
         if not a.get("ok"):
-            bad = bad or "place %d: %s %s" % (k, st, a.get("err"))
+            bad = bad or "place %d: %s %s" % (k, st, a.get("err") or a.get("error"))
     for i in range(6 if not bad else 0):                                # the table says when the match runs
         if (v.get("g") or {}).get("stage") != "ready":
             break
@@ -257,7 +257,7 @@ def table_ludo():
                 bad = bad or "match: %s %s %s" % (st, a.get("status") or a.get("err"), s.get("colors"))
             elif s.get("turn") == a.get("seat") and s.get("phase") == "roll":
                 n += 1
-                st, r = yield k, "%s/action" % mid, {"instance": inst[k], "action_id": "%032x" % (7000 + n), "expected_version": a["version"], "action": {"type": "roll"}}, "lg"
+                st, r = yield k, "%s/action" % mid, {"instance": inst[k], "action_id": own + "%08x" % n, "expected_version": a["version"], "action": {"type": "roll"}}, "lg"
                 done = done or bool(r.get("ok"))
         if bad or done:
             break
@@ -735,6 +735,12 @@ def ask(k, path, body, g="mf"):
         with urllib.request.urlopen(urllib.request.Request("https://sub.kabulcafe.uk/wk/api/s/%s/" % g + path, data=None if body is None else json.dumps(body).encode(), headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/json", "X-Init-Data": five[k]}), timeout=25) as x: return x.status, json.loads(x.read().decode())
     except urllib.error.HTTPError as e: return e.code, {}
     except Exception: return 0, {}
+ask1 = ask
+def ask(k, path, body, g="mf"):
+    st, a = ask1(k, path, body, g)
+    if path in ("new", "join") and a.get("err") == "in_room" and a.get("code") and a["code"] != (body or {}).get("code"):
+        ask1(k, "act", {"code": a["code"], "a": {"do": "leave"}}, g); st, a = ask1(k, path, body, g)
+    return st, a
 exec(open(os.environ["WK_TABLE"], encoding="utf-8").read())
 m1 = raw("/wk/gs/mafia/%s/index.html" % gv.get("mafia")); mr, mrd = get("/wk/api/s/mf/rooms", i); mn = get("/wk/api/s/mf/rooms")[0]; t0, t = time.time(), table(); q = next(t)
 while True:
