@@ -919,6 +919,27 @@ class Self(X.Plus):
         self.st.set_val("panel_in", 1)
         return gid
 
+    async def only_us(self, gid):
+        """the panel shows names and devices: only where nobody else can read it"""
+        try:
+            c = await self.cl.get_entity(gid)
+            if type(c).__name__ == "ChannelForbidden" or getattr(c, "left", False):
+                raise ValueError
+        except Exception as e:
+            LOG.warning("panel group: %s", type(e).__name__)
+            if type(e).__name__ in ("ValueError", "ChannelPrivateError", "ChannelInvalidError"):      # he left or deleted it: a new one later
+                self.st.set_val("panel_chat", None)
+                self.st.set_val("panel_in", None)
+            return False
+        try:
+            alone = not getattr(c, "username", None) and len(await self.cl.get_participants(gid, limit=3)) <= 2
+        except Exception as e:
+            LOG.warning("panel group members: %s", type(e).__name__)
+            return False
+        if not alone:
+            self.put("⚠️ در گروپ «پنل سلف» کسی غیر از تو و ربات هست، یا گروپ عمومی شده. برای همین پنل در «ذخیره‌شده‌ها» باز شد.")
+        return alone
+
     async def group_panel(self, ev, tab, bot):
         """True when the bot has posted the panel in the group"""
         if not bot or not self.st.conf()["p_group"]:
@@ -934,7 +955,7 @@ class Self(X.Plus):
             LOG.warning("panel group: %s", type(e).__name__)
             self.put("❌ گروپ پنل ساخته نشد (%s). پنل همین‌جا باز می‌شود؛ یک ساعت بعد دوباره امتحان می‌کنم." % esc(type(e).__name__))
             return False
-        if not gid:
+        if not gid or not await self.only_us(gid):
             return False
         n = "%d-%d" % (ev.message.id, time.time_ns())
         self.st.set_val("panel_job", {"n": n, "chat": gid, "tab": tab, "ts": time.time()})
@@ -947,9 +968,9 @@ class Self(X.Plus):
             self.st.set_val("panel_job", None)
             return False
         if not d.get("mid"):
-            self.st.set_val("panel_in", None)
-            if d.get("gone"):                 # he deleted the group or removed the bot: a new one next time
-                self.st.set_val("panel_chat", None)
+            if d.get("gone"):                 # the bot is not in the group any more: invite it again next time
+                self.st.set_val("panel_in", None)
+                self.st.set_at("group_wait", 0)
             return False
         if ev.chat_id == gid:
             await ev.delete()

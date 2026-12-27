@@ -1661,6 +1661,12 @@ def g(sb, monkeypatch):
 
         async def get_input_entity(self, x):
             return x
+
+        async def get_entity(self, x):
+            return NS(left=sb.answer_.get("left"), username=None)
+
+        async def get_participants(self, x, limit):
+            return [1] * sb.answer_.get("people", 2)
     sb.cl.__class__ = C
     sb.st.set_val("premium", True)
     old = sb.st.set_val
@@ -1699,7 +1705,16 @@ def test_group_is_made_once_and_linked(g):
 
 def test_group_gone_or_refused_falls_back_to_saved_messages(g, now):
     cmd(g, "پنل")
-    g.answer_ = {"mid": 0, "gone": True}
+    g.answer_ = {"mid": 0, "gone": True}                              # the bot was removed: invited again, no second group
+    cmd(g, "پنل")
+    assert g.cl.sent == [("me", "panel home")]
+    g.answer_ = {"mid": 8}
+    assert "/8" in cmd(g, "پنل") and g.reqs[2:] == ["InviteToChannelRequest"]
+    g.answer_ = {"mid": 9, "people": 3}                               # somebody else could read it
+    cmd(g, "پنل")
+    assert len(g.cl.sent) == 2 and "کسی غیر از تو" in g.q.get_nowait()[0]
+    g.cl.sent.clear()
+    g.answer_ = {"mid": 9, "left": True}
     cmd(g, "پنل")
     assert g.cl.sent == [("me", "panel home")] and g.st.val("panel_chat") is None
     n_ = len(g.reqs)
