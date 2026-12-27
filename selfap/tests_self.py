@@ -575,7 +575,7 @@ def test_every_button_of_every_page_works(panel, monkeypatch):
                 assert m.inline_message_id == "i" and len(m.text) < 4096
                 todo += [x.callback_data for x in buttons(m)]
                 assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
-    assert {"v:" + x for x in B.SECTIONS} == {"v:" + x for x in B.ICON} and {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0", "dcloud:1:0", "dreact:8:0", "dautotr:-1009:0", "r:", "n:", "c:kill:-9223372036854775807", "k:-9223372036854775807"} | {"l:%s:0" % x for x in B.LISTS if B.SECTIONS[x][1]} <= seen
+    assert {"v:" + x for x in B.SECTIONS} == {"v:" + x for x in B.ICON} and {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"v:@" + x for x in B.GROUPS} | {"t:" + x for x in B.GROUP_OF if B.SECTIONS[x][1]} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0", "dcloud:1:0", "dreact:8:0", "dautotr:-1009:0", "r:", "n:", "c:kill:-9223372036854775807", "k:-9223372036854775807"} | {"l:%s:0" % x for x in B.LISTS if B.SECTIONS[x][1]} <= seen
     assert any(d.startswith("dwords:") for d in seen)
     assert any(d.startswith("dk:") for d in seen) and any(d.startswith("ap:") for d in seen)
     assert not panel.db.kw_all()
@@ -1211,12 +1211,37 @@ def test_every_written_switch(b, w):
 
 
 def test_look_of_the_panel(panel):
-    assert "🗑" in buttons(panel.tap("v:home")[0])[3].text
+    home = panel.tap("v:home")[0]
+    assert "🛡" in home.reply_markup.inline_keyboard[0][1].text            # the first one stands on the right
     panel.tap("x:p_icons")
     panel.tap("x:p_color")
     bs = buttons(panel.tap("v:home")[0])
-    assert "🗑" not in bs[3].text and not any("style" in x.model_dump() for x in bs) and len(bs) > 30
+    assert not any("🛡" in x.text or "style" in x.model_dump() for x in bs)
     assert "style" in buttons(panel.tap("s:home", uid=9, inline=False)[0])[0].model_dump()      # the shop keeps its colours
+
+
+def test_the_panel_is_tidy(panel):
+    assert sorted(x for _, _, secs in B.GROUPS.values() for x in secs) == sorted(set(B.SECTIONS) - {"look"})
+    rows = panel.tap("v:home")[0].reply_markup.inline_keyboard
+    assert len(rows) <= 7 and [len(r) for r in rows] == [2] * (len(rows) - 2) + [1, 1]
+    for g in B.GROUPS:
+        rows = panel.tap("v:@" + g)[0].reply_markup.inline_keyboard
+        assert [len(r) for r in rows] == [2] * (len(rows) - 1) + [1] and len(rows) <= 6
+        for x in B.GROUPS[g][2]:
+            back = panel.tap("v:" + x)[0].reply_markup.inline_keyboard[-1]
+            assert [b.callback_data for b in back] == ["v:@" + g]
+
+
+def test_switch_in_the_table(panel):
+    old = panel.db.conf()["edit"]
+    r = panel.tap("t:edit")
+    assert panel.db.conf()["edit"] == 1 - old and "t:login" in [b.callback_data for b in buttons(r[0])]
+    before = panel.db.conf()
+    assert panel.tap("t:names")[0].show_alert           # no names yet
+    for d in ("t:mem", "t:x", "t:", "v:@x"):
+        panel.tap(d)
+    panel.tap("t:edit", uid=9)
+    assert panel.db.conf() == before
 
 
 def test_link_preview_is_no_photo(n):

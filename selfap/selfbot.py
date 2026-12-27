@@ -104,8 +104,18 @@ RED, GREEN, BLUE = "danger", "success", "primary"
 ICON = {"del": "🗑", "edit": "✏️", "lock": "🔒", "mem": "💾", "away": "🤖", "night": "🌙", "kw": "💬", "hello": "👋", "react": "❤️", "read": "👀", "act": "🎬",
         "clock": "⏰", "names": "🔄", "bio": "📝", "ment": "🔔", "words": "🔎", "short": "⚡️", "cloud": "☁️", "fmt": "🎨", "sign": "✍️", "autotr": "🌐",
         "report": "📊", "login": "🛡", "skip": "🕊", "silent": "🔇", "tools": "🧰", "look": "⚙️"}
-MENU = (("del", "edit"), ("lock", "mem"), ("away", "night"), ("kw", "hello"), ("react", "read", "act"), ("clock", "names", "bio"), ("ment", "words"),
-        ("short", "cloud"), ("fmt", "sign"), ("autotr", "report"), ("skip", "silent"), ("login", "tools"))
+# the first page shows only these groups; every part stands in exactly one of them
+GROUPS = {
+    "prot": ("محافظت", "🛡", ("del", "edit", "login", "mem")),
+    "ans": ("منشی و پاسخ", "🤖", ("away", "night", "kw", "hello")),
+    "pv": ("پیوی", "💬", ("lock", "react", "read", "act")),
+    "group": ("گروپ", "👥", ("ment", "words")),
+    "prof": ("پروفایل", "👤", ("clock", "names", "bio")),
+    "text": ("نوشتن", "✍️", ("fmt", "sign", "autotr", "short", "cloud")),
+    "people": ("افراد", "🕊", ("skip", "silent")),
+    "more": ("ابزارها", "🧰", ("tools", "report")),
+}
+GROUP_OF = {sec: "@" + g for g, (_, _, secs) in GROUPS.items() for sec in secs}
 LISTS = ("kw", "skip", "silent", "short", "react", "words", "cloud", "autotr")
 PERSONS = ("skip", "silent", "react")
 LOOK = {"icons": 1, "color": 1}
@@ -126,7 +136,7 @@ def btn(text, data, style=None):
 
 def kb(rows):
     from aiogram.types import InlineKeyboardMarkup
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    return InlineKeyboardMarkup(inline_keyboard=[row[::-1] for row in rows])      # Telegram fills a row from the left; Dari is read from the right
 
 
 def is_on(s):
@@ -137,29 +147,43 @@ def short(t, n=300):
     return t if len(t) <= n else t[:n].rstrip() + "…"
 
 
+def pairs(buttons):
+    return [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+
+
 def home(s, db):
     look(s)
-
-    def b(sec):
-        title, key, _ = SECTIONS[sec]
-        n = len(s[sec]) if sec in ("skip", "silent") else 0
-        return btn((ICON[sec] + " " if LOOK["icons"] else "") + title + (" (%d)" % n if n else "") + (" ✓" if key and s[key] else ""), "v:" + sec)
-    on, count = is_on(s), sum(bool(SECTIONS[k][1] and s[SECTIONS[k][1]]) for row in MENU for k in row)
-    return "<b>سلف افغان</b>\nیکی از بخش‌ها را انتخاب کن. بخش‌های روشن ✓ دارند.", kb([
-        [btn("سلف: " + ("روشن" if on else "خاموش"), "noop", BLUE), btn("%d بخش روشن" % count, "noop", BLUE), btn("%d پیام" % db.count(), "v:mem", BLUE)],
-        *[[b(sec) for sec in row] for row in MENU],
-        [b("look"), btn(("📖 " if LOOK["icons"] else "") + "راهنما", "g:", BLUE)],
+    icon = lambda e: e + " " if LOOK["icons"] else ""
+    on, count = is_on(s), sum(bool(key and s[key]) for _, key, _ in SECTIONS.values())
+    return "<b>سلف افغان</b>\n\n<b>وضعیت:</b> %s\n<b>بخش‌های روشن:</b> %d\n<b>پیام در حافظه:</b> %d" % ("روشن" if on else "خاموش", count, db.count()), kb([
+        *pairs([btn(icon(e) + title, "v:@" + g) for g, (title, e, _) in GROUPS.items()]),
+        [btn(icon("⚙️") + "تنظیمات پنل", "v:look", BLUE), btn(icon("📖") + "راهنما", "g:", BLUE)],
         [btn("خاموش کردن سلف", "c:off", RED) if on else btn("روشن کردن سلف", "x:on", GREEN)],
-        [btn("بستن", "close", RED)]])
+        [btn("بستن", "close")]])
+
+
+def group(g, s, db):
+    """a table: the name on the right opens the part, the button on the left switches it or shows how much is in it"""
+    look(s)
+    title, e, secs = GROUPS[g]
+    rows = []
+    for sec in secs:
+        name, key, _ = SECTIONS[sec]
+        if key:
+            state = btn("روشن" + ("" if LOOK["color"] else " ✓"), "t:" + sec, GREEN) if s[key] else btn("خاموش", "t:" + sec)
+        else:
+            n = {"mem": db.count, "short": lambda: len(db.short_all()), "cloud": lambda: len(db.cloud_all())}.get(sec, lambda: len(s.get(sec) or ()))()
+            state = btn("دیدن" if sec == "tools" else "%d %s" % (n, "پیام" if sec == "mem" else "نفر" if sec in PERSONS else "مورد"), "v:" + sec)
+        rows.append([btn(name, "v:" + sec), state])
+    return "<b>%s%s</b>\n\nروی نام بزن تا تنظیماتش باز شود.%s" % (e + " " if LOOK["icons"] else "", title, "\nدکمهٔ چپ روشن و خاموش می‌کند." if any(SECTIONS[x][1] for x in secs) else ""), kb(
+        rows + [[btn("بازگشت", "v:home", BLUE)]])
 
 
 def guide(which=""):
     if which in GUIDE:
         title, text = GUIDE[which]
         return "<b>راهنمای %s</b>\n%s\n\n%s" % (title, "در هر چت کار می‌کند:" if which in ("save", "mine", "tools") else "این‌ها را در «ذخیره‌شده‌ها» بنویس:", text), kb([[btn("بازگشت", "g:", BLUE)]])
-    b = lambda k: btn(GUIDE[k][0], "g:" + k)
-    return "<b>راهنمای دستورها</b>\nبخش مورد نظرت را انتخاب کن:", kb([
-        [b("prot"), b("away")], [b("kw")], [b("prof"), b("people")], [b("chat"), b("mine")], [b("save"), b("tools")], [b("self")], [btn("بازگشت", "v:home", BLUE)]])
+    return "<b>راهنمای دستورها</b>\nبخش مورد نظرت را انتخاب کن:", kb(pairs([btn(v[0], "g:" + k) for k, v in GUIDE.items()]) + [[btn("بازگشت", "v:home", BLUE)]])
 
 
 def section(sec, s, db, now=None):
@@ -231,9 +255,9 @@ def section(sec, s, db, now=None):
     elif sec == "sign":
         more = "\n<b>متن:</b> " + (esc(s["sign"]) or "—")
         rows += [[btn("ویرایش امضا", "a:sign", BLUE)], [btn("کجا: " + ("پیوی" if s["own_scope"] == "pv" else "همه‌جا"), "x:scope:sign")]]
-    rows.append([btn("بازگشت", "v:home", BLUE)])
+    rows.append([btn("بازگشت", "v:" + GROUP_OF.get(sec, "home"), BLUE)])
     state = "\n<b>وضعیت:</b> %s" % ("فعال" if s[key] else "غیرفعال") if key else ""
-    return "<b>%s %s</b>\n%s%s\n\n<blockquote>%s</blockquote>" % (ICON[sec] if LOOK["icons"] else "•", title, state, more, about), kb(rows)
+    return "<b>%s%s</b>\n%s%s\n\n<blockquote>%s</blockquote>" % (ICON[sec] + " " if LOOK["icons"] else "", title, state, more, about), kb(rows)
 
 
 def listing(tab, s, db, at):
@@ -260,8 +284,8 @@ def listing(tab, s, db, at):
                      btn("بعدی", "l:%s:%d" % (tab, (at + 1) % pages))])
     if tab in ASK:
         rows.append([btn({"kw": "افزودن پاسخ", "short": "افزودن میان‌بر", "words": "افزودن کلمه"}.get(tab, "افزودن شخص"), "a:" + tab, GREEN)])
-    rows.append([btn("بازگشت", "v:" + tab if key else "v:home", BLUE)])
-    return "<b>• %s</b>\n\n<b>تعداد:</b> %d\n\n<blockquote>%s</blockquote>" % (title, len(items), about), kb(rows)
+    rows.append([btn("بازگشت", "v:" + (tab if key else GROUP_OF[tab]), BLUE)])
+    return "<b>%s</b>\n\n<b>تعداد:</b> %d\n\n<blockquote>%s</blockquote>" % (title, len(items), about), kb(rows)
 
 
 def remove(db, tab, arg):
@@ -293,6 +317,8 @@ def view_of(what, s, db):
         return listing(what, s, db, 0)
     if what == "help":
         return guide()
+    if what[:1] == "@" and what[1:] in GROUPS:
+        return group(what[1:], s, db)
     return section(what, s, db) if what in SECTIONS else home(s, db)
 
 
@@ -302,7 +328,7 @@ def ask(what, s, db):
     look(s)
     if what in PERSONS:
         rows = [[btn(short(n, 30), "ap:%s:%d" % (what, uid))] for uid, n in db.recent_people() if str(uid) not in s[what]]
-    return "<b>• %s</b>\n\n%s" % (SECTIONS[what][0], esc(ASK[what])), kb(rows + [[btn("لغو", "v:" + what, RED)]])
+    return "<b>%s</b>\n\n%s" % (SECTIONS[what][0], esc(ASK[what])), kb(rows + [[btn("لغو", "v:" + what, RED)]])
 
 
 def turn(options, v):
@@ -551,13 +577,13 @@ def install(dp, db, owner):
         elif op == "x" and arg == "clearmem":
             note = "حافظه پاک شد: %d پیام" % db.forget()
             await show(q, section("mem", db.conf(), db))
-        elif op == "x":
+        elif op == "x" or op == "t" and arg in GROUP_OF and SECTIONS[arg][1]:
             res = []
             s = db.update(lambda s: res.append(change(s, arg)))
             tab, note, went = res[0]
             if not went:
                 return await q.answer(note, show_alert=True)
-            await show(q, view_of(tab, s, db))
+            await show(q, view_of(GROUP_OF[arg] if op == "t" else tab, s, db))
         await q.answer(note)
 
 

@@ -21,7 +21,7 @@ from pathlib import Path
 import selfplus as X
 from selfplus import LANGS
 
-REV = 7
+REV = 8
 WAIT = 600                       # after a button of the panel, a text is expected for 10 minutes
 HOME = Path(os.environ.get("SELF_HOME") or Path(__file__).resolve().parent)
 STATE = HOME / "state"
