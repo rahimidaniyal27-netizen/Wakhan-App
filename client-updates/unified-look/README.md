@@ -11,3 +11,4 @@ Apply inside `project/`: `patch -p2 < unified-look-0286.patch`. No version bump 
 - Bottom bar icons (owner's pick, sample 1): home, music notes, rooms as a sofa, chat as two bubbles, me. The «با دوستان بشنو» tile in music uses the same sofa.
 - Chat is dark only by design: it now keeps the dark values in every theme, so the light theme no longer gives it white icon tiles and dark names.
 - The light theme "Ice White" (free_light) is hidden for this release (owner's choice, 2026-12-27): programs wkt.js, th3.js and settings3.js no longer offer it or the "follow the phone" switch, and anyone who had it sees the violet theme. The theme definition is kept; to bring it back, revert the 4 manifest entries for those programs and the last rule in src/unified-look.css.
+- Bottom bar: the selected tab is a white-to-lavender pill with dark ink (#1a1240), same as the active chip (owner approved the sample 2026-12-27; src/shared-navigation.mjs).
