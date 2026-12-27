@@ -21,7 +21,7 @@ from pathlib import Path
 import selfplus as X
 from selfplus import LANGS
 
-REV = 9
+REV = 10
 WAIT = 600                       # after a button of the panel, a text is expected for 10 minutes
 HOME = Path(os.environ.get("SELF_HOME") or Path(__file__).resolve().parent)
 STATE = HOME / "state"
@@ -787,10 +787,10 @@ class Self(X.Plus):
             return
         if not getattr(ev.message, "fwd_from", None) and time.time() - ev.message.date.timestamp() < FRESH and await self.tools(ev, t):
             return
-        if ev.chat_id != self.me:
+        if ev.chat_id != self.me and ev.chat_id != self.st.val("panel_chat"):       # the panel's own group counts like Saved Messages
             return
         what = waiting(self.st)
-        if what and (is_command(t) or (what != "kw" and KW_ADD_RX.match(t))) and not getattr(ev.message, "fwd_from", None):
+        if what and not (what == "rem" and X.parse_rem(ev.raw_text or "")) and (is_command(t) or (what != "kw" and KW_ADD_RX.match(t))) and not getattr(ev.message, "fwd_from", None):
             self.st.set_val("wait", None)
         elif what:
             return await self.panel_text(ev, what, t)
@@ -875,6 +875,8 @@ class Self(X.Plus):
     async def open_panel(self, ev, tab):
         """only a bot may show buttons: his bot hands the panel over (inline mode) and it is posted right here, in Saved Messages"""
         bot = self.st.val("bot")
+        if await self.group_panel(ev, tab, bot):
+            return
         why = "ربات پنل هنوز روشن نیست."
         if bot:
             try:
@@ -893,6 +895,67 @@ class Self(X.Plus):
                     why = "اول یک بار در @BotFather بنویس /setinline، ربات @%s را انتخاب کن و بنویس: panel" % bot
         await ev.reply("❌ پنل باز نشد.\n%s" % esc(why), parse_mode="html")
         await ev.reply(status_card(self.st.conf(), self.st.count()), parse_mode="html")      # the written commands always work
+
+    # ---- the panel in a private group: only there may his bot show his own emoji on buttons ----
+    async def panel_group(self, bot):
+        """the group «پنل سلف» with nobody but him and his bot; made once"""
+        from telethon import utils
+        from telethon.tl.functions.channels import CreateChannelRequest, InviteToChannelRequest
+        gid = self.st.val("panel_chat")
+        if gid and self.st.val("panel_in"):
+            return gid
+        if time.time() < self.st.at("group_wait"):
+            return None
+        self.st.set_at("group_wait", time.time() + 3600)       # one try in an hour, whatever happens
+        if not gid:
+            r = await self.cl(CreateChannelRequest(title="پنل سلف", about="تنظیمات سلف. بنویس: پنل", megagroup=True))
+            gid = utils.get_peer_id(r.chats[0])
+            self.st.set_val("panel_chat", gid)
+        try:
+            await self.cl(InviteToChannelRequest(await self.cl.get_input_entity(gid), [await self.cl.get_input_entity(bot)]))
+        except Exception as e:
+            if type(e).__name__ != "UserAlreadyParticipantError":
+                raise
+        self.st.set_val("panel_in", 1)
+        return gid
+
+    async def group_panel(self, ev, tab, bot):
+        """True when the bot has posted the panel in the group"""
+        if not bot or not self.st.conf()["p_group"]:
+            return False
+        if not self.st.val("premium"):
+            if not self.st.val("premium_told"):
+                self.st.set_val("premium_told", 1)
+                self.put("⚙️ برای ایموجی خودت روی دکمه‌ها، حساب تو باید تلگرام پریمیوم داشته باشد. فعلاً پنل در همین‌جا با ایموجی عادی می‌ماند.")
+            return False
+        try:
+            gid = await self.panel_group(bot)
+        except Exception as e:
+            LOG.warning("panel group: %s", type(e).__name__)
+            self.put("❌ گروپ پنل ساخته نشد (%s). پنل همین‌جا باز می‌شود؛ یک ساعت بعد دوباره امتحان می‌کنم." % esc(type(e).__name__))
+            return False
+        if not gid:
+            return False
+        n = "%d-%d" % (ev.message.id, time.time_ns())
+        self.st.set_val("panel_job", {"n": n, "chat": gid, "tab": tab, "ts": time.time()})
+        for _ in range(40):
+            await asyncio.sleep(0.2)
+            d = self.st.val("panel_done") or {}
+            if d.get("n") == n:
+                break
+        else:
+            self.st.set_val("panel_job", None)
+            return False
+        if not d.get("mid"):
+            self.st.set_val("panel_in", None)
+            if d.get("gone"):                 # he deleted the group or removed the bot: a new one next time
+                self.st.set_val("panel_chat", None)
+            return False
+        if ev.chat_id == gid:
+            await ev.delete()
+        else:
+            await ev.reply('⚙️ پنل در گروپ «پنل سلف» باز شد: <a href="https://t.me/c/%d/%d">باز کردن پنل</a>' % (-gid - 10 ** 12, d["mid"]), parse_mode="html", link_preview=False)
+        return True
 
     async def no_own_emoji(self, x):
         """Telegram may leave his emoji pack off the buttons without an error. Seen once, the panel goes back to ordinary emoji."""
@@ -955,6 +1018,8 @@ class Self(X.Plus):
         saved = ev.chat_id == self.me
         full, t = t, re.sub(r"^سلف (?=\S)", "", t)
         # outside Saved Messages only «سلف حذف 10» is a command: «ترجمه» or «تاریخ» alone may be meant for the other person or the guard bot
+        if not saved and t == full and ev.chat_id == self.st.val("panel_chat"):
+            return False                       # answers to the panel stay exactly as he wrote them
         if not saved and t == full:
             return await self.dress(ev, full, s, saved) if any(s[k] for k in SWITCHES) else False
         try:

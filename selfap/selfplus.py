@@ -20,7 +20,7 @@ DEFAULTS = {"lock_on": 0, "locks": ["link"], "lock_who": "new",
             "ment_on": 0, "words_on": 0, "words": [],
             "autotr": {}, "autotr_on": 0, "report_on": 0, "login_on": 0,
             "away_off": 0, "bio_hours": 6,
-            "p_icons": 1, "p_color": 1, "p_pack": 1}
+            "p_icons": 1, "p_color": 1, "p_pack": 1, "p_group": 1}
 # word of the written switch -> setting
 SWITCH = {"قفل پیوی": "lock_on", "پیام اول": "hello_on", "واکنش خودکار": "react_on", "تیک خودکار": "read_on", "اکشن": "act_on", "منشی شب": "night_on",
           "خبر منشن": "ment_on", "کلمه یاب": "words_on", "ترجمه خودکار": "autotr_on", "گزارش روزانه": "report_on", "نگهبان ورود": "login_on"}

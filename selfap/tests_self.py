@@ -505,7 +505,7 @@ def panel(tmp_path):
     from aiogram import Bot, Dispatcher
     from aiogram.client.session.base import BaseSession
     from aiogram.types import Message, MessageId, Update
-    out, mid, bad = [], [1000], []
+    out, mid, bad, strip = [], [1000], [], []
 
     class Sess(BaseSession):
         async def close(self):
@@ -518,7 +518,8 @@ def panel(tmp_path):
                 raise bad[0](method=method, message="DOCUMENT_INVALID")
             name = type(method).__name__
             if name == "SendMessage":
-                return Message.model_validate({"message_id": mid[0], "date": 1, "chat": {"id": 1, "type": "private"}, "text": "x"})
+                k = None if strip or not method.reply_markup else {"inline_keyboard": [[b.model_dump(exclude_none=True) for b in r] for r in method.reply_markup.inline_keyboard]}
+                return Message.model_validate({"message_id": mid[0], "date": 1, "chat": {"id": 1, "type": "private"}, "text": "x", "reply_markup": k})
             return MessageId(message_id=mid[0]) if name == "CopyMessage" else True
 
         async def stream_content(self, *a, **k):
@@ -528,11 +529,16 @@ def panel(tmp_path):
     B.install(dp, db, ME)
     n = [0]
 
-    def feed(kind, val, uid=ME, inline=True, reply=None):
+    def post():
+        out.clear()
+        asyncio.run(dp["post_panel"](Bot("123456:" + "a" * 35, session=Sess())))
+        return list(out)
+
+    def feed(kind, val, uid=ME, inline=True, reply=None, chat=None):
         n[0] += 1
         out.clear()
         user = {"id": uid, "is_bot": False, "first_name": "Zed <b>", "username": "zed_x"}
-        msg = {"message_id": n[0], "date": 1, "chat": {"id": uid, "type": "private"}, "from": user, "text": val or "p"}
+        msg = {"message_id": n[0], "date": 1, "chat": {"id": chat or uid, "type": "supergroup" if chat else "private"}, "from": user, "text": val or "p"}
         if reply:
             msg["reply_to_message"] = {"message_id": reply, "date": 1, "chat": {"id": uid, "type": "private"}, "text": "c"}
         body = {"say": {"message": msg}, "query": {"inline_query": {"id": "1", "from": user, "query": val, "offset": ""}},
@@ -544,7 +550,7 @@ def panel(tmp_path):
             await dp.feed_update(bot, Update.model_validate({"update_id": n[0], **body}, context={"bot": bot}))
         asyncio.run(f())
         return list(out)
-    return NS(db=db, mid=mid, fail=bad.append, tap=lambda d, **k: feed("tap", d, **k), say=lambda t, **k: feed("say", t, **k), query=lambda t, **k: feed("query", t, **k))
+    return NS(db=db, mid=mid, fail=bad.append, strip=strip, post=post, tap=lambda d, **k: feed("tap", d, **k), say=lambda t, **k: feed("say", t, **k), query=lambda t, **k: feed("query", t, **k))
 
 
 def buttons(m):
@@ -1602,3 +1608,112 @@ def test_reminder_as_an_answer_to_the_panel(sb):
     ask(sb, "rem")
     cmd(sb, "8:00 دوا")
     assert len(sb.st.rem_all()) == 2 and S.waiting(sb.st) is None
+
+
+# ---- rev 10: the panel in a private group ----
+GID = -1001234
+
+
+def test_bot_posts_the_panel_with_own_icons(panel):
+    db = panel.db
+    assert panel.post() == []
+    db.set_val("panel_chat", GID)
+    db.set_val("emoji", {"🛡": "11"})
+    job = lambda n: db.set_val("panel_job", {"n": n, "chat": GID, "tab": "home", "ts": time.time()})
+    job("a")
+    r = panel.post()
+    assert [type(x).__name__ for x in r] == ["SendMessage"] and r[0].chat_id == GID and "icon_custom_emoji_id" in repr(r[0])
+    first = db.val("panel_done")
+    assert first["n"] == "a" and first["mid"] and db.val("emoji_group") == 1 and db.val("panel_job") is None
+    job("b")
+    r = panel.post()
+    assert [type(x).__name__ for x in r] == ["SendMessage", "DeleteMessage"] and r[1].message_id == first["mid"]
+    r = panel.tap("v:@prot", inline=False, chat=GID)
+    assert type(r[0]).__name__ == "EditMessageText" and "tg-emoji" in r[0].text
+    assert "icon_custom_emoji_id" in repr(panel.tap("v:home", inline=False, chat=GID)[0])
+    before = db.conf()
+    assert panel.tap("t:edit", uid=9, inline=False, chat=GID)[0].show_alert and db.conf() == before
+    assert panel.tap("t:edit", inline=False, chat=-100999)[-1].show_alert and db.conf() == before
+
+
+def test_icons_taken_off_without_an_error(panel):
+    panel.db.set_val("emoji", {"🛡": "11"})
+    panel.strip.append(1)
+    panel.db.set_val("panel_job", {"n": "a", "chat": GID, "tab": "home", "ts": time.time()})
+    r = panel.post()
+    assert [type(x).__name__ for x in r] == ["SendMessage", "EditMessageText"] and "🛡 " in repr(r[1]) and panel.db.val("emoji_group") == 0 and panel.db.val("emoji_news")
+    panel.db.set_val("panel_job", {"n": "a", "chat": GID, "tab": "home", "ts": time.time() - 60})
+    assert panel.post() == []
+
+
+@pytest.fixture
+def g(sb, monkeypatch):
+    """the account side with Premium; the bot answers through the database"""
+    from telethon.tl.types import Channel, ChatPhotoEmpty
+    sb.reqs, sb.answer_ = [], {"mid": 7}
+
+    class C(type(sb.cl)):
+        async def __call__(self, r):
+            sb.reqs.append(type(r).__name__)
+            if sb.answer_.get("boom"):
+                raise Flood()
+            return NS(chats=[Channel(id=1234, title="x", photo=ChatPhotoEmpty(), date=None, megagroup=True)])
+
+        async def get_input_entity(self, x):
+            return x
+    sb.cl.__class__ = C
+    sb.st.set_val("premium", True)
+    old = sb.st.set_val
+
+    def set_val(k, v):
+        old(k, v)
+        if k == "panel_job" and v and sb.answer_.get("mid") is not None:
+            old("panel_done", {"n": v["n"], **sb.answer_})
+    sb.st.set_val = set_val
+    real = asyncio.sleep
+    monkeypatch.setattr(S.asyncio, "sleep", lambda s: real(0))
+    return sb
+
+
+def test_group_is_made_once_and_linked(g):
+    from telethon import utils
+    gid = utils.get_peer_id(__import__("telethon").tl.types.PeerChannel(1234))
+    assert "t.me/c/1234/7" in cmd(g, "پنل") and g.reqs == ["CreateChannelRequest", "InviteToChannelRequest"] and g.st.val("panel_chat") == gid and g.cl.sent == []
+    e = Ev(Msg("پنل", out=True), uid=gid)
+    e.is_private = False
+    go(g.on_out(e))
+    assert len(g.reqs) == 2 and e.message.deleted and e.out == []
+    # texts for the panel are read there too, and never restyled
+    g.st.update(lambda s: s.update(fmt_on=1, own_scope="all"))
+    for what, text in (("bio", "سلام دنیا"), ("rem", "هر جمعه 18:30 مادر")):
+        ask(g, what)
+        e = Ev(Msg(text, out=True), uid=gid)
+        e.is_private = False
+        go(g.on_out(e))
+        assert e.message.edited == [] and S.waiting(g.st) is None
+    assert g.st.conf()["bio"] == "سلام دنیا" and len(g.st.rem_all()) == 1
+    g.st.update(lambda s: s.update(p_group=0))
+    cmd(g, "پنل")
+    assert g.cl.sent == [("me", "panel home")]
+
+
+def test_group_gone_or_refused_falls_back_to_saved_messages(g, now):
+    cmd(g, "پنل")
+    g.answer_ = {"mid": 0, "gone": True}
+    cmd(g, "پنل")
+    assert g.cl.sent == [("me", "panel home")] and g.st.val("panel_chat") is None
+    n_ = len(g.reqs)
+    cmd(g, "پنل")
+    assert len(g.reqs) == n_                                          # no second group within the hour
+    now.v += 3601
+    g.answer_ = {"boom": 1}
+    cmd(g, "پنل")
+    cmd(g, "پنل")
+    assert len(g.reqs) == n_ + 1 and len(g.cl.sent) == 4
+
+
+def test_without_premium_no_group(g):
+    g.st.set_val("premium", False)
+    cmd(g, "پنل")
+    cmd(g, "پنل")
+    assert g.reqs == [] and len(g.cl.sent) == 2 and "پریمیوم" in g.q.get_nowait()[0] and g.q.empty()

@@ -79,7 +79,7 @@ SECTIONS = {
     "info": ("ارز و هوا", None, "در هر چت بنویس؛ پیامت به جواب تبدیل می‌شود. فقط نام شهر یا نام پول به سایت می‌رود."),
     "fun": ("سرگرمی", None, "در هر چت بنویس. روی دستور بزن تا کاپی شود."),
     "tools": ("دستورهای چت", None, "هر دستور را با «سلف» در هر چت بنویس. روی دستور بزن تا کاپی شود."),
-    "look": ("تنظیمات پنل", None, "شکل همین پنل را انتخاب کن."),
+    "look": ("تنظیمات پنل", None, "شکل و جای همین پنل را انتخاب کن. ایموجی خودت روی دکمه‌ها فقط در گروپ خصوصی «پنل سلف» می‌آید و پریمیوم می‌خواهد. بعد از عوض کردن جا، دوباره بنویس: پنل"),
     "skip": ("استثنا", None, "افراد معاف: پیامشان نگه داشته نمی‌شود و منشی نمی‌گیرند."),
     "silent": ("سکوت", None, "پیام تازهٔ این افراد فقط از پیش تو پاک می‌شود؛ طرف خبر نمی‌شود."),
     "mem": ("حافظه", None, "پیام‌های پیوی چند روز اینجا می‌مانند تا اگر پاک شدند نشانت داده شوند؛ بعد خودشان پاک می‌شوند."),
@@ -329,6 +329,7 @@ def section(sec, s, db, now=None):
         rows += [[btn("ساختن پشتیبان", "b:", GREEN)]]
     elif sec == "look":
         rows += [[btn("آیکون‌ها: " + ("روشن" if s["p_icons"] else "خاموش"), "x:p_icons"), btn("رنگ: " + ("روشن" if s["p_color"] else "خاموش"), "x:p_color")]]
+        rows += [[btn("جای پنل: " + ("گروپ خصوصی" if s["p_group"] else "ذخیره‌شده‌ها"), "x:p_group")]]
         if db.val("emoji"):
             rows += [[btn("ایموجی اختصاصی: " + ("روشن" if s["p_pack"] else "خاموش"), "x:p_pack")]]
             more = "\n<b>بستهٔ ایموجی تو:</b> t.me/addemoji/%s" % db.val("emoji_pack")
@@ -457,7 +458,7 @@ def change(s, act):
     if act == "emo" and where.isdigit() and int(where) < len(X.EMOJIS):
         s["react_emoji"] = X.EMOJIS[int(where)]
         return "react", "✓", True
-    if act in ("p_icons", "p_color", "p_pack"):
+    if act in ("p_icons", "p_color", "p_pack", "p_group"):
         s[act] ^= 1
         return "look", "✓", True
     if act == "awayoff":
@@ -535,6 +536,7 @@ async def make_pack(bot, db, owner, name):
     db.set_val("emoji_pack", pack)
     db.set_val("emoji_ok", None)
     db.set_val("emoji_shop", None)
+    db.set_val("emoji_group", None)
     LOG.info("emoji pack: %d of %d", len(ids), len(signs))
     if fresh:
         db.set_val("emoji_news", "🎨 <b>بستهٔ ایموجی تو ساخته شد</b>\n%d ایموجی: https://t.me/addemoji/%s\n\nلینک را باز کن و «افزودن» را بزن تا در چت‌های خودت هم بیاید." % (len(ids), pack))
@@ -597,12 +599,49 @@ def install(dp, db, owner):
             db.set_val(flag, 0)
             LOG.info("own emoji refused: %s", flag)
 
+    async def post_panel(bot):
+        """the panel self.py asked for, sent by the bot itself into the private group; the one before it goes away"""
+        j = db.val("panel_job")
+        if not j:
+            return
+        db.set_val("panel_job", None)
+        if time.time() - j["ts"] > 30:
+            return
+        view, got = view_of(j["tab"], db.conf(), db), []
+
+        async def send(t, k):
+            got[:] = [await bot.send_message(j["chat"], t, reply_markup=k, parse_mode="HTML")]
+        try:
+            await polite("emoji_group", view, send)
+        except Exception as e:
+            LOG.warning("panel in group: %s", str(e)[:100])
+            gone = type(e).__name__ == "TelegramForbiddenError" or "chat not found" in str(e)
+            return db.set_val("panel_done", {"n": j["n"], "mid": 0, "gone": gone})
+        m = got[0]
+        db.set_val("panel_done", {"n": j["n"], "mid": m.message_id})
+        old = db.val("panel_msg")
+        db.set_val("panel_msg", [j["chat"], m.message_id])
+        try:
+            icons = lambda k: any((b.model_extra or {}).get("icon_custom_emoji_id") for r in k.inline_keyboard for b in r)
+            ids = db.val("emoji") if db.val("emoji_group") is None and db.conf()["p_pack"] else None
+            if ids and icons(own_emoji(view, ids)[1]):
+                ok = bool(m.reply_markup and icons(m.reply_markup))
+                db.set_val("emoji_group", int(ok))
+                if not ok:                       # Telegram took the icons off without an error
+                    await bot.edit_message_text(view[0], chat_id=j["chat"], message_id=m.message_id, reply_markup=view[1], parse_mode="HTML")
+                    db.set_val("emoji_news", "⚙️ تلگرام ایموجی خودت را روی دکمه‌های گروپ هم قبول نکرد؛ پنل با ایموجی عادی است.")
+            if old and old[0] == j["chat"]:
+                await bot.delete_message(old[0], old[1])
+        except Exception as e:
+            LOG.info("panel in group, after: %s", type(e).__name__)
+    dp["post_panel"] = post_panel
+
     async def show(q, view):
         try:
             if q.inline_message_id:
                 await polite("emoji_ok", view, lambda t, k: q.bot.edit_message_text(t, inline_message_id=q.inline_message_id, reply_markup=k, parse_mode="HTML"))
             elif q.message is not None:
-                await polite("emoji_shop", view, lambda t, k: q.message.edit_text(t, reply_markup=k, parse_mode="HTML"))
+                await polite("emoji_group" if q.message.chat.id == db.val("panel_chat") else "emoji_shop", view, lambda t, k: q.message.edit_text(t, reply_markup=k, parse_mode="HTML"))
         except Exception as e:                       # the same page again is not an error worth showing
             LOG.info("edit: %s", type(e).__name__)
 
@@ -685,7 +724,7 @@ def install(dp, db, owner):
     async def on_cb(q):
         if not mine(q):
             return await q.answer("فقط صاحب سلف.", show_alert=True)
-        if not q.inline_message_id:                   # a panel of an older version, still standing in the bot's chat
+        if not q.inline_message_id and not (q.message and q.message.chat.id == db.val("panel_chat")):      # a panel of an older version, still standing in the bot's chat
             await show(q, shop())
             return await q.answer("پنل حالا در «ذخیره‌شده‌ها» است. همان‌جا بنویس: پنل", show_alert=True)
         op, _, arg = (q.data or "").partition(":")
@@ -757,6 +796,7 @@ def install(dp, db, owner):
             if arg == "p_pack" and s["p_pack"]:
                 db.set_val("emoji_ok", None)              # try again: the rules of Telegram may have changed
                 db.set_val("emoji_shop", None)
+                db.set_val("emoji_group", None)
             if arg in BRIEF and SECTIONS[arg][1] and s[SECTIONS[arg][1]]:
                 need = missing(arg, s, db)
                 return await q.answer("✅ %s روشن شد\n\n%s" % (SECTIONS[arg][0], "ولی " + need if need else BRIEF[arg]), show_alert=True)
@@ -791,10 +831,19 @@ async def run():
             await make_pack(bot, db, owner, name)
         except Exception as e:
             LOG.warning("emoji pack: %s", str(e)[:150])
-    job = asyncio.create_task(pack())
+
+    async def panels():
+        while True:
+            try:
+                await dp["post_panel"](bot)
+            except Exception as e:
+                LOG.warning("panels: %s", type(e).__name__)
+            await asyncio.sleep(0.3)
+    job, job2 = asyncio.create_task(pack()), asyncio.create_task(panels())
     LOG.info("AFGHAN SELF control bot rev %d ready", REV)
     await dp.start_polling(bot, handle_signals=False)
     job.cancel()
+    job2.cancel()
     return 0
 
 
