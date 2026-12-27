@@ -136,8 +136,8 @@ diff -ruN -x node_modules -x www o/project/src/shared-navigation.mjs src/project
   `;
 diff -ruN -x node_modules -x www o/project/src/unified-look.css src/project/src/unified-look.css
 --- o/project/src/unified-look.css	1970-01-01 00:00:00.000000000 +0000
-+++ src/project/src/unified-look.css	2026-12-26 23:53:49.479138011 +0000
-@@ -0,0 +1,49 @@
++++ src/project/src/unified-look.css	2026-12-27 00:06:03.394218514 +0000
+@@ -0,0 +1,51 @@
 +/* WAKHAN one look (approved by the owner 2026-12-27). Loaded last, it is the single place for page background,
 +   main button, active tab, header icon and card glass, so no section keeps colours of its own.
 +   Home (iframe) and games (iframe) carry the same values in home-ui/src/unified.css and games-ui/unified.css;
@@ -182,11 +182,13 @@ diff -ruN -x node_modules -x www o/project/src/unified-look.css src/project/src/
 +html[data-wkt=free_light] body .sl-ib.gl{width:44px!important;height:44px!important;border-radius:15px!important}
 +/* bottom bar on light pages (Home and chat stay dark in both themes) */
 +html[data-wkt=free_light] body:not(.wk-approved-home):not(.wkchat-inbox):not(.wkchat-thread) #nav{--wk-nav-ink:#5a5474;--wk-nav-on:#5b3df5;--wk-nav-fill:linear-gradient(180deg,rgba(255,255,255,.94),rgba(246,243,255,.9));--wk-nav-line:rgba(26,18,64,.12);--wk-nav-lens:rgba(91,61,245,.12)}
-+/* the chat page is dark in both themes, so its names and times stay light on the light theme too */
-+html[data-wkt=free_light] body :is(#wk-lq#wk-u,*) .wkchat .wc-thread-row .wc-row-top :is(b,b *){color:#fff!important}
-+html[data-wkt=free_light] body :is(#wk-lq#wk-u,*) .wkchat .wc-thread-row .wc-row-top time{color:rgba(255,255,255,.58)!important}
 +/* back button in a conversation has the same shape as the other header icons */
 +html body :is(#wk-lq#wk-u,*) .wkchat .wc-header [data-action=back].wc-icon{width:44px!important;height:44px!important;border-radius:15px!important}
++/* the chat is designed dark only (approved liquid glass), so it keeps the dark theme values in every theme
++   instead of picking up light colours for its icons, names and menus */
++html body :is(#wk-lq#wk-u,*) .wkchat,html body :is(.wc-dialog,.wc-modal,.wc-sheet,.wc-message-menu,.wc-toast){color-scheme:dark;--wk-bg:#181139;--wk-surface:rgba(255,255,255,.06);--wk-surface2:rgba(255,255,255,.1);--wk-border:rgba(255,255,255,.16);--wk-text:#fff;--wk-text2:rgba(255,255,255,.58);--wk-accent:#9E6FFF;--wk-on-accent:#140820;--wk-disabled:#5B4A72;--wk-nav:rgba(255,255,255,.07);--wk-glow:#A855F7;
++ --cb:#181139;--cs:rgba(255,255,255,.06);--cl:rgba(255,255,255,.16);--ca:#9E6FFF;--ct:#fff;--cm:rgba(255,255,255,.58)}
++html[data-wkt] body :is(#wk-lq#wk-u,*) .wkchat .wc-bubble.wc-bare .wc-meta,html[data-wkt] body :is(#wk-lq#wk-u,*) .wkchat .wc-bubble.wc-bare .wc-meta *{color:rgba(255,255,255,.6)!important}
 diff -ruN -x node_modules -x www o/project/tests/salon-patch-manifest.json src/project/tests/salon-patch-manifest.json
 --- o/project/tests/salon-patch-manifest.json	2026-12-16 00:00:00.000000000 +0000
 +++ src/project/tests/salon-patch-manifest.json	2026-12-26 23:51:04.771132121 +0000
