@@ -31,15 +31,30 @@ if [ -f "$IN" ]; then cp "$IN" "$TMP/key"; say "key: read from $IN"
 else
   echo -e "${Y}متن فایل Firebase را همین‌جا paste کن و Enter بزن (چیزی دیده نمی‌شود):${N}"
   { stty -echo < "$TTY"; } 2>/dev/null
-  while IFS= read -r -t 300 line; do line=${line%$'\r'}; printf '%s\n' "$line" >> "$TMP/key"; [[ "$line" =~ ^[[:space:]]*\}[[:space:]]*$ || "$line" =~ ^\{.*\}[[:space:]]*$ ]] && break; done < "$TTY"
+  while IFS= read -r -t 300 line; do line=${line%$'\r'}; line=${line//$'\e[200~'/}; line=${line//$'\e[201~'/}; printf '%s\n' "$line" >> "$TMP/key"; [[ "$line" =~ ^[[:space:]]*\}[[:space:]]*$ || "$line" =~ ^\{.*\}[[:space:]]*$ ]] && break; done < "$TTY"
+  while IFS= read -r -t 1 line; do printf '%s\n' "$line" >> "$TMP/key"; done < "$TTY"  # the rest of a paste must not reach the shell
   { stty echo < "$TTY"; } 2>/dev/null
   say "key: pasted"
 fi
 OUT=$(python3 - "$TMP/key" "$TOKEN_URL" <<'PYEOF'
-import base64, json, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import base64, json, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 def stop(t): print('STOP: ' + t); sys.exit(1)
-try: k = json.load(open(sys.argv[1], encoding='utf-8-sig'))
-except Exception: stop('this is not a complete Firebase key file')
+# phones and terminals can wrap lines, change quotes or add control codes while copying: read the needed fields from such text
+raw = open(sys.argv[1], encoding='utf-8-sig', errors='replace').read()
+t = re.sub(r'\x1b\[[0-9;?]*[~A-Za-z]', '', raw).translate({0x201c: '"', 0x201d: '"', 0x201e: '"', 0x2018: "'", 0x2019: "'", 0xa0: ' ', 0x200b: None})
+t = re.sub(r'[\x00-\x09\x0b-\x1f\x7f]', '', t)
+try: k = json.loads(t[t.index('{'):t.rindex('}') + 1])
+except Exception:
+    f = lambda n: re.sub(r'\s', '', (re.search('"' + n + r'"\s*:\s*"([^"]*)"', t) or [0, ''])[1])
+    k = {n: f(n) for n in ('type', 'project_id', 'private_key_id', 'client_email', 'client_id', 'auth_uri', 'token_uri')}
+    m = re.search(r'-----BEGIN\s+PRIVATE\s+KEY-----(.*?)-----END\s+PRIVATE\s+KEY-----', t, re.S)
+    if m:
+        body = re.sub(r'\\n|\s', '', m[1])
+        k['private_key'] = '-----BEGIN PRIVATE KEY-----\n' + '\n'.join(body[i:i + 64] for i in range(0, len(body), 64)) + '\n-----END PRIVATE KEY-----\n'
+    missing = [n for n in ('type', 'project_id', 'private_key', 'client_email') if not k.get(n)]
+    if missing and 'project_info' not in t:
+        stop('the text is not complete: %d characters in %d lines, missing: %s' % (len(raw), raw.count('\n'), ', '.join(missing)))
+    if 'project_info' in t: k = {'project_info': 1}
 if not isinstance(k, dict): stop('this is not a Firebase key file')
 if 'project_info' in k: stop('this is google-services.json (for the app); the server needs the service account key')
 if k.get('type') != 'service_account' or not all(isinstance(k.get(x), str) and k[x] for x in ('project_id', 'client_email', 'private_key')):
@@ -57,6 +72,7 @@ try: ok = 'access_token' in json.load(urllib.request.urlopen(sys.argv[2], body, 
 except urllib.error.HTTPError as e: stop('Google refused this key (%d)' % e.code)
 except Exception: stop('Google could not be reached')
 if not ok: stop('Google gave no access')
+json.dump(k, open(sys.argv[1], 'w'), indent=2)
 print('key checked with Google: ok, project ' + k['project_id'])
 PYEOF
 )
