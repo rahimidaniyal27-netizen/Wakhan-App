@@ -11,7 +11,8 @@ Rebuilding in this order was checked to give the tested tree (222 of 222 tests).
 
 - Outage guard: far fewer requests while the server is down.
 - Android: camera and location permissions; look of push notifications.
-- YouTube: visible player, unplayable songs are skipped, no «error 2».
+- YouTube in Music: sound only again (owner, 2026-12-27), keeps playing when the player page is shrunk; unplayable songs are skipped.
+- Room player: no «error 2» from an empty player, and one song's error no longer locks the next song.
 - Room capsule on the right in every language; reading direction of wallet, shop, subscription, settings, profile.
 - Rooms are called «اتاق» everywhere; «همه» is «All» in English; login page texts no longer overlap.
 - Google button on iPhone follows the server flag for the platform.
