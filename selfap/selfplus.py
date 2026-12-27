@@ -394,6 +394,10 @@ class Plus:
         rem = parse_rem(ev.raw_text or "")
         if rem:
             err = self.st.rem_add(*rem)
+            if saved and not err and (self.st.val("wait") or {}).get("what") == "rem":      # it was the answer to the panel's question
+                self.st.set_val("wait", None)
+                await self.open_panel(ev, "rem")
+                return True
             await self.tell(ev, saved, "❌ " + err if err else "✅ یادآور ثبت شد: %s" % esc(rem_name({"dow": rem[0], "hm": rem[1], "body": rem[2][:200]})))
             return True
         mt = CLOUD_DEL_RX.match(t)
@@ -557,7 +561,7 @@ class Plus:
         try:
             if r is None or not (getattr(r, "voice", None) or getattr(r, "video_note", None)):
                 return await self.tell(ev, saved, "❌ روی یک ویس ریپلای کن و بنویس: <code>سلف متن</code>")
-            if not self.keep_ok(r) or (ev.is_private and not saved and await self.protected(ev.chat_id)):
+            if not self.keep_ok(r) or (await self.protected(ev.chat_id) if ev.is_private and not saved else getattr(await ev.get_chat(), "noforwards", False)):
                 return await self.tell(ev, saved, "❌ این پیام محافظت‌شده یا زمان‌دار است.")
             peer = await ev.get_input_chat()
             for _ in range(10):

@@ -1569,3 +1569,36 @@ def test_unanswered_block_read_speech(n):
     assert len(reqs) == 3 and "سلام &lt;x&gt;" in n.q.get_nowait()[0]
     mine(n, "سلف متن", reply=Msg("", voice=1, noforwards=True))
     assert "محافظت‌شده" in n.q.get_nowait()[0] and len(reqs) == 3
+    m = Msg("سلف متن", mid=100, out=True)
+    e = Ev(m, uid=-1005)
+    e.is_reply, e.replied, e.is_private, e.u = True, Msg("", voice=1), False, NS(title="g", noforwards=True)
+    go(n.on_out(e))
+    assert "محافظت‌شده" in n.q.get_nowait()[0] and len(reqs) == 3
+
+
+def test_a_card_is_not_lost_because_of_an_emoji(b):
+    b.st.set_val("emoji", {"🗑": "11"})
+    ok = b.cl.send_message
+
+    async def send(to, text, **k):
+        if "tg-emoji" in text:
+            raise ValueError
+        await ok(to, text)
+    b.cl.send_message = send
+    b.put("🗑 x")
+
+    async def f():
+        t = asyncio.create_task(b.sender())
+        await b.q.join()
+        t.cancel()
+    asyncio.run(f())
+    assert b.cl.sent == [("me", "🗑 x")]
+
+
+def test_reminder_as_an_answer_to_the_panel(sb):
+    ask(sb, "rem")
+    cmd(sb, "هر جمعه 18:30 مادر")
+    assert len(sb.st.rem_all()) == 1 and S.waiting(sb.st) is None
+    ask(sb, "rem")
+    cmd(sb, "8:00 دوا")
+    assert len(sb.st.rem_all()) == 2 and S.waiting(sb.st) is None

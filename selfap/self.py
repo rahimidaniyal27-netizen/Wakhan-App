@@ -487,19 +487,28 @@ class Self(X.Plus):
         except asyncio.QueueFull:
             LOG.warning("queue full")
 
+    async def post(self, text, file):
+        if file and Path(file).exists():
+            if len(re.sub(r"<[^>]+>", "", text)) <= 1000:
+                await self.cl.send_file("me", file, caption=text, parse_mode="html")
+            else:
+                await self.cl.send_message("me", text, parse_mode="html", link_preview=False)
+                await self.cl.send_file("me", file)
+        else:
+            await self.cl.send_message("me", text, parse_mode="html", link_preview=False)
+
     async def sender(self):
         while True:
             text, file = await self.q.get()
-            text = X.emo(text, self.st.val("emoji") if self.st.conf()["p_pack"] else None)       # his own pack, where Telegram has made it
             try:
-                if file and Path(file).exists():
-                    if len(re.sub(r"<[^>]+>", "", text)) <= 1000:
-                        await self.cl.send_file("me", file, caption=text, parse_mode="html")
-                    else:
-                        await self.cl.send_message("me", text, parse_mode="html", link_preview=False)
-                        await self.cl.send_file("me", file)
-                else:
-                    await self.cl.send_message("me", text, parse_mode="html", link_preview=False)
+                own = X.emo(text, self.st.val("emoji") if self.st.conf()["p_pack"] else None)       # his own pack, where Telegram has made it
+                try:
+                    await self.post(own, file)
+                except Exception as e:
+                    if own == text or getattr(e, "seconds", None):
+                        raise
+                    LOG.warning("send with own emoji: %s", type(e).__name__)
+                    await self.post(text, file)                 # a kept message is never lost because of an emoji
             except Exception as e:
                 LOG.warning("send: %s", type(e).__name__)
             finally:
