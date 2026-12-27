@@ -25,6 +25,27 @@ index 1c2bd11..c0450f2 100644
      <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
      <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
  
+diff --git a/src/auth-view.mjs b/src/auth-view.mjs
+index bfa1e7a..7d0a4f2 100644
+--- a/src/auth-view.mjs
++++ b/src/auth-view.mjs
+@@ -28,13 +28,13 @@ body.native87-auth:has(.wk2a-hero),#native87-root.native87-welcome:has(.wk2a-her
+ .wk2a-btn.is-google{background:#FFFFFF;color:#12161C;border-color:var(--a-line)}
+ .wk2a-btn.is-apple{background:#000;color:#FFF;border-color:#000}
+ .wk2a-btn.is-email{background:transparent;color:var(--a-tx)}
+-.wk2a-btn[aria-disabled=true]{opacity:.5}
+-.wk2a-btn .st{position:absolute;inset-inline-end:14px;font-size:11px;font-weight:600;opacity:.8}
++.wk2a-btn[aria-disabled=true]{opacity:.5;flex-direction:column;gap:0;line-height:1.35}
++.wk2a-btn .st{font-size:11px;font-weight:600;opacity:.8}
+ .wk2a-or{display:flex;align-items:center;gap:12px;margin:2px 0;color:var(--a-tx2);font-size:13px}
+ .wk2a-or:before,.wk2a-or:after{content:"";flex:1;height:1px;background:var(--a-line)}
+ #native87-root:has(.wk2a-hero) .native87-error{min-height:20px;margin:10px 0 0;text-align:center;font-size:13.5px}
+ .wk-auth-switch{border:0;background:transparent;color:var(--a-ac);font:inherit;font-weight:700;padding:8px 12px;cursor:pointer}
+-.wk2a-foot{margin:14px 0 4px!important;text-align:center;font-size:12.5px!important;line-height:1.7;color:var(--a-tx2)!important}
++.wk2a-foot{margin:14px auto 4px!important;text-align:center;font-size:12.5px!important;line-height:1.7;color:var(--a-tx2)!important}
+ #native87-root:has(.wk2a-hero) .wk-legal{margin:0!important;text-align:center;font-size:13px}
+ #native87-root:has(.wk2a-hero) .wk-legal a{color:var(--a-ac)!important;font-weight:700;text-decoration:none}`;
+ /* WAKHAN 2.0 flow screens (e-mail, code, waiting for Google/Facebook, name, sign-up form): same colours as the welcome
 diff --git a/src/direction-fixes.css b/src/direction-fixes.css
 new file mode 100644
 index 0000000..7b3226a
@@ -215,6 +236,18 @@ index 3b098bf..c0862d9 100644
    if(response.status===401){let value;try{value=await response.clone().json()}catch{}
     if(value?.err==='auth'&&this.session===owner){this.session=null;await this.store.remove('session');globalThis.window?.dispatchEvent(new Event('wakhan-auth-required'))}
    }
+diff --git a/src/sharing.mjs b/src/sharing.mjs
+index 4b879a0..935de37 100644
+--- a/src/sharing.mjs
++++ b/src/sharing.mjs
+@@ -5,6 +5,6 @@ export function installSharing({origin}){
+   }catch(error){if(error?.name!=='AbortError')window.WakhanNative?.showAlert(text)}
+  }
+  const app=()=>share(origin+'/');
+- const room=code=>{if(!/^[A-Za-z0-9_-]{3,40}$/.test(String(code)))return;return share('Wakhan\n'+(document.documentElement.lang==='en'?'Hall code: ':'کد دنج: ')+code+'\n'+origin+'/')};
++ const room=code=>{if(!/^[A-Za-z0-9_-]{3,40}$/.test(String(code)))return;return share('Wakhan\n'+(document.documentElement.lang==='en'?'Room code: ':'کد اتاق: ')+code+'\n'+origin+'/')};
+  window.WakhanSharing={app,room};return window.WakhanSharing;
+ }
 diff --git a/src/sign-in.mjs b/src/sign-in.mjs
 index dfe16fe..3641dd3 100644
 --- a/src/sign-in.mjs

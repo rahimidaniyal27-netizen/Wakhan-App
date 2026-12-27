@@ -5,6 +5,7 @@ Order, inside the extracted `Wakhan-0.2.86-source.zip`:
 1. `git apply -p2 unified-look-0286.patch` (branch `claude/project-thread-q6o9hu`, commit 9f7170a)
 2. `git apply scan-fixes-0286.patch`
 3. `python3 shell-edits.py` (shell edits, manifest and shell sha256)
+4. `python3 i18n-edits.py` (wording in the translation files)
 
 Rebuilding in this order was checked to give the tested tree (222 of 222 tests). No version bump is included.
 
@@ -12,6 +13,7 @@ Rebuilding in this order was checked to give the tested tree (222 of 222 tests).
 - Android: camera and location permissions; look of push notifications.
 - YouTube: visible player, unplayable songs are skipped, no «error 2».
 - Room capsule on the right in every language; reading direction of wallet, shop, subscription, settings, profile.
+- Rooms are called «اتاق» everywhere; «همه» is «All» in English; login page texts no longer overlap.
 - Google button on iPhone follows the server flag for the platform.
 
 Android push also needs `android/app/google-services.json` (package `app.wakhan.music`) at build time, and
