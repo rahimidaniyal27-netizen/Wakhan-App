@@ -505,7 +505,7 @@ def panel(tmp_path):
     from aiogram import Bot, Dispatcher
     from aiogram.client.session.base import BaseSession
     from aiogram.types import Message, MessageId, Update
-    out, mid = [], [1000]
+    out, mid, bad = [], [1000], []
 
     class Sess(BaseSession):
         async def close(self):
@@ -514,6 +514,8 @@ def panel(tmp_path):
         async def make_request(self, bot, method, timeout=None):
             out.append(method)
             mid[0] += 1
+            if bad and "icon_custom_emoji_id" in repr(method):
+                raise bad[0](method=method, message="DOCUMENT_INVALID")
             name = type(method).__name__
             if name == "SendMessage":
                 return Message.model_validate({"message_id": mid[0], "date": 1, "chat": {"id": 1, "type": "private"}, "text": "x"})
@@ -542,7 +544,7 @@ def panel(tmp_path):
             await dp.feed_update(bot, Update.model_validate({"update_id": n[0], **body}, context={"bot": bot}))
         asyncio.run(f())
         return list(out)
-    return NS(db=db, mid=mid, tap=lambda d, **k: feed("tap", d, **k), say=lambda t, **k: feed("say", t, **k), query=lambda t, **k: feed("query", t, **k))
+    return NS(db=db, mid=mid, fail=bad.append, tap=lambda d, **k: feed("tap", d, **k), say=lambda t, **k: feed("say", t, **k), query=lambda t, **k: feed("query", t, **k))
 
 
 def buttons(m):
@@ -556,6 +558,7 @@ def test_every_button_of_every_page_works(panel, monkeypatch):
     panel.db.add(1, 77, "Neu", "x", "", 1)
     panel.db.short_add("ادرس", "کابل")
     panel.db.cloud_add("logo", 5)
+    panel.db.rem_add(-1, "08:00", "<b>")
     panel.db.set_val("logins", [{"h": "0", "n": "self", "p": "DE", "t": 1, "me": True}, {"h": "-9223372036854775807", "n": "<x>", "p": "NL", "t": 1, "me": False}])
     panel.db.tally("in", 77, "<b>")
     panel.db.update(lambda s: s.update(react={"8": "R"}, words=["x<y"], autotr={"-1009": "de|گروپ"}))
@@ -575,7 +578,7 @@ def test_every_button_of_every_page_works(panel, monkeypatch):
                 assert m.inline_message_id == "i" and len(m.text) < 4096
                 todo += [x.callback_data for x in buttons(m)]
                 assert all(len(x.callback_data.encode()) <= 64 for x in buttons(m))
-    assert {"v:" + x for x in B.SECTIONS} == {"v:" + x for x in B.ICON} and {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"v:@" + x for x in B.GROUPS} | {"t:" + x for x in B.GROUP_OF if B.SECTIONS[x][1]} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0", "dcloud:1:0", "dreact:8:0", "dautotr:-1009:0", "r:", "n:", "c:kill:-9223372036854775807", "k:-9223372036854775807"} | {"l:%s:0" % x for x in B.LISTS if B.SECTIONS[x][1]} <= seen
+    assert {"v:" + x for x in B.SECTIONS} == {"v:" + x for x in B.ICON} and {"v:" + x for x in B.SECTIONS} | {"g:" + x for x in B.GUIDE} | {"a:" + x for x in B.ASK} | {"v:@" + x for x in B.GROUPS} | {"t:" + x for x in B.GROUP_OF if B.SECTIONS[x][1]} | {"x:off", "x:on", "dskip:5:0", "dsilent:6:0", "dshort:1:0", "dcloud:1:0", "dreact:8:0", "dautotr:-1009:0", "r:", "n:", "b:", "drem:1:0", "c:kill:-9223372036854775807", "k:-9223372036854775807"} | {"l:%s:0" % x for x in B.LISTS if B.SECTIONS[x][1]} <= seen
     assert any(d.startswith("dwords:") for d in seen)
     assert any(d.startswith("dk:") for d in seen) and any(d.startswith("ap:") for d in seen)
     assert not panel.db.kw_all()
@@ -1226,7 +1229,7 @@ def test_the_panel_is_tidy(panel):
     assert len(rows) <= 7 and [len(r) for r in rows] == [2] * (len(rows) - 2) + [1, 1]
     for g in B.GROUPS:
         rows = panel.tap("v:@" + g)[0].reply_markup.inline_keyboard
-        assert [len(r) for r in rows] == [2] * (len(rows) - 1) + [1] and len(rows) <= 6
+        assert [len(r) for r in rows] == [2] * (len(rows) - 1) + [1] and len(rows) <= 7
         for x in B.GROUPS[g][2]:
             back = panel.tap("v:" + x)[0].reply_markup.inline_keyboard[-1]
             assert [b.callback_data for b in back] == ["v:@" + g]
@@ -1356,3 +1359,213 @@ def test_account_numbers(n):
     m = mine(n, "سلف آمار")
     out = " ".join(map(str, m[0].edited)) + " ".join(str(x) for x in list(n.q._queue)) + str(n.cl.sent) + str(m)
     assert "نخوانده: 2" in out and "گروپ: 1" in out
+
+
+# ---- rev 9 ----
+def test_every_part_is_explained(panel):
+    assert set(B.BRIEF) == set(B.GROUP_OF) and {x for x, (_, key, _) in B.SECTIONS.items() if key} <= set(B.TRY)
+    for g, (_, _, secs) in B.GROUPS.items():
+        text = panel.tap("v:@" + g)[0].text
+        assert all(B.BRIEF[x] in text for x in secs)
+    assert "امتحان کن" in panel.tap("v:away")[0].text
+    r = panel.tap("t:login")[-1]
+    assert r.show_alert and B.BRIEF["login"] in r.text
+    assert not panel.tap("t:login")[-1].show_alert                    # switching off needs no lesson
+    assert "هنوز کلمه‌ای نیست" in panel.tap("t:words")[-1].text
+
+
+@pytest.mark.parametrize("t,r", [("هر روز 8:00 دوا", (-1, "08:00", "دوا")), ("سلف هر جمعه ساعت 18:30 مادر\nزنگ", (4, "18:30", "مادر\nزنگ")), ("هر سه‌شنبه ۷:۰۵ x", (1, "07:05", "x")),
+                                 ("هر شنبه 7:05 x", (5, "07:05", "x")), ("هر یک شنبه 7:05 x", (6, "07:05", "x")), ("هر روز 25:00 x", None), ("هر روز خوبی", None)])
+def test_parse_reminder(t, r):
+    assert S.X.parse_rem(t) == r
+
+
+def berlin(*a):
+    from zoneinfo import ZoneInfo
+    return datetime.datetime(*a, tzinfo=ZoneInfo("Europe/Berlin")).timestamp()
+
+
+def test_reminder_every_day_once(n, now):
+    now.v = berlin(2026, 12, 28, 7, 0)                                 # a Monday
+    assert "هر روز 08:00" in cmd(n, "هر روز 8:00 دوا <b>") and "هر جمعه" in cmd(n, "سلف هر جمعه 7:30 x")
+    n.reminders()
+    assert n.q.empty()
+    now.v = berlin(2026, 12, 28, 8, 1)
+    n.reminders()
+    n.reminders()
+    assert "دوا &lt;b&gt;" in n.q.get_nowait()[0] and n.q.empty()
+    assert S.apply_text(n.st, "rem", "6:00 y") == "" and S.apply_text(n.st, "rem", "xx") and S.apply_text(n.st, "rem", "هر شنبه 6:00 z") == ""
+    n.reminders()
+    assert n.q.empty()                                                 # 6:00 is over today: tomorrow
+    now.v = berlin(2027, 1, 1, 12, 0)                                  # Friday, 4 hours late
+    n.reminders()
+    assert n.q.empty()
+
+
+def test_several_bios_take_turns(b, now):
+    assert "ذخیره" in cmd(b, "بیو = A || B {ساعت}") and "70" in cmd(b, "بیو = a || " + "x" * 71)
+    s = {**b.st.conf(), "bio_on": 1, "bio_hours": 1}
+    got_ = {S.profile_want(s, {}, now.v + 3600 * i)["bio"][0] for i in range(2)}
+    assert got_ == {"A", "B"}
+
+
+def test_secretary_only_when_offline(n, now):
+    kind = ["UserStatusOnline"]
+
+    class C(Net):
+        async def __call__(self, r):
+            return [NS(status=type(kind[0], (), {})())]
+    n.cl = C()
+    on(n, away=1, away_off=1)
+    assert got(n, "a")[1] == []
+    now.v += 31
+    kind[0] = "UserStatusOffline"
+    assert len(got(n, "b")[1]) == 1
+
+
+def test_shortcut_inside_a_sentence(n):
+    n.st.short_add("ادرس", "کابل")
+    assert mine(n, "بیا به /ادرس/ زود")[0].edited == ["بیا به کابل زود"]
+    for t in ("https://a.b/ادرس/c", "/نیست/ x", "1/2/3"):
+        assert mine(n, t)[0].edited == []
+
+
+def test_backup_and_back(n, tmp_path):
+    n.st.short_add("ادرس", "کابل")
+    n.st.kw_add("سلام", "any", "text", "خوبی", "")
+    n.st.rem_add(4, "18:30", "x")
+    on(n, clock=1, words=["a"], night="0-8")
+    raw = n.st.dump(S.DEFAULTS)
+    st = S.Store(tmp_path / "new.db")
+    assert st.restore(raw, S.DEFAULTS) and st.conf()["clock"] == 1 and st.conf()["night"] == "0-8" and st.short_get("ادرس") == "کابل" and st.kw_all()[0]["mode"] == "any"
+    assert st.restore(raw, S.DEFAULTS) and len(st.rem_all()) == 1
+    before = st.conf()
+    for bad in (b"x", b"[]", b'{"app":"afghan-self"}', raw.replace(b'"a"', b"5", 1), raw.replace(b'"18:30"', b"null").replace(b'"dow": 4', b'"dow": 40')):
+        assert st.restore(bad, S.DEFAULTS) is None and st.conf() == before
+    st.restore(raw.replace(b"0-8", b"1-2").replace(b'"clock": 1', b'"clock": "x"'), S.DEFAULTS)
+    assert st.conf()["night"] == "0-8" and st.conf()["clock"] == 1
+    n.st.set_val("job", {"k": "backup", "ts": time.time()})
+    go(n.jobs())
+    assert "پشتیبان" in n.cl.sent[-1][1] or n.cl.sent
+    assert n.jobs() is None
+
+
+def test_emoji_pack_in_texts_and_buttons():
+    ids = {"🛡": "11", "⚙": "12", "👤": "13"}
+    assert S.X.emo("🛡 a ⚙️ 👤\u200d💻", ids) == '<tg-emoji emoji-id="11">🛡</tg-emoji> a <tg-emoji emoji-id="12">⚙️</tg-emoji> 👤\u200d💻'
+    assert S.X.emo("🛡", None) == "🛡"
+    from telethon.extensions import html as H
+    assert H.parse(S.X.emo("🛡 <b>x</b>", {"🛡": "11"}))[1][0].document_id == 11
+    B.LOOK["color"] = 1
+    v = B.own_emoji(("🛡", B.kb([[B.btn("🛡 x", "1", "danger"), B.btn("⚙️ y", "2"), B.btn("❤", "3")]])), ids)
+    r = [b.model_dump(exclude_none=True) for b in v[1].inline_keyboard[0]]
+    assert [x["callback_data"] for x in r] == ["3", "2", "1"] and r[2]["icon_custom_emoji_id"] == "11" and r[2]["text"] == "x" and r[2]["style"] == "danger" and r[1]["text"] == "y" and r[0]["text"] == "❤"
+
+
+def test_panel_uses_the_pack_and_falls_back(panel):
+    from aiogram.exceptions import TelegramBadRequest
+    panel.db.set_val("emoji", {"🛡": "11"})
+    r = panel.tap("v:home")
+    assert "icon_custom_emoji_id" in r[0].reply_markup.model_dump_json()
+    panel.db.set_val("emoji_ok", 0)
+    assert "icon_custom_emoji_id" not in panel.tap("v:home")[0].reply_markup.model_dump_json()
+    assert "ایموجی اختصاصی" in panel.tap("v:look")[0].reply_markup.model_dump_json()
+    panel.tap("x:p_pack")
+    panel.tap("x:p_pack")
+    assert panel.db.val("emoji_ok") is None
+    panel.fail(TelegramBadRequest)
+    r = panel.tap("v:home")
+    assert len(r) == 3 and "🛡" in r[1].reply_markup.model_dump_json() and panel.db.val("emoji_ok") == 0
+    assert panel.query("panel home")[0].results
+
+
+def test_emoji_pack_is_made_once(tmp_path):
+    from aiogram.exceptions import TelegramBadRequest
+    db, made = S.Store(tmp_path / "e.db"), []
+
+    class Bot_:
+        async def get_sticker_set(self, name):
+            if not made:
+                raise TelegramBadRequest(method=None, message="STICKERSET_INVALID")
+            return NS(stickers=[NS(emoji=s.emoji_list[0] + "\ufe0f", custom_emoji_id=str(i)) for i, s in enumerate(made)])
+
+        async def create_new_sticker_set(self, **k):
+            assert k["sticker_type"] == "custom_emoji" and k["name"].endswith("_by_WakhanSelfBot") and k["user_id"] == ME and len(k["stickers"]) <= 50
+            made.extend(k["stickers"])
+    go(B.make_pack(Bot_(), db, ME, "WakhanSelfBot"))
+    ids = db.val("emoji")
+    used = {e for e in B.ICON.values()} | {v[1] for v in B.GROUPS.values()} | {"⚙️", "📖", "🛒", "🟢", "⚪️"}
+    assert {e.rstrip("\ufe0f") for e in used} <= set(ids) and "addemoji/afghanself_by_" in db.val("emoji_news")
+    n_ = len(made)
+    go(B.make_pack(Bot_(), db, ME, "WakhanSelfBot"))
+    assert len(made) == n_
+    import struct
+    import zipfile
+    z = zipfile.ZipFile(Path(B.__file__).with_name("emoji.zip"))
+    assert all(struct.unpack(">II", z.read(x)[16:24]) == (100, 100) for x in z.namelist())
+
+
+@pytest.mark.parametrize("icon,again", [(7, 0), (None, 1)])
+def test_panel_without_own_icons_is_opened_again(sb, icon, again):
+    sb.st.set_val("emoji", {"🛡": "11"})
+
+    async def get(to, ids):
+        return NS(reply_markup=NS(rows=[NS(buttons=[NS(text="محافظت", style=NS(icon=icon))])]))
+
+    async def rm(to, ids):
+        gone.extend(ids)
+    gone, sb.cl.get_messages, sb.cl.delete_messages = [], get, rm
+    assert asyncio.run(sb.no_own_emoji(NS(id=5))) == bool(again)
+    assert gone == [5] * again and sb.st.val("emoji_ok") == 1 - again
+    assert not asyncio.run(sb.no_own_emoji(NS(id=6)))                 # asked only once
+
+
+def test_money_and_weather(n):
+    asked = []
+
+    async def js(url, **k):
+        asked.append((url, k))
+        if "er-api" in url:
+            return {"rates": {"USD": 1, "EUR": 0.5, "AFN": 70}}
+        if "geocoding" in url:
+            return {"results": [{"latitude": 34.5, "longitude": 69.2, "name": "Kabul", "country": "AF"}]} if k["name"] == "Kabul" else {}
+        return {"current": {"temperature_2m": -1.6, "relative_humidity_2m": 40, "wind_speed_10m": 5.2, "weather_code": 71}, "daily": {"temperature_2m_max": [3.2], "temperature_2m_min": [-7.9]}}
+    n.get_json = js
+    assert "افغانی: 14,000.00" in mine(n, "سلف ارز 100 یورو")[0].edited[0] and "افغانی: 70.00" in mine(n, "سلف ارز")[0].edited[0] and len(asked) == 1
+    assert "نمی‌شناسم" in mine(n, "سلف ارز 5 سیب")[0].edited[0]
+    t = mine(n, "سلف هوا کابل")[0].edited[0]
+    assert "برف" in t and "-2 درجه" in t and "-8 تا 3" in t
+    assert "پیدا نشد" in mine(n, "سلف هوا xx")[0].edited[0]
+    assert mine(n, "هوا سرد است")[0].edited == [] and not S.is_command("هوا سرد است") and S.is_command("سلف هوا کابل")
+
+
+def test_unanswered_block_read_speech(n):
+    from telethon.tl.functions.contacts import BlockRequest
+    reqs = []
+
+    class C(Net):
+        async def __call__(self, r):
+            reqs.append(r)
+            return NS(pending=len(reqs) < 3, text="سلام <x>")
+
+        async def get_input_entity(self, i):
+            return i
+
+        async def iter_dialogs(self, limit):
+            for i, out, bot in ((8, False, False), (9, True, False), (10, False, True)):
+                yield NS(id=i, is_user=True, entity=NS(first_name="P%d" % i, bot=bot), message=NS(out=out, date=datetime.datetime.fromtimestamp(1)))
+    n.cl = C()
+    mine(n, "سلف بی‌جواب")
+    t = n.q.get_nowait()[0]
+    assert "1 نفر" in t and "P8" in t and "P9" not in t
+    mine(n, "سلف بلاک")
+    assert isinstance(reqs[0], BlockRequest) and "بلاک شد" in n.q.get_nowait()[0]
+    reqs.clear()
+    real, S.X.asyncio.sleep = asyncio.sleep, lambda s: real(0)
+    try:
+        mine(n, "سلف متن", reply=Msg("", voice=1))
+    finally:
+        asyncio.sleep = real
+    assert len(reqs) == 3 and "سلام &lt;x&gt;" in n.q.get_nowait()[0]
+    mine(n, "سلف متن", reply=Msg("", voice=1, noforwards=True))
+    assert "محافظت‌شده" in n.q.get_nowait()[0] and len(reqs) == 3

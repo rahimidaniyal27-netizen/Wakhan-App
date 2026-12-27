@@ -9,7 +9,9 @@ import logging
 import os
 import sys
 import time
+import zipfile
 import zlib
+from pathlib import Path
 
 import selfplus as X
 from self import FONTS, FORMATS, REV, STATE, SWITCHES, Store, fill_time, master, styled   # one source for settings and rules
@@ -26,12 +28,13 @@ PEOPLE = "شخص را از دکمه‌ها انتخاب کن.\nاگر نیست: 
 ASK = {"away": "متن تازهٔ منشی را همین‌جا بنویس. {نام} جای نام طرف می‌آید.",
        "kw": "پاسخ را همین‌جا این‌طور بنویس:\nسلام = سلام، خوبی؟\n\nاگر کلمه هرجای جمله بود:\nهرجا سلام = سلام، خوبی؟\n\nبرای چند جواب نوبتی، بین آن‌ها | بگذار.",
        "names": "نام‌ها را همین‌جا بنویس و با | جدا کن:\nاحمد | احمد جان",
-       "bio": "متن بیو را همین‌جا بنویس، تا 70 حرف.\n{ساعت} و {تاریخ} خودشان پر می‌شوند.",
-       "short": "میان‌بر را همین‌جا این‌طور بنویس:\nادرس = کابل، شهر نو، کوچهٔ 4\n\nبعد در هر چت فقط بنویس: ادرس",
+       "bio": "متن بیو را همین‌جا بنویس، تا 70 حرف.\n{ساعت} و {تاریخ} خودشان پر می‌شوند.\n\nبرای چند بیوی نوبتی، بین آن‌ها || بگذار:\nکابل {ساعت} || همیشه شکر",
+       "short": "میان‌بر را همین‌جا این‌طور بنویس:\nادرس = کابل، شهر نو، کوچهٔ 4\n\nبعد در هر چت فقط بنویس: ادرس\nیا میان جمله: بیا به /ادرس/",
        "hello": "متن پیام اول را همین‌جا بنویس. {نام} جای نام طرف می‌آید.",
        "words": "کلمه‌ها را همین‌جا بنویس و با | جدا کن:\nرحیمی | واخان\n\nتا 30 کلمه.",
        "react": PEOPLE,
        "sign": "امضایت را همین‌جا بنویس، تا 100 حرف.",
+       "rem": "یادآور را همین‌جا این‌طور بنویس:\n8:00 دوا بخور\n\nیا هفته‌ای یک بار:\nهر جمعه 18:30 به مادر زنگ بزن\n\nساعت آلمان.",
        "skip": PEOPLE, "silent": PEOPLE}
 SHOP = "<b>AFGHAN SELF</b>\nسلف برای حساب تلگرام خودت. یکی را انتخاب کن:"
 SHOP_BUY = "<b>خرید سلف</b>\nقیمت و روش پرداخت را پشتیبانی برایت می‌نویسد. با دکمهٔ پایین، درخواستت به پشتیبانی می‌رسد."
@@ -55,7 +58,7 @@ SECTIONS = {
     "clock": ("ساعت در نام", "clock", "ساعت را پشت نام خانوادگی‌ات نشان می‌دهد. با خاموش کردن، نام خودت برمی‌گردد. کمتر از 5 دقیقه نیست تا حسابت محدود نشود."),
     "names": ("نام چرخشی", "names_on", "نام کوچکت نوبتی بین نام‌هایی که نوشتی عوض می‌شود. با خاموش کردن، نام خودت برمی‌گردد."),
     "bio": ("بیو", "bio_on", "بیوی تو با این متن پر می‌شود. با خاموش کردن، بیوی خودت برمی‌گردد."),
-    "short": ("میان‌بر", None, "در هر چت کلمهٔ کوتاه را بنویس؛ همان پیام به متن کامل تبدیل می‌شود."),
+    "short": ("میان‌بر", None, "در هر چت کلمهٔ کوتاه را بنویس؛ همان پیام به متن کامل تبدیل می‌شود. میان جمله این‌طور بنویس: بیا به /ادرس/"),
     "fmt": ("قالب متن", "fmt_on", "پیام‌هایی که خودت می‌نویسی با این قالب نشان داده می‌شود. تلگرام کنارشان «ویرایش‌شده» می‌نویسد. پیام به ربات‌ها و پیام لینک‌دار عوض نمی‌شود."),
     "sign": ("امضا", "sign_on", "زیر پیام‌هایی که خودت می‌نویسی اضافه می‌شود. تلگرام کنارشان «ویرایش‌شده» می‌نویسد."),
     "lock": ("قفل پیوی", "lock_on", "نوع پیامی که قفل کنی، وقتی به پیوی‌ات بیاید فقط از پیش تو پاک می‌شود. افراد «استثنا» آزاد هستند."),
@@ -71,17 +74,82 @@ SECTIONS = {
                "در همان چت بنویس: <code>سلف ترجمه خودکار آلمانی</code>\nپایان: <code>سلف ترجمه خودکار خاموش</code>"),
     "report": ("گزارش روزانه", "report_on", "هر شب بعد از ساعت 22: چند پیام رسید، از چند نفر، چند تا پاک یا ویرایش شد و چه کسانی بیشتر نوشتند."),
     "login": ("نگهبان ورود", "login_on", "هر 10 دقیقه دستگاه‌های واردشده به حسابت را می‌بیند. اگر دستگاه تازه‌ای وارد شود، فوری به «ذخیره‌شده‌ها» خبر می‌آید."),
-    "tools": ("ابزارها", None, "هر دستور را با «سلف» در هر چت بنویس. روی دستور بزن تا کاپی شود."),
+    "rem": ("یادآور تکراری", None, "سر ساعت در «ذخیره‌شده‌ها» یادت می‌آورد: هر روز یا یک روز هفته. ساعت آلمان."),
+    "backup": ("پشتیبان", None, "فایل در «ذخیره‌شده‌ها» می‌آید: تنظیمات، پاسخ‌ها، میان‌برها و یادآورها. پیام دیگران در آن نیست، ولی نام افراد فهرست‌ها هست.\nبرگرداندن: روی فایل ریپلای کن و بنویس <code>سلف بازیابی</code>"),
+    "info": ("ارز و هوا", None, "در هر چت بنویس؛ پیامت به جواب تبدیل می‌شود. فقط نام شهر یا نام پول به سایت می‌رود."),
+    "fun": ("سرگرمی", None, "در هر چت بنویس. روی دستور بزن تا کاپی شود."),
+    "tools": ("دستورهای چت", None, "هر دستور را با «سلف» در هر چت بنویس. روی دستور بزن تا کاپی شود."),
     "look": ("تنظیمات پنل", None, "شکل همین پنل را انتخاب کن."),
     "skip": ("استثنا", None, "افراد معاف: پیامشان نگه داشته نمی‌شود و منشی نمی‌گیرند."),
     "silent": ("سکوت", None, "پیام تازهٔ این افراد فقط از پیش تو پاک می‌شود؛ طرف خبر نمی‌شود."),
     "mem": ("حافظه", None, "پیام‌های پیوی چند روز اینجا می‌مانند تا اگر پاک شدند نشانت داده شوند؛ بعد خودشان پاک می‌شوند."),
 }
-TOOLS = ("<code>سلف حذف 10</code>\nپیام‌های آخر خودت پاک می‌شود\n\n<code>سلف زمان‌دار 30 دقیقه سلام</code>\nمتن بعداً فرستاده می‌شود\n\n"
-         "<code>سلف یادآوری 2 ساعت زنگ بزن</code>\nدر «ذخیره‌شده‌ها» یادت می‌آورد\n\n<code>سلف ترجمه آلمانی</code> (با ریپلای)\n<code>سلف اطلاعات</code> (با ریپلای)\n\n"
-         "<code>سلف تایپ دوستت دارم</code>\nحرف به حرف نوشته می‌شود\n\n<code>سلف حساب 12*5+3</code>\n<code>سلف فونت 3 Wakhan</code>\n<code>سلف تاریخ</code>\n"
-         "<code>سلف قلب</code> · <code>سلف ماه</code> · <code>سلف بارگیری</code>\n<code>سلف تاس</code> · <code>سلف دارت</code> · <code>سلف فوتبال</code> · <code>سلف بسکتبال</code> · <code>سلف بولینگ</code> · <code>سلف شانس</code>\n\n"
-         "<code>سلف پینگ</code>\n<code>سلف گزارش</code>\n<code>سلف آمار</code>")
+# section -> one line for the table of its group and for the pop-up after switching on
+BRIEF = {
+    "del": "پیامی که طرف در پیوی پاک کند، برایت در «ذخیره‌شده‌ها» می‌ماند.",
+    "edit": "اگر طرف پیامش را عوض کند، متن قبلی و تازه را می‌بینی.",
+    "login": "اگر دستگاه تازه‌ای وارد حسابت شود، فوری خبر می‌شوی.",
+    "mem": "پیام‌هایی که برای «ضد حذف» نگه داشته شده.",
+    "away": "وقتی نیستی، به هر کس یک بار جواب خودکار می‌دهد.",
+    "night": "منشی را هر شب خودش روشن و صبح خاموش می‌کند.",
+    "kw": "به کلمه‌هایی که تو تعیین کنی، جواب آماده می‌دهد.",
+    "hello": "به ناآشنایی که بار اول پیام می‌دهد، خوش‌آمد می‌گوید.",
+    "lock": "عکس، لینک یا فایلی را که قفل کنی، از پیوی‌ات پاک می‌کند.",
+    "react": "به پیام کسانی که انتخاب کنی، خودکار ❤ یا 👍 می‌دهد.",
+    "read": "پیام پیوی را همان لحظه «خوانده‌شده» می‌کند.",
+    "act": "وقتی کسی پیام بدهد، «در حال نوشتن» از تو می‌بیند.",
+    "ment": "اگر در گروپی صدایت کنند، پیام و لینکش برایت می‌آید.",
+    "words": "اگر در گروپ‌هایت کلمهٔ دلخواهت بیاید، خبر می‌شوی.",
+    "clock": "ساعت زنده را پشت نامت نشان می‌دهد.",
+    "names": "نامت را نوبتی بین چند نام عوض می‌کند.",
+    "bio": "بیویت را با ساعت و تاریخ زنده، یا چند متن نوبتی، پر می‌کند.",
+    "fmt": "نوشته‌هایت را خودکار ضخیم، کج یا پنهان می‌کند.",
+    "sign": "زیر پیام‌هایت امضایت را می‌گذارد.",
+    "autotr": "هر چه بنویسی، به زبان آن چت تبدیل می‌شود.",
+    "short": "یک کلمهٔ کوتاه می‌نویسی، متن درازش می‌آید.",
+    "cloud": "عکس، ویس یا فایل آماده را با یک نام می‌فرستی.",
+    "skip": "سلف به این افراد کاری ندارد.",
+    "silent": "پیام این افراد از پیش تو پاک می‌شود، بی خبر آن‌ها.",
+    "tools": "حذف پیام‌هایت، ترجمه، ویس به متن، پیام زمان‌دار و بیشتر.",
+    "info": "نرخ ارز، هوای شهرها، تاریخ و حساب.",
+    "fun": "انیمیشن قلب، تاس، فوتبال و فونت زیبا.",
+    "rem": "هر روز یا هر هفته سر ساعت یادت می‌آورد.",
+    "report": "هر شب می‌گوید چند پیام آمد و چه کسی بیشتر نوشت.",
+    "backup": "از تنظیمات یک فایل می‌سازد تا گم نشود.",
+}
+# section -> how he can see it work
+TRY = {
+    "del": "از یک نفر بخواه پیامی بفرستد و برای هر دو پاکش کند.",
+    "edit": "از یک نفر بخواه پیامی بفرستد و ویرایشش کند.",
+    "login": "«تازه کردن» را بزن؛ دستگاه‌هایت پایین می‌آید.",
+    "away": "روشنش کن و از یک حساب دیگر پیام بده. اگر در همان چت تازه نوشته‌ای، جواب نمی‌دهد.",
+    "night": "ساعت شبت را انتخاب کن. صبح گزارش می‌آید.",
+    "kw": "بساز: سلام = سلام، خوبی؟ بعد از حساب دیگر بنویس: سلام",
+    "hello": "کسی که شماره‌اش را نداری، بار اول پیام بدهد.",
+    "lock": "«لینک» را قفل کن؛ ناآشنایی که لینک بفرستد، پیامش می‌رود.",
+    "react": "از «افراد» یک نفر را انتخاب کن؛ پیام بعدی‌اش واکنش می‌گیرد.",
+    "read": "از حساب دیگر پیام بده؛ دو تیک همان لحظه می‌آید.",
+    "act": "از حساب دیگر پیام بده و بالای چت را ببین.",
+    "ment": "در یک گروپ کسی به پیامت جواب بدهد.",
+    "words": "نامت را اضافه کن؛ کسی در گروپ بنویسدش.",
+    "clock": "روشن کن و یک دقیقه بعد پروفایلت را ببین.",
+    "names": "دست‌کم دو نام بنویس، بعد روشن کن.",
+    "bio": "بنویس: کابل {ساعت} و روشن کن.",
+    "fmt": "روشن کن و در یک پیوی چیزی بنویس.",
+    "sign": "امضا بنویس، روشن کن و در یک پیوی چیزی بنویس.",
+    "autotr": "در یک چت بنویس: سلف ترجمه خودکار آلمانی",
+    "report": "«گزارش همین حالا» را بزن.",
+}
+TOOLS = ("<code>سلف حذف 10</code>\n10 پیام آخر خودت برای هر دو طرف پاک می‌شود\n\n<code>سلف زمان‌دار 30 دقیقه سلام</code>\nمتن بعداً خودش فرستاده می‌شود\n\n"
+         "<code>سلف یادآوری 2 ساعت زنگ بزن</code>\nدر «ذخیره‌شده‌ها» یادت می‌آورد\n\n<code>سلف بی‌جواب</code>\nکسانی که منتظر جواب تو هستند\n\n"
+         "<code>سلف خواندن</code>\nهمهٔ پیام‌های آن چت خوانده می‌شود\n\n<code>سلف تایپ دوستت دارم</code>\nحرف به حرف نوشته می‌شود\n\n"
+         "<b>با ریپلای روی یک پیام:</b>\n<code>ذخیره</code> پیام را نگه می‌دارد\n<code>سلف ترجمه آلمانی</code> ترجمه می‌کند\n<code>سلف متن</code> ویس را به نوشته تبدیل می‌کند (پریمیوم)\n"
+         "<code>سلف اطلاعات</code> عدد و یوزرنیم شخص\n<code>سلف بلاک</code> و <code>سلف رفع بلاک</code>")
+INFO = ("<code>سلف ارز</code>\nنرخ دالر به افغانی، یورو و دیگر پول‌ها\n\n<code>سلف ارز 100 یورو</code>\n100 یورو چند افغانی است\n\n<code>سلف هوا کابل</code>\nهوای همین لحظهٔ شهر\n\n"
+        "<code>سلف تاریخ</code>\nتاریخ شمسی و ساعت کابل و آلمان\n\n<code>سلف حساب 12*5+3</code>\nماشین حساب\n\n<code>سلف آمار</code>\nچند پیوی، گروپ و کانال داری\n\n"
+        "<code>سلف گزارش</code>\nگزارش پیوی امروز\n\n<code>سلف پینگ</code>\nسلف بیدار است؟")
+FUN = ("<b>انیمیشن</b>\n<code>سلف قلب</code> · <code>سلف ماه</code> · <code>سلف بارگیری</code>\n\n<b>بازی</b>\n<code>سلف تاس</code> · <code>سلف دارت</code> · <code>سلف فوتبال</code>\n"
+       "<code>سلف بسکتبال</code> · <code>سلف بولینگ</code> · <code>سلف شانس</code>\n\n<b>فونت انگلیسی</b>\n<code>سلف فونت 3 Wakhan</code>\nشمارهٔ فونت از 1 تا 8 است.")
 GUIDE = {
     "prot": ("محافظت", "<code>ضد حذف روشن</code>\n<code>ضد حذف خاموش</code>\n<code>ضد ویرایش روشن</code>\n<code>ضد ویرایش خاموش</code>\n<code>پاک کردن حافظه</code>"),
     "away": ("منشی", "<code>منشی روشن</code>\n<code>منشی خاموش</code>\n<code>متن منشی = نوشتهٔ تو با {نام}</code>"),
@@ -97,13 +165,17 @@ GUIDE = {
              "<code>قالب روشن</code>\n<code>امضا = متن تو</code>\n<code>امضا روشن</code>"),
     "chat": ("پیوی و گروپ", "<code>قفل پیوی روشن</code>\n<code>منشی شب روشن</code>\n<code>پیام اول روشن</code>\n<code>پیام اول = سلام {نام}</code>\n<code>واکنش خودکار روشن</code>\n"
              "<code>تیک خودکار روشن</code>\n<code>اکشن روشن</code>\n<code>خبر منشن روشن</code>\n<code>کلمه‌یاب روشن</code>\n<code>گزارش روزانه روشن</code>\n<code>نگهبان ورود روشن</code>\n\nبرای خاموش کردن، به جای «روشن» بنویس «خاموش»."),
-    "tools": ("ابزارها", TOOLS),
+    "rem": ("یادآور و پشتیبان", "<code>سلف هر روز 8:00 دوا بخور</code>\n<code>سلف هر جمعه 18:30 به مادر زنگ بزن</code>\nسر ساعت آلمان در «ذخیره‌شده‌ها» یادت می‌آورد.\n\n<code>سلف پشتیبان</code>\nفایل تنظیمات می‌آید.\n\n"
+            "<code>سلف بازیابی</code>\nدر «ذخیره‌شده‌ها»، با ریپلای روی همان فایل."),
+    "tools": ("دستورهای چت", TOOLS),
+    "info": ("ارز و هوا", INFO),
+    "fun": ("سرگرمی", FUN),
     "self": ("سلف", "<code>پنل</code>\n<code>راهنما</code>\n<code>سلف روشن</code>\n<code>سلف خاموش</code>"),
 }
 RED, GREEN, BLUE = "danger", "success", "primary"
 ICON = {"del": "🗑", "edit": "✏️", "lock": "🔒", "mem": "💾", "away": "🤖", "night": "🌙", "kw": "💬", "hello": "👋", "react": "❤️", "read": "👀", "act": "🎬",
         "clock": "⏰", "names": "🔄", "bio": "📝", "ment": "🔔", "words": "🔎", "short": "⚡️", "cloud": "☁️", "fmt": "🎨", "sign": "✍️", "autotr": "🌐",
-        "report": "📊", "login": "🛡", "skip": "🕊", "silent": "🔇", "tools": "🧰", "look": "⚙️"}
+        "report": "📊", "login": "🛡", "skip": "🕊", "silent": "🔇", "tools": "🧰", "rem": "⏰", "backup": "📦", "info": "💱", "fun": "🎲", "look": "⚙️"}
 # the first page shows only these groups; every part stands in exactly one of them
 GROUPS = {
     "prot": ("محافظت", "🛡", ("del", "edit", "login", "mem")),
@@ -113,10 +185,10 @@ GROUPS = {
     "prof": ("پروفایل", "👤", ("clock", "names", "bio")),
     "text": ("نوشتن", "✍️", ("fmt", "sign", "autotr", "short", "cloud")),
     "people": ("افراد", "🕊", ("skip", "silent")),
-    "more": ("ابزارها", "🧰", ("tools", "report")),
+    "more": ("ابزارها", "🧰", ("tools", "info", "fun", "rem", "report", "backup")),
 }
 GROUP_OF = {sec: "@" + g for g, (_, _, secs) in GROUPS.items() for sec in secs}
-LISTS = ("kw", "skip", "silent", "short", "react", "words", "cloud", "autotr")
+LISTS = ("kw", "skip", "silent", "short", "react", "words", "cloud", "autotr", "rem")
 PERSONS = ("skip", "silent", "react")
 LOOK = {"icons": 1, "color": 1}
 
@@ -155,7 +227,7 @@ def home(s, db):
     look(s)
     icon = lambda e: e + " " if LOOK["icons"] else ""
     on, count = is_on(s), sum(bool(key and s[key]) for _, key, _ in SECTIONS.values())
-    return "<b>سلف افغان</b>\n\n<b>وضعیت:</b> %s\n<b>بخش‌های روشن:</b> %d\n<b>پیام در حافظه:</b> %d" % ("روشن" if on else "خاموش", count, db.count()), kb([
+    return "<b>سلف افغان</b>\n\n<b>وضعیت:</b> %s\n<b>بخش‌های روشن:</b> %d\n<b>پیام در حافظه:</b> %d" % ("🟢 روشن" if on else "⚪️ خاموش", count, db.count()), kb([
         *pairs([btn(icon(e) + title, "v:@" + g) for g, (title, e, _) in GROUPS.items()]),
         [btn(icon("⚙️") + "تنظیمات پنل", "v:look", BLUE), btn(icon("📖") + "راهنما", "g:", BLUE)],
         [btn("خاموش کردن سلف", "c:off", RED) if on else btn("روشن کردن سلف", "x:on", GREEN)],
@@ -172,17 +244,19 @@ def group(g, s, db):
         if key:
             state = btn("روشن" + ("" if LOOK["color"] else " ✓"), "t:" + sec, GREEN) if s[key] else btn("خاموش", "t:" + sec)
         else:
-            n = {"mem": db.count, "short": lambda: len(db.short_all()), "cloud": lambda: len(db.cloud_all())}.get(sec, lambda: len(s.get(sec) or ()))()
-            state = btn("دیدن" if sec == "tools" else "%d %s" % (n, "پیام" if sec == "mem" else "نفر" if sec in PERSONS else "مورد"), "v:" + sec)
+            n = {"mem": db.count, "short": lambda: len(db.short_all()), "cloud": lambda: len(db.cloud_all()), "rem": lambda: len(db.rem_all())}.get(sec, lambda: len(s.get(sec) or ()))()
+            state = btn("دیدن" if sec in ("tools", "info", "fun", "backup") else "%d %s" % (n, "پیام" if sec == "mem" else "نفر" if sec in PERSONS else "مورد"), "v:" + sec)
         rows.append([btn(name, "v:" + sec), state])
-    return "<b>%s%s</b>\n\nروی نام بزن تا تنظیماتش باز شود.%s" % (e + " " if LOOK["icons"] else "", title, "\nدکمهٔ چپ روشن و خاموش می‌کند." if any(SECTIONS[x][1] for x in secs) else ""), kb(
+    return "<b>%s%s</b>\n\n%s\n\n<i>%sروی نام بزن تا تنظیمات و توضیحش باز شود.</i>" % (
+        e + " " if LOOK["icons"] else "", title, "\n".join("<b>%s:</b> %s" % (SECTIONS[x][0], BRIEF[x]) for x in secs),
+        "دکمهٔ چپ روشن و خاموش می‌کند. " if any(SECTIONS[x][1] for x in secs) else ""), kb(
         rows + [[btn("بازگشت", "v:home", BLUE)]])
 
 
 def guide(which=""):
     if which in GUIDE:
         title, text = GUIDE[which]
-        return "<b>راهنمای %s</b>\n%s\n\n%s" % (title, "در هر چت کار می‌کند:" if which in ("save", "mine", "tools") else "این‌ها را در «ذخیره‌شده‌ها» بنویس:", text), kb([[btn("بازگشت", "g:", BLUE)]])
+        return "<b>راهنمای %s</b>\n%s\n\n%s" % (title, "در هر چت کار می‌کند:" if which in ("save", "mine", "tools", "info", "fun", "rem") else "این‌ها را در «ذخیره‌شده‌ها» بنویس:", text), kb([[btn("بازگشت", "g:", BLUE)]])
     return "<b>راهنمای دستورها</b>\nبخش مورد نظرت را انتخاب کن:", kb(pairs([btn(v[0], "g:" + k) for k, v in GUIDE.items()]) + [[btn("بازگشت", "v:home", BLUE)]])
 
 
@@ -203,7 +277,8 @@ def section(sec, s, db, now=None):
     elif sec == "away":
         more = "\n<b>متن:</b> " + esc(short(s["away_text"]))
         rows += [[btn("ویرایش متن", "a:away", BLUE)],
-                 [btn("هر نفر: %d دقیقه" % s["away_gap"], "x:gap"), btn("در حال نوشتن: " + ("روشن" if s["typing"] else "خاموش"), "x:typing")]]
+                 [btn("هر نفر: %d دقیقه" % s["away_gap"], "x:gap"), btn("در حال نوشتن: " + ("روشن" if s["typing"] else "خاموش"), "x:typing")],
+                 [btn("کی: " + ("فقط وقتی آنلاین نیستم" if s["away_off"] else "همیشه"), "x:awayoff")]]
     elif sec == "kw":
         more = "\n<b>پاسخ‌ها:</b> %d" % len(db.kw_all())
         rows += [[btn("افزودن پاسخ", "a:kw", BLUE), btn("فهرست پاسخ‌ها", "l:kw:0", BLUE)]]
@@ -213,8 +288,8 @@ def section(sec, s, db, now=None):
         more = "\n<b>نام‌ها:</b> " + (esc(short(" | ".join(s["names"]))) or "—")
         rows += [[btn("ویرایش نام‌ها", "a:names", BLUE)], [btn("هر نام: %d ساعت" % s["names_hours"], "x:hours")]]
     elif sec == "bio":
-        more = "\n<b>متن:</b> " + (esc(fill_time(s["bio"], s["font"], now or time.time())) or "—")
-        rows += [[btn("ویرایش بیو", "a:bio", BLUE)], [btn("فونت: " + styled("12:45", s["font"]), "x:font:bio")]]
+        more = "\n<b>متن:</b> " + (esc(fill_time(s["bio"], s["font"], now or time.time()).replace(" || ", "\n")) or "—")
+        rows += [[btn("ویرایش بیو", "a:bio", BLUE)], [btn("هر بیو: %d ساعت" % s["bio_hours"], "x:biohours"), btn("فونت: " + styled("12:45", s["font"]), "x:font:bio")]]
     elif sec == "lock":
         more = "\n<b>قفل‌ها:</b> " + ("، ".join(X.LOCKS[k] for k in s["locks"] if k in X.LOCKS) or "—")
         items = [btn(fa + (" 🔒" if k in s["locks"] else ""), "x:lk:" + k, RED if k in s["locks"] else None) for k, fa in X.LOCKS.items()]
@@ -248,8 +323,15 @@ def section(sec, s, db, now=None):
         rows += [[btn("تازه کردن", "n:", BLUE)]]
     elif sec == "tools":
         more = "\n" + TOOLS
+    elif sec in ("info", "fun"):
+        more = "\n" + (INFO if sec == "info" else FUN)
+    elif sec == "backup":
+        rows += [[btn("ساختن پشتیبان", "b:", GREEN)]]
     elif sec == "look":
-        rows += [[btn("آیکون‌ها: " + ("روشن" if s["p_icons"] else "خاموش"), "x:p_icons"), btn("دکمه‌های رنگی: " + ("روشن" if s["p_color"] else "خاموش"), "x:p_color")]]
+        rows += [[btn("آیکون‌ها: " + ("روشن" if s["p_icons"] else "خاموش"), "x:p_icons"), btn("رنگ: " + ("روشن" if s["p_color"] else "خاموش"), "x:p_color")]]
+        if db.val("emoji"):
+            rows += [[btn("ایموجی اختصاصی: " + ("روشن" if s["p_pack"] else "خاموش"), "x:p_pack")]]
+            more = "\n<b>بستهٔ ایموجی تو:</b> t.me/addemoji/%s" % db.val("emoji_pack")
     elif sec == "fmt":
         rows += [[btn("قالب: " + FORMATS.get(s["fmt"], FORMATS["bold"])[0], "x:fmtstyle"), btn("کجا: " + ("پیوی" if s["own_scope"] == "pv" else "همه‌جا"), "x:scope:fmt")]]
     elif sec == "sign":
@@ -257,6 +339,8 @@ def section(sec, s, db, now=None):
         rows += [[btn("ویرایش امضا", "a:sign", BLUE)], [btn("کجا: " + ("پیوی" if s["own_scope"] == "pv" else "همه‌جا"), "x:scope:sign")]]
     rows.append([btn("بازگشت", "v:" + GROUP_OF.get(sec, "home"), BLUE)])
     state = "\n<b>وضعیت:</b> %s" % ("فعال" if s[key] else "غیرفعال") if key else ""
+    if sec in TRY:
+        about += "\n\n<b>امتحان کن:</b> " + TRY[sec]
     return "<b>%s%s</b>\n%s%s\n\n<blockquote>%s</blockquote>" % (ICON[sec] + " " if LOOK["icons"] else "", title, state, more, about), kb(rows)
 
 
@@ -270,6 +354,8 @@ def listing(tab, s, db, at):
         items = [("dshort:%d:%d" % (r["id"], at), r["key"]) for r in db.short_all()]
     elif tab == "cloud":
         items = [("dcloud:%d:%d" % (r["id"], at), r["key"]) for r in db.cloud_all()]
+    elif tab == "rem":
+        items = [("drem:%d:%d" % (r["id"], at), X.rem_name(r)) for r in db.rem_all()]
     elif tab == "words":
         items = [("dwords:%d:%d" % (zlib.crc32(w.encode()), at), w) for w in s["words"]]
     elif tab == "autotr":
@@ -283,7 +369,7 @@ def listing(tab, s, db, at):
         rows.append([btn("قبلی", "l:%s:%d" % (tab, (at - 1) % pages)), btn("%d از %d" % (at + 1, pages), "noop"),
                      btn("بعدی", "l:%s:%d" % (tab, (at + 1) % pages))])
     if tab in ASK:
-        rows.append([btn({"kw": "افزودن پاسخ", "short": "افزودن میان‌بر", "words": "افزودن کلمه"}.get(tab, "افزودن شخص"), "a:" + tab, GREEN)])
+        rows.append([btn({"kw": "افزودن پاسخ", "short": "افزودن میان‌بر", "words": "افزودن کلمه", "rem": "افزودن یادآور"}.get(tab, "افزودن شخص"), "a:" + tab, GREEN)])
     rows.append([btn("بازگشت", "v:" + (tab if key else GROUP_OF[tab]), BLUE)])
     return "<b>%s</b>\n\n<b>تعداد:</b> %d\n\n<blockquote>%s</blockquote>" % (title, len(items), about), kb(rows)
 
@@ -303,6 +389,8 @@ def remove(db, tab, arg):
         for r in db.cloud_all():
             if str(r["id"]) == x:
                 db.cloud_del(r["key"])
+    elif tab == "rem":
+        db.rem_del(int(x))
     elif tab == "words":
         db.update(lambda s: s.update(words=[w for w in s["words"] if str(zlib.crc32(w.encode())) != x]))
     else:
@@ -313,7 +401,7 @@ def remove(db, tab, arg):
 def view_of(what, s, db):
     if what.endswith("list") and what[:-4] in LISTS:
         return listing(what[:-4], s, db, 0)
-    if what in ("skip", "silent", "short", "cloud"):
+    if what in ("skip", "silent", "short", "cloud", "rem"):
         return listing(what, s, db, 0)
     if what == "help":
         return guide()
@@ -369,9 +457,12 @@ def change(s, act):
     if act == "emo" and where.isdigit() and int(where) < len(X.EMOJIS):
         s["react_emoji"] = X.EMOJIS[int(where)]
         return "react", "✓", True
-    if act in ("p_icons", "p_color"):
+    if act in ("p_icons", "p_color", "p_pack"):
         s[act] ^= 1
         return "look", "✓", True
+    if act == "awayoff":
+        s["away_off"] ^= 1
+        return "away", "✓", True
     if act == "typing":
         s["typing"] ^= 1
         return "away", "✓", True
@@ -379,16 +470,79 @@ def change(s, act):
         s["own_scope"] = "all" if s["own_scope"] == "pv" else "pv"
         return where if where in SECTIONS else "fmt", "✓", True
     for name, key, options, sec in (("fmtstyle", "fmt", list(FORMATS), "fmt"), ("keepdays", "keep_days", KEEP_DAYS, "del"), ("mediamb", "media_mb", MEDIA_MB, "del"), ("gap", "away_gap", GAPS, "away"),
-                                    ("step", "clock_step", STEPS, "clock"), ("hours", "names_hours", HOURS, "names"), ("font", "font", list(FONTS), "clock")):
+                                    ("step", "clock_step", STEPS, "clock"), ("hours", "names_hours", HOURS, "names"), ("biohours", "bio_hours", HOURS, "bio"), ("font", "font", list(FONTS), "clock")):
         if act == name:
             s[key] = turn(options, s[key])
             return where if where in SECTIONS else sec, "✓", True
     return "home", "✓", True
 
 
+def missing(sec, s, db):
+    """what a part still needs before it can do anything"""
+    if sec == "kw" and not db.kw_all():
+        return "هنوز پاسخی نیست. بخش را باز کن و «افزودن پاسخ» را بزن."
+    if sec == "react" and not s["react"]:
+        return "هنوز شخصی نیست. بخش را باز کن و از «افراد» انتخاب کن."
+    if sec == "words" and not s["words"]:
+        return "هنوز کلمه‌ای نیست. بخش را باز کن و «افزودن کلمه» را بزن."
+    if sec == "lock" and not s["locks"]:
+        return "هنوز چیزی قفل نیست. بخش را باز کن و نوعش را انتخاب کن."
+    if sec == "autotr" and not s["autotr"]:
+        return "هنوز چتی نیست. در همان چت بنویس: سلف ترجمه خودکار آلمانی"
+    return ""
+
+
+def own_emoji(view, ids):
+    """the same page with his own emoji pack: in the text, and as the icon of each button that starts with such a sign"""
+    from aiogram.types import InlineKeyboardButton
+    text, k = view
+    if not ids:
+        return view
+
+    def one(b):
+        sign, _, rest = b.text.partition(" ")
+        i = ids.get(sign.rstrip("\ufe0f"))
+        return InlineKeyboardButton(**{**b.model_dump(exclude_none=True), "text": rest, "icon_custom_emoji_id": i}) if i and rest else b
+    return X.emo(text, ids), k and kb([[one(b) for b in row][::-1] for row in k.inline_keyboard])
+
+
+async def make_pack(bot, db, owner, name):
+    """his emoji pack, made once by the bot from emoji.zip; without it everything works with ordinary emoji"""
+    from aiogram.exceptions import TelegramBadRequest
+    from aiogram.types import BufferedInputFile, InputSticker
+    f = Path(__file__).with_name("emoji.zip")
+    if not f.exists():
+        return
+    z = zipfile.ZipFile(f)
+    signs = {chr(int(n[3:-4], 16)): n for n in sorted(z.namelist())}
+    pack = "afghanself_by_" + name
+    if db.val("emoji_pack") == pack and set(db.val("emoji") or {}) == set(signs):
+        return
+    item = lambda c: InputSticker(sticker=BufferedInputFile(z.read(signs[c]), signs[c]), format="static", emoji_list=[c])
+    fresh = False
+    try:
+        have = await bot.get_sticker_set(pack)
+    except TelegramBadRequest:
+        await bot.create_new_sticker_set(user_id=owner, name=pack, title="AFGHAN SELF", stickers=[item(c) for c in signs], sticker_type="custom_emoji")
+        have, fresh = await bot.get_sticker_set(pack), True
+    ids = {(x.emoji or "").rstrip("\ufe0f"): x.custom_emoji_id for x in have.stickers if x.custom_emoji_id}
+    for c in [c for c in signs if c not in ids] if not fresh else []:
+        await bot.add_sticker_to_set(user_id=owner, name=pack, sticker=item(c))
+        await asyncio.sleep(1)
+        ids = {(x.emoji or "").rstrip("\ufe0f"): x.custom_emoji_id for x in (await bot.get_sticker_set(pack)).stickers if x.custom_emoji_id}
+    ids = {c: i for c, i in ids.items() if c in signs}
+    db.set_val("emoji", ids)
+    db.set_val("emoji_pack", pack)
+    db.set_val("emoji_ok", None)
+    db.set_val("emoji_shop", None)
+    LOG.info("emoji pack: %d of %d", len(ids), len(signs))
+    if fresh:
+        db.set_val("emoji_news", "🎨 <b>بستهٔ ایموجی تو ساخته شد</b>\n%d ایموجی: https://t.me/addemoji/%s\n\nلینک را باز کن و «افزودن» را بزن تا در چت‌های خودت هم بیاید." % (len(ids), pack))
+
+
 def shop():
     LOOK["color"] = 1
-    return SHOP, kb([[btn("خرید سلف", "s:buy", GREEN)], [btn("راهنما", "s:guide"), btn("پشتیبانی", "s:support")]])
+    return SHOP, kb([[btn("🛒 خرید سلف", "s:buy", GREEN)], [btn("📖 راهنما", "s:guide"), btn("💬 پشتیبانی", "s:support")]])
 
 
 def install(dp, db, owner):
@@ -428,12 +582,27 @@ def install(dp, db, owner):
         last = db.c.execute("select max(ts) from support where uid=?", (uid,)).fetchone()[0] or 0
         return time.time() - support.get(uid, 0) < SUPPORT_WAIT or time.time() - last < 7 * 86400
 
+    async def polite(flag, view, send):
+        """with his own emoji; when Telegram refuses them, the same page with ordinary ones, and so from now on"""
+        from aiogram.exceptions import TelegramBadRequest
+        ids = db.val("emoji") if db.val(flag) != 0 and db.conf()["p_pack"] else None
+        if not ids:
+            return await send(*view)
+        try:
+            return await send(*own_emoji(view, ids))
+        except TelegramBadRequest as e:
+            if "not modified" in str(e) or "query is too old" in str(e):
+                raise
+            await send(*view)
+            db.set_val(flag, 0)
+            LOG.info("own emoji refused: %s", flag)
+
     async def show(q, view):
         try:
             if q.inline_message_id:
-                await q.bot.edit_message_text(view[0], inline_message_id=q.inline_message_id, reply_markup=view[1], parse_mode="HTML")
+                await polite("emoji_ok", view, lambda t, k: q.bot.edit_message_text(t, inline_message_id=q.inline_message_id, reply_markup=k, parse_mode="HTML"))
             elif q.message is not None:
-                await q.message.edit_text(view[0], reply_markup=view[1], parse_mode="HTML")
+                await polite("emoji_shop", view, lambda t, k: q.message.edit_text(t, reply_markup=k, parse_mode="HTML"))
         except Exception as e:                       # the same page again is not an error worth showing
             LOG.info("edit: %s", type(e).__name__)
 
@@ -443,9 +612,8 @@ def install(dp, db, owner):
         if not mine(q):
             return await q.answer([], cache_time=0, is_personal=True)
         tab = (q.query.split() or [""])[-1]
-        text, k = view_of(tab, db.conf(), db)
-        await q.answer([InlineQueryResultArticle(id="panel", title="پنل سلف", reply_markup=k, input_message_content=InputTextMessageContent(
-            message_text=text, parse_mode="HTML"))], cache_time=0, is_personal=True)
+        await polite("emoji_ok", view_of(tab, db.conf(), db), lambda text, k: q.answer([InlineQueryResultArticle(
+            id="panel", title="پنل سلف", reply_markup=k, input_message_content=InputTextMessageContent(message_text=text, parse_mode="HTML"))], cache_time=0, is_personal=True))
 
     # ---- the bot's own chat: shop window ----
     @dp.message(private, F.reply_to_message, F.from_user.id == owner)
@@ -475,8 +643,7 @@ def install(dp, db, owner):
         if uid == owner and m.text in ("پنل", "سلف", "panel"):
             return await m.answer("پنل در «ذخیره‌شده‌ها» باز می‌شود. همان‌جا بنویس: پنل")
         support.pop(uid, None)
-        text, k = shop()
-        await m.answer(text, reply_markup=k, parse_mode="HTML")
+        await polite("emoji_shop", shop(), lambda t, k: m.answer(t, reply_markup=k, parse_mode="HTML"))
 
     @dp.callback_query(F.data.startswith("s:"))
     async def on_shop(q):
@@ -548,6 +715,9 @@ def install(dp, db, owner):
                 db.set_val("login_kill", {"h": arg, "ts": time.time()})
                 note = "نتیجه به «ذخیره‌شده‌ها» می‌آید"
             await show(q, view_of("home", db.conf(), db))
+        elif op == "b":
+            db.set_val("job", {"k": "backup", "ts": time.time()})
+            note = "فایل پشتیبان تا چند لحظه در «ذخیره‌شده‌ها» می‌آید"
         elif op == "r":
             look(db.conf())
             await show(q, (db.report_text(), kb([[btn("تازه کردن", "r:")], [btn("بازگشت", "v:report", BLUE)]])))
@@ -584,6 +754,12 @@ def install(dp, db, owner):
             if not went:
                 return await q.answer(note, show_alert=True)
             await show(q, view_of(GROUP_OF[arg] if op == "t" else tab, s, db))
+            if arg == "p_pack" and s["p_pack"]:
+                db.set_val("emoji_ok", None)              # try again: the rules of Telegram may have changed
+                db.set_val("emoji_shop", None)
+            if arg in BRIEF and SECTIONS[arg][1] and s[SECTIONS[arg][1]]:
+                need = missing(arg, s, db)
+                return await q.answer("✅ %s روشن شد\n\n%s" % (SECTIONS[arg][0], "ولی " + need if need else BRIEF[arg]), show_alert=True)
         await q.answer(note)
 
 
@@ -607,9 +783,18 @@ async def run():
     dp = Dispatcher()
     db = Store(STATE / "self.db")
     install(dp, db, owner)
-    db.set_val("bot", (await bot.get_me()).username)      # self.py opens the panel there when he writes «پنل»
+    name = (await bot.get_me()).username
+    db.set_val("bot", name)                               # self.py opens the panel there when he writes «پنل»
+
+    async def pack():
+        try:
+            await make_pack(bot, db, owner, name)
+        except Exception as e:
+            LOG.warning("emoji pack: %s", str(e)[:150])
+    job = asyncio.create_task(pack())
     LOG.info("AFGHAN SELF control bot rev %d ready", REV)
     await dp.start_polling(bot, handle_signals=False)
+    job.cancel()
     return 0
 
 

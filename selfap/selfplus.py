@@ -4,6 +4,8 @@ import ast
 import asyncio
 import datetime
 import html
+import io
+import json
 import logging
 import operator
 import re
@@ -17,7 +19,8 @@ DEFAULTS = {"lock_on": 0, "locks": ["link"], "lock_who": "new",
             "night_on": 0, "night": "23-7",
             "ment_on": 0, "words_on": 0, "words": [],
             "autotr": {}, "autotr_on": 0, "report_on": 0, "login_on": 0,
-            "p_icons": 1, "p_color": 1}
+            "away_off": 0, "bio_hours": 6,
+            "p_icons": 1, "p_color": 1, "p_pack": 1}
 # word of the written switch -> setting
 SWITCH = {"قفل پیوی": "lock_on", "پیام اول": "hello_on", "واکنش خودکار": "react_on", "تیک خودکار": "read_on", "اکشن": "act_on", "منشی شب": "night_on",
           "خبر منشن": "ment_on", "کلمه یاب": "words_on", "ترجمه خودکار": "autotr_on", "گزارش روزانه": "report_on", "نگهبان ورود": "login_on"}
@@ -37,8 +40,19 @@ AUTOTR_RX = re.compile(r"^ترجمه خودکار (\S+)$")
 DICE = {"تاس": "🎲", "دارت": "🎯", "بسکتبال": "🏀", "فوتبال": "⚽", "بولینگ": "🎳", "شانس": "🎰"}
 FILMS = {"قلب": ["🤍", "🩷", "❤️", "❤️‍🔥", "💖", "❤️"], "ماه": ["🌑", "🌒", "🌓", "🌔", "🌕", "🌕✨"], "بارگیری": ["▱▱▱▱▱ 0%", "▰▱▱▱▱ 20%", "▰▰▱▱▱ 40%", "▰▰▰▱▱ 60%", "▰▰▰▰▱ 80%", "▰▰▰▰▰ 100% ✅"]}
 WORDS = ("تاریخ", "پینگ", "گزارش")
-PLAIN = ("آمار", *DICE, *FILMS)          # everyday words: a command only with «سلف» in front, in Saved Messages too
-RX = (CLOUD_RX, CLOUD_DEL_RX, TYPE_RX, CALC_RX, FONT_RX, AUTOTR_RX)
+PLAIN = ("آمار", "بی جواب", "خواندن", "متن", "بلاک", "رفع بلاک", "ارز", "پشتیبان", "بازیابی", *DICE, *FILMS)          # everyday words: a command only with «سلف» in front, in Saved Messages too
+RATE_RX = re.compile(r"^ارز (\d{1,12}(?:[.,]\d{1,2})?) (\S+)$")
+SKY_RX = re.compile(r"^هوا (\S[^\n]{1,40})$")
+PLAIN_RX = (RATE_RX, SKY_RX)
+REM_RX = re.compile(r"^\s*(?:سلف\s+)?هر[\s\u200c]*(روز|(?:(?:یک|دو|سه|چهار|پنج)[\s\u200c]*)?شنبه|جمعه)\s+(?:ساعت\s+)?(\d{1,2})[:.](\d{2})\s+(\S[\s\S]*)$")
+REM_DAYS = ("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه", "یکشنبه")
+MONEY = {"دالر": "USD", "دلار": "USD", "یورو": "EUR", "افغانی": "AFN", "کلدار": "PKR", "لیر": "TRY", "لیره": "TRY", "پوند": "GBP", "درهم": "AED", "روپیه": "INR"}
+MONEY_NAME = {"USD": "دالر", "EUR": "یورو", "AFN": "افغانی", "PKR": "کلدار", "TRY": "لیر", "GBP": "پوند", "AED": "درهم", "INR": "روپیه هند"}
+CITIES = {"کابل": "Kabul", "هرات": "Herat", "مزار": "Mazar-i-Sharif", "مزارشریف": "Mazar-i-Sharif", "قندهار": "Kandahar", "کندهار": "Kandahar", "جلال آباد": "Jalalabad",
+          "کندز": "Kunduz", "قندوز": "Kunduz", "بامیان": "Bamyan", "غزنی": "Ghazni", "فیض آباد": "Fayzabad", "برلین": "Berlin", "هامبورگ": "Hamburg", "مونیخ": "Munich",
+          "کلن": "Cologne", "فرانکفورت": "Frankfurt", "وین": "Vienna", "استانبول": "Istanbul", "تهران": "Tehran", "مشهد": "Mashhad", "دبی": "Dubai", "لندن": "London"}
+SKY = ((0, "صاف"), (2, "نیمه‌ابری"), (3, "ابری"), (48, "غبار"), (57, "نم‌نم باران"), (67, "باران"), (77, "برف"), (82, "رگبار باران"), (86, "رگبار برف"), (99, "رعد و برق"))
+RX = (REM_RX, CLOUD_RX, CLOUD_DEL_RX, TYPE_RX, CALC_RX, FONT_RX, AUTOTR_RX)
 MONTHS = ("حمل", "ثور", "جوزا", "سرطان", "اسد", "سنبله", "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت")
 DAYS = ("دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه", "شنبه", "یکشنبه")
 # start of A-Z, of a-z and of 0-9 in the styled alphabets; characters that Unicode keeps elsewhere are listed after it
@@ -144,10 +158,86 @@ def set_words(s, raw):
     return ""
 
 
+def parse_rem(raw):
+    """«هر جمعه 18:30 متن» -> (weekday or -1, "18:30", text) or None"""
+    mt = REM_RX.match(raw.replace("ي", "ی").replace("ك", "ک"))
+    if not mt or int(mt[2]) > 23 or int(mt[3]) > 59 or len(mt[4]) > 500:
+        return None
+    day = re.sub(r"[\s\u200c]", "", mt[1])
+    return -1 if day == "روز" else [x.replace("\u200c", "") for x in REM_DAYS].index(day), "%02d:%02d" % (int(mt[2]), int(mt[3])), mt[4].strip()
+
+
+def rem_name(r):
+    return "هر %s %s · %s" % ("روز" if r["dow"] < 0 else REM_DAYS[r["dow"]], r["hm"], r["body"])
+
+
+def emo(text, ids):
+    """puts his own emoji pack over the same signs in a HTML text (30 at most); without the pack the text stays as it is"""
+    if not ids:
+        return text
+    rx = "(?<!\u200d)(%s)\ufe0f?(?![\u200d\U0001F3FB-\U0001F3FF])" % "|".join(map(re.escape, ids))
+    return re.sub(rx, lambda m: '<tg-emoji emoji-id="%s">%s</tg-emoji>' % (ids[m[1]], m[0]), text, count=30)
+
+
 class PlusStore:
+    # ---- what repeats every day or week ----
+    def rem_all(self):
+        return [dict(r) for r in self.c.execute("select * from rem order by hm, id").fetchall()]
+
+    def rem_add(self, dow, hm, body):
+        """'' or an error; a time that is already over today starts with the next day"""
+        if len(self.rem_all()) >= 30:
+            return "فقط 30 یادآور جا دارد."
+        t = in_zone(time.time(), "Europe/Berlin")
+        self.c.execute("insert into rem(dow,hm,body,day) values(?,?,?,?)", (dow, hm, body, t.strftime("%Y-%m-%d") if t.strftime("%H:%M") >= hm else ""))
+        self.c.commit()
+        return ""
+
+    def rem_del(self, i):
+        self.c.execute("delete from rem where id=?", (i,))
+        self.c.commit()
+
+    # ---- settings as a file ----
+    def dump(self, defaults):
+        s = self.conf()
+        rows = lambda q: [dict(r) for r in self.c.execute(q).fetchall()]
+        return json.dumps({"app": "afghan-self", "s": {k: s[k] for k in defaults}, "kw": rows("select key,mode,body from kw"), "short": rows("select key,body from short"),
+                           "rem": rows("select dow,hm,body from rem"), "cloud": rows("select key,mid from cloud")}, ensure_ascii=False, indent=1).encode()
+
+    def restore(self, raw, defaults):
+        """only known settings with a value of the right kind are taken; returns the number of settings, or None when it is no backup"""
+        try:
+            d = json.loads(raw)
+            if d["app"] != "afghan-self":
+                return None
+            fixed = {"night": NIGHTS, "act": ACTIONS, "react_emoji": EMOJIS, "lock_who": ("new", "all"), "own_scope": ("pv", "all")}
+            new = {k: v for k, v in d["s"].items() if k in defaults and type(v) is type(defaults[k]) and (k not in fixed or v in fixed[k])}
+            for k, v in new.items():
+                if isinstance(v, (list, dict)) and not all(isinstance(x, str) for x in (v if isinstance(v, list) else [*v, *v.values()])):
+                    return None
+            kw = [(str(r["key"]), "any" if r["mode"] == "any" else "exact", str(r["body"])) for r in d["kw"]]
+            short = [(str(r["key"]), str(r["body"])) for r in d["short"]]
+            rem = [parse_rem("هر %s %s %s" % ("روز" if int(r["dow"]) < 0 else REM_DAYS[int(r["dow"])], r["hm"], r["body"])) for r in d["rem"]]
+            cloud = [(str(r["key"]), int(r["mid"])) for r in d["cloud"]]
+        except Exception:
+            return None
+        self.update(lambda s: s.update(new))
+        for r in kw:
+            self.kw_add(r[0], r[1], "text", r[2], "")
+        for r in short:
+            self.short_add(*r)
+        have = {(r["dow"], r["hm"], r["body"]) for r in self.rem_all()}
+        for r in rem:
+            if r and r not in have:
+                self.rem_add(*r)
+        for r in cloud:
+            self.cloud_add(*r)
+        return len(new)
+
     def plus_tables(self):
         self.c.executescript("""create table if not exists cloud(id integer primary key autoincrement, key text unique, mid integer);
         create table if not exists stat(day text, k text, uid integer, name text, n integer, primary key(day,k,uid));
+        create table if not exists rem(id integer primary key autoincrement, dow integer, hm text, body text, day text);
         create table if not exists first(uid integer primary key);""")
 
     def cloud_all(self):
@@ -301,6 +391,11 @@ class Plus:
     async def plus_tools(self, ev, t, saved):
         """True when t was one of these commands"""
         m = ev.message
+        rem = parse_rem(ev.raw_text or "")
+        if rem:
+            err = self.st.rem_add(*rem)
+            await self.tell(ev, saved, "❌ " + err if err else "✅ یادآور ثبت شد: %s" % esc(rem_name({"dow": rem[0], "hm": rem[1], "body": rem[2][:200]})))
+            return True
         mt = CLOUD_DEL_RX.match(t)
         if mt:
             await self.tell(ev, saved, "✅ از ابری پاک شد." if self.st.cloud_del(mt[1]) else "❌ چنین نامی در ابری نبود.")
@@ -367,6 +462,33 @@ class Plus:
                 return True
             self.spawn(self.numbers(ev, saved))          # reading 1000 chats takes seconds; new messages do not wait for it
             return True
+        if t == "بی جواب":
+            if self.rate("unanswered", 1, 60):
+                self.spawn(self.unanswered(ev, saved))
+            return True
+        if t == "خواندن":
+            await self.cl.send_read_acknowledge(ev.chat_id, clear_mentions=True)
+            await ev.delete()
+            return True
+        if t == "متن":
+            self.spawn(self.speech(ev, saved))
+            return True
+        if t in ("بلاک", "رفع بلاک"):
+            await self.block(ev, saved, t == "بلاک")
+            return True
+        if t == "پشتیبان":
+            await self.backup()
+            if not saved:
+                await ev.delete()
+            return True
+        if t == "بازیابی":
+            await self.back_again(ev, saved)
+            return True
+        if t == "ارز" or RATE_RX.match(t) or SKY_RX.match(t):
+            if re.match(r"\s*سلف\s", ev.raw_text or ""):
+                self.spawn(self.web(m, t))
+                return True
+            return False
         if t == "گزارش":
             await self.tell(ev, saved, self.st.report_text())
             return True
@@ -410,6 +532,145 @@ class Plus:
         except Exception as e:
             LOG.warning("numbers: %s", type(e).__name__)
             self.put("❌ آمار حساب نشد. 10 دقیقه بعد دوباره بنویس.")
+
+    # ---- waiting chats, voice as text, block, backup ----
+    async def unanswered(self, ev, saved):
+        rows = []
+        try:
+            async for d in self.cl.iter_dialogs(limit=300):
+                m, u = d.message, d.entity
+                if not d.is_user or getattr(u, "bot", False) or d.id in (self.me, 777000) or m is None or m.out or getattr(m, "action", None):
+                    continue
+                name = " ".join(x for x in (getattr(u, "first_name", None), getattr(u, "last_name", None)) if x) or "کاربر"
+                rows.append('• <a href="tg://user?id=%d">%s</a> · %s' % (d.id, esc(name[:40]), in_zone(m.date.timestamp(), "Europe/Berlin").strftime("%H:%M · %d.%m")))
+                if len(rows) >= 30:
+                    break
+            await self.tell(ev, saved, "💬 <b>منتظر جواب تو: %d نفر</b>\n%s" % (len(rows), "\n".join(rows)) if rows else "✅ کسی منتظر جواب تو نیست.")
+        except Exception as e:
+            LOG.warning("unanswered: %s", type(e).__name__)
+            self.put("❌ فهرست بی‌جواب‌ها نشد. کمی بعد دوباره بنویس.")
+
+    async def speech(self, ev, saved):
+        """Telegram's own voice recognition; it needs Premium or one of the few free tries"""
+        from telethon.tl.functions.messages import TranscribeAudioRequest
+        r = await ev.get_reply_message() if ev.is_reply else None
+        try:
+            if r is None or not (getattr(r, "voice", None) or getattr(r, "video_note", None)):
+                return await self.tell(ev, saved, "❌ روی یک ویس ریپلای کن و بنویس: <code>سلف متن</code>")
+            if not self.keep_ok(r) or (ev.is_private and not saved and await self.protected(ev.chat_id)):
+                return await self.tell(ev, saved, "❌ این پیام محافظت‌شده یا زمان‌دار است.")
+            peer = await ev.get_input_chat()
+            for _ in range(10):
+                x = await self.cl(TranscribeAudioRequest(peer, r.id))
+                if not x.pending:
+                    break
+                await asyncio.sleep(3)
+            text = (x.text or "").strip()
+            await self.tell(ev, saved, "🧾 <b>متن ویس</b>\n%s" % esc(text[:3500]) if text and not x.pending else "❌ تلگرام این ویس را به متن تبدیل نکرد.")
+        except Exception as e:
+            LOG.warning("speech: %s", type(e).__name__)
+            self.put("❌ ویس به متن نشد. " + ("این کار تلگرام پریمیوم می‌خواهد." if "Premium" in type(e).__name__ else "کمی بعد دوباره بنویس."))
+
+    async def block(self, ev, saved, on):
+        from telethon.tl.functions.contacts import BlockRequest, UnblockRequest
+        r = await ev.get_reply_message() if ev.is_reply else None
+        u = await r.get_sender() if r else await ev.get_chat() if ev.is_private and not saved else None
+        if u is None or not hasattr(u, "first_name") or u.id == self.me:
+            return await self.tell(ev, saved, "❌ در پیوی آن شخص بنویس یا روی پیامش ریپلای کن.")
+        await self.cl((BlockRequest if on else UnblockRequest)(id=await self.cl.get_input_entity(u.id)))
+        await self.tell(ev, saved, "✅ %s %s." % (esc((u.first_name or "کاربر")[:40]), "بلاک شد" if on else "از بلاک بیرون شد"))
+
+    async def backup(self):
+        f = io.BytesIO(self.st.dump(self.defaults))
+        f.name = "afghan-self-%s.json" % in_zone(time.time(), "Europe/Berlin").strftime("%Y-%m-%d")
+        await self.cl.send_file("me", f, force_document=True, parse_mode="html",
+                                caption="📦 <b>پشتیبان تنظیمات</b>\nپیام دیگران در این فایل نیست. برای برگرداندن، روی همین فایل ریپلای کن و بنویس: <code>سلف بازیابی</code>")
+
+    async def back_again(self, ev, saved):
+        r = await ev.get_reply_message() if ev.is_reply else None
+        size = getattr(getattr(r, "file", None), "size", None) or 0
+        if not saved or r is None or not 0 < size < 2000000:
+            return await self.tell(ev, saved, "❌ در «ذخیره‌شده‌ها» روی فایل پشتیبان ریپلای کن.")
+        n = self.st.restore(await self.cl.download_media(r, file=bytes), self.defaults)
+        await self.tell(ev, saved, "❌ این فایل پشتیبان سلف نیست." if n is None else "✅ تنظیمات برگشت: %d مورد. برای دیدن بنویس: پنل" % n)
+
+    def jobs(self):
+        """what the panel asked for: only this program may speak to Telegram as him"""
+        news = self.st.val("emoji_news")
+        if news:
+            self.st.set_val("emoji_news", None)
+            self.put(news)
+        j = self.st.val("job")
+        if j:
+            self.st.set_val("job", None)
+            if j["k"] == "backup" and time.time() - j["ts"] < 300:
+                return self.backup()
+
+    def reminders(self):
+        now = in_zone(time.time(), "Europe/Berlin")
+        day = now.strftime("%Y-%m-%d")
+        for r in self.st.rem_all():
+            late = now.hour * 60 + now.minute - int(r["hm"][:2]) * 60 - int(r["hm"][3:])
+            if r["day"] != day and r["dow"] in (-1, now.weekday()) and 0 <= late < 180:       # up to 3 hours late after a break
+                self.st.c.execute("update rem set day=? where id=?", (day, r["id"]))
+                self.st.c.commit()
+                self.put("⏰ <b>یادآوری</b>\n%s" % esc(r["body"]))
+
+    async def online(self):
+        """is he himself in Telegram right now? Asked twice a minute at most"""
+        at, yes = self.__dict__.get("seen_on", (0, False))
+        if time.time() - at > 30:
+            from telethon.tl.functions.users import GetUsersRequest
+            from telethon.tl.types import InputUserSelf
+            try:
+                yes = type((await self.cl(GetUsersRequest([InputUserSelf()])))[0].status).__name__ == "UserStatusOnline"
+            except Exception as e:
+                yes = False
+                LOG.warning("online: %s", type(e).__name__)
+            self.seen_on = (time.time(), yes)
+        return yes
+
+    # ---- money and weather: only the amount or the town leaves this server, free sources without a key ----
+    async def get_json(self, url, **params):
+        import aiohttp
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as h:
+            async with h.get(url, params=params) as r:
+                r.raise_for_status()
+                return await r.json(content_type=None)
+
+    async def web(self, m, t):
+        try:
+            text = "❌ زیاد شد؛ یک دقیقه بعد دوباره بنویس." if not self.rate("web", 6, 60) else await (self.sky(SKY_RX.match(t)[1]) if SKY_RX.match(t) else self.money(RATE_RX.match(t)))
+        except Exception as e:
+            LOG.warning("web: %s", type(e).__name__)
+            text = "❌ سایت جواب نداد. کمی بعد دوباره بنویس."
+        await self.quiet("web", m.edit(text, parse_mode=None))
+
+    async def money(self, mt):
+        at, r = self.__dict__.get("rates_usd", (0, None))
+        if time.time() - at > 3600:
+            r = (await self.get_json("https://open.er-api.com/v6/latest/USD"))["rates"]
+            self.rates_usd = (time.time(), r)
+        cur = MONEY.get(mt[2]) or (mt[2].upper() if mt[2].isascii() and mt[2].upper() in r else None) if mt else "USD"
+        if not cur:
+            return "❌ این پول را نمی‌شناسم. نمونه: سلف ارز 100 یورو"
+        n = float(mt[1].replace(",", ".")) if mt else 1.0
+        show = lambda x: "{:,.2f}".format(x)
+        return "💱 %s %s\n\n%s\n\nنرخ رسمی روزانه است؛ بازار فرق دارد.\nمنبع: exchangerate-api.com" % (
+            "{:,g}".format(n) if n < 1e6 else show(n), MONEY_NAME.get(cur, cur), "\n".join("%s: %s" % (fa, show(n / r[cur] * r[k])) for k, fa in MONEY_NAME.items() if k != cur and r.get(k)))
+
+    async def sky(self, town):
+        q = town.replace("\u200c", " ").strip()
+        hit = (await self.get_json("https://geocoding-api.open-meteo.com/v1/search", name=CITIES.get(q, q), count=1, language="en")).get("results")
+        if not hit:
+            return "❌ این شهر پیدا نشد. نامش را به انگلیسی بنویس: سلف هوا Kabul"
+        p = hit[0]
+        d = await self.get_json("https://api.open-meteo.com/v1/forecast", latitude=p["latitude"], longitude=p["longitude"], timezone="auto", forecast_days=1,
+                                current="temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code", daily="temperature_2m_max,temperature_2m_min")
+        c, y = d["current"], d["daily"]
+        return "🌍 هوای %s\n\n%s، %d درجه\nامروز: %d تا %d درجه\nرطوبت: %d%%\nباد: %d کیلومتر در ساعت\n\nمنبع: open-meteo.com" % (
+            q if q in CITIES else "%s، %s" % (p["name"], p.get("country", "")), next(fa for n, fa in SKY if c["weather_code"] <= n), round(c["temperature_2m"]),
+            round(y["temperature_2m_min"][0]), round(y["temperature_2m_max"][0]), c["relative_humidity_2m"], round(c["wind_speed_10m"]))
 
     @staticmethod
     def topic_of(m):

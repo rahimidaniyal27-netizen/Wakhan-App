@@ -21,7 +21,7 @@ from pathlib import Path
 import selfplus as X
 from selfplus import LANGS
 
-REV = 8
+REV = 9
 WAIT = 600                       # after a button of the panel, a text is expected for 10 minutes
 HOME = Path(os.environ.get("SELF_HOME") or Path(__file__).resolve().parent)
 STATE = HOME / "state"
@@ -125,8 +125,10 @@ def set_text(s, what, raw):
     elif what == "words":
         return X.set_words(s, t)
     elif what == "bio":
-        t = re.sub(r"\s+", " ", t)
-        n = tg_len(fill_time(t, "plain", 0))
+        t = " || ".join(x for x in (re.sub(r"\s+", " ", x).strip() for x in t.split("||")) if x)       # several texts take turns
+        if not t:
+            return "متن خالی است."
+        n = max(tg_len(fill_time(x, "plain", 0)) for x in t.split(" || "))
         if n > BIO_MAX:
             return "بیو باید تا %d حرف باشد؛ این %d حرف است." % (BIO_MAX, n)
         s["bio"] = t
@@ -147,7 +149,7 @@ def set_text(s, what, raw):
 
 def is_command(t):
     """a written command always wins over a text the panel waits for"""
-    if t.startswith("سلف ") and t[4:] in X.PLAIN:
+    if t.startswith("سلف ") and (t[4:] in X.PLAIN or any(r.match(t[4:]) for r in X.PLAIN_RX)):
         return True
     t = t if MASTER_RX.match(t) else re.sub(r"^سلف (?=\S)", "", t)
     return t in PANEL_WORDS + ("راهنما", "پاک کردن حافظه", "پاکسازی حافظه") or any(
@@ -176,6 +178,9 @@ def apply_text(st, what, raw):
             return x
         st.short_add(*x)
         return ""
+    if what == "rem":
+        r = X.parse_rem(raw if re.match(r"\s*هر[\s\u200c]*(?:روز|\S*[\s\u200c]*شنبه|جمعه)", raw) else "هر روز " + raw.strip())
+        return st.rem_add(*r) if r else "درست نیست. نمونه:\n8:00 دوا بخور\nیا: هر جمعه 18:30 به مادر زنگ بزن"
     err = []
     st.update(lambda s: err.append(set_text(s, what, raw)))
     return err[0]
@@ -424,7 +429,8 @@ def profile_want(s, base, now):
         t = styled(local(ts).strftime("%H:%M"), s["font"])
         w["last"] = (cut(base.get("last") or "", NAME_MAX - tg_len(t) - 1) + " " + t).strip()
     if s["bio_on"] and s["bio"]:
-        w["bio"] = cut(fill_time(s["bio"], s["font"], ts), BIO_MAX)
+        d, texts = local(now), s["bio"].split(" || ")
+        w["bio"] = cut(fill_time(texts[(d.toordinal() * 24 + d.hour) // max(1, int(s["bio_hours"])) % len(texts)], s["font"], ts), BIO_MAX)
     return w
 
 
@@ -457,7 +463,7 @@ def status_card(s, count):
 
 
 class Self(X.Plus):
-    keyf, keep_ok = staticmethod(kw_key), staticmethod(keepable)
+    keyf, keep_ok, defaults = staticmethod(kw_key), staticmethod(keepable), DEFAULTS
 
     def __init__(self, client, store, me_id, gap=1.5):
         self.cl, self.st, self.me, self.gap = client, store, me_id, gap
@@ -484,6 +490,7 @@ class Self(X.Plus):
     async def sender(self):
         while True:
             text, file = await self.q.get()
+            text = X.emo(text, self.st.val("emoji") if self.st.conf()["p_pack"] else None)       # his own pack, where Telegram has made it
             try:
                 if file and Path(file).exists():
                     if len(re.sub(r"<[^>]+>", "", text)) <= 1000:
@@ -531,6 +538,8 @@ class Self(X.Plus):
                     self.spawn(self.fetch(m))
         fresh = time.time() - m.date.timestamp() < FRESH
         away = self.away_now(s) and str(u.id) not in s["skip"]
+        if away and fresh and s["away_off"] and await self.online():
+            away = False                       # he is here himself
         if await self.private_extras(ev, m, u, name, s, fresh):
             if away:
                 self.st.note_sender(u.id, name)
@@ -709,7 +718,7 @@ class Self(X.Plus):
 
     async def ticker(self):
         while True:
-            for f in (self.watch_away, self.profile, self.daily, self.logins):
+            for f in (self.watch_away, self.profile, self.daily, self.reminders, self.jobs, self.logins):
                 try:
                     x = f()
                     if x is not None:
@@ -862,7 +871,11 @@ class Self(X.Plus):
             try:
                 res = await self.cl.inline_query(bot, "panel " + tab)
                 if res:
-                    return await res[0].click("me")
+                    x = await res[0].click("me")
+                    if tab == "home" and await self.no_own_emoji(x):
+                        res = await self.cl.inline_query(bot, "panel " + tab)      # the same panel with ordinary emoji
+                        await res[0].click("me")
+                    return
                 why = "ربات پنل جواب خالی داد."
             except Exception as e:
                 LOG.warning("panel: %s", type(e).__name__)
@@ -871,6 +884,26 @@ class Self(X.Plus):
                     why = "اول یک بار در @BotFather بنویس /setinline، ربات @%s را انتخاب کن و بنویس: panel" % bot
         await ev.reply("❌ پنل باز نشد.\n%s" % esc(why), parse_mode="html")
         await ev.reply(status_card(self.st.conf(), self.st.count()), parse_mode="html")      # the written commands always work
+
+    async def no_own_emoji(self, x):
+        """Telegram may leave his emoji pack off the buttons without an error. Seen once, the panel goes back to ordinary emoji."""
+        s = self.st.conf()
+        if x is None or not (s["p_pack"] and s["p_icons"] and self.st.val("emoji")) or self.st.val("emoji_ok") is not None:
+            return False
+        try:
+            m = await self.cl.get_messages("me", ids=x.id)
+            bs = [k for r in m.reply_markup.rows for k in r.buttons]
+        except Exception as e:
+            LOG.warning("panel emoji: %s", type(e).__name__)
+            return False
+        ok = any(getattr(getattr(k, "style", None), "icon", None) for k in bs)
+        if not ok and any(k.text.split(" ")[0].rstrip("\ufe0f") in self.st.val("emoji") for k in bs):
+            return False                      # this page was made without the pack: nothing learned
+        self.st.set_val("emoji_ok", int(ok))
+        if not ok:
+            self.put("⚙️ تلگرام ایموجی اختصاصی را روی دکمه‌های این پنل قبول نکرد؛ پنل با ایموجی عادی باز شد. در پیام‌های سلف، ایموجی خودت می‌ماند.")
+            await self.cl.delete_messages("me", [x.id])
+        return not ok
 
     async def panel_text(self, ev, what, t):
         """the answer to a question of the panel, written in Saved Messages"""
@@ -997,6 +1030,9 @@ class Self(X.Plus):
         if m.media or not t or is_command(t):
             return False
         body = self.st.short_get(t)
+        if body is None and raw.count("/") > 1 and not getattr(m, "entities", None):      # «خانهٔ ما: /ادرس/»
+            new = re.sub(r"(?<![\w/:.])/([^/\n]{1,40})/(?![\w/])", lambda x: self.st.short_get(norm(x[1])) or x[0], raw)
+            body = new if new != raw else None
         tr = s["autotr"].get(str(ev.chat_id)) if s["autotr_on"] and body is None and not getattr(m, "entities", None) and not raw.startswith(("/", ".", "!")) else None
         if tr:
             if self.may_edit():
@@ -1185,6 +1221,7 @@ async def run():
     me = await cl.get_me()
     (STATE / "owner.txt").write_text(str(me.id))     # the control bot reads this to answer only the owner
     b = Self(cl, Store(STATE / "self.db"), me.id)
+    b.st.set_val("premium", bool(getattr(me, "premium", False)))
     cl.add_event_handler(b.on_service, events.Raw(UpdateNewMessage))      # NewMessage never shows service lines
     cl.add_event_handler(b.on_private, events.NewMessage(incoming=True, func=lambda e: e.is_private))
     cl.add_event_handler(b.on_edit, events.MessageEdited(func=lambda e: e.is_private))
