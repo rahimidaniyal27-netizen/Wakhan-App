@@ -2,9 +2,9 @@
 # AFGHAN SELF rev 9 — own folder, own venv, own service. Touches nothing else on the server.
 set -uo pipefail
 trap '' HUP
-CODE_COMMIT=2cc9dfbd28e8a25315c64cae9823b68e678b7971
-SHA_SELF=cf9926964f75149d6dbb8ad81fddb0dfb816bcd92a5b742d4604b5cd1ad8de1c
-SHA_PLUS=e500d7a98d0aea267922cd1219b4cf0034b2e725845006222e60350ddb86f59d
+CODE_COMMIT=3f41797abaa07460ef99757e1c80a88ad2deaab4
+SHA_SELF=1cfbcb8f51cb8a51e35b9b60e7ed8c26e3185e8ba22cd111b73dd302845f97dd
+SHA_PLUS=90b2babd56fc5b66a83424f3e845674f6775b79d2ab4b846c142c6293b50a4f3
 SHA_BOT=3acb3e2edce90f76dc27e0e7f14355f5ccd3fdbe06372baa26c368ffaa116108
 SHA_EMO=0884fb87eaab9aba860cf75b4e44e27a25b2c85aa7e33ee03c156d36cc305ec5
 APP=/home/ubuntu/afghan-self; U=ubuntu; SVC=afghan-self; UNIT=/etc/systemd/system/$SVC.service
