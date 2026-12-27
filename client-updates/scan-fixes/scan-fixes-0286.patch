@@ -1,0 +1,270 @@
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index 1c2bd11..c0450f2 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -16,10 +16,22 @@
+         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fileprovider" android:exported="false" android:grantUriPermissions="true">
+             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+         </provider>
++        <!-- look of a push that arrives while the app is closed; the channel is created in src/main.mjs -->
++        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="wakhan" />
++        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_wakhan" />
++        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/wakhan_background" />
+     <service android:name=".WakhanAudioSessionService" android:exported="false" android:foregroundServiceType="mediaPlayback|microphone" /><service android:name=".WakhanMusicService" android:exported="false" android:foregroundServiceType="mediaPlayback"><intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter></service></application>
+ 
+     
+     <uses-permission android:name="android.permission.RECORD_AUDIO" />
++    <uses-permission android:name="android.permission.CAMERA" />
++    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
++    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
++    <uses-feature android:name="android.hardware.camera" android:required="false" />
++    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
++    <uses-feature android:name="android.hardware.location" android:required="false" />
++    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
++    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+ 
+diff --git a/src/direction-fixes.css b/src/direction-fixes.css
+new file mode 100644
+index 0000000..7b3226a
+--- /dev/null
++++ b/src/direction-fixes.css
+@@ -0,0 +1,29 @@
++/* Reading direction of the inner pages (wallet, subscription, shop, settings, profile).
++   These rows were fixed left-to-right inside the shell, so in Dari, Pashto, Arabic and Urdu their icon,
++   text and arrow were mirrored. --wk-dir and data-wkdir are set by wkt.js from the app language. */
++html body .s3 :is(.bk-sv,.bk-vr,.sb-pm,.st-pack,.st-fxr),
++html body .s3 :is(.bk-ct,.bk-grid,.sb-tabs,.bk-bn),
++html body .s3 .s3-kv .s3-seg{direction:var(--wk-dir,rtl)}
++html[data-wkdir=rtl] body .s3 .bk-sv .ch{transform:scaleX(-1)}
++html[data-wkdir=rtl] body .s3 .st-pack .ch{transform:none}
++html[data-wkdir=rtl] body .s3 .bk-vr{padding:0 14px 0 6px!important}
++/* these rows are written end-to-start in the markup: right for Dari, mirrored for left-to-right languages */
++html[data-wkdir=ltr] body .s3 :is(.sb-cmp,.sb-rn,.sb-hi,.st-cr){direction:rtl}
++html[data-wkdir=ltr] body .s3 :is(.sb-cmp,.sb-rn,.sb-hi,.st-cr)>*{direction:ltr}
++html[data-wkdir=ltr] body .s3 .sb-cmp>*{direction:rtl}
++html[data-wkdir=ltr] body .s3 .sb-cmp>*>*{direction:ltr}
++/* an empty text box follows the language; once something is typed it follows the text (dir=auto) */
++html body textarea[dir=auto]:placeholder-shown{direction:var(--wk-dir,rtl)}
++/* terms page: the arrow took half of the row, and was turned twice in left-to-right languages */
++html body .s3 .dc4-l .ch{flex:none}
++html[dir=ltr] body .s3 :is(.dc4-c,.dc4-l) .ch{transform:none}
++/* support details: closed points down, open points up, in every language */
++html[data-wkdir=ltr] body .s3 .vc3-sup summary svg{transform:rotate(-90deg)}
++html[data-wkdir=ltr] body .s3 .vc3-sup[open] summary svg{transform:rotate(90deg)}
++/* long titles (German, Russian, French) stay clear of the back button */
++html body .s3:not(.bk) .s3-hd:not(.e3-hd){padding-inline:38px}
++html body .s3:not(.bk) .s3-hd:not(.e3-hd) h1{min-width:0;max-width:100%;text-align:center;overflow-wrap:anywhere;text-wrap:balance}
++html[data-wkdir=ltr] body .s3:not(.bk) .s3-hd:not(.e3-hd) h1{font-size:clamp(17px,5.6vw,23px)}
++html body .s3.bk .s3-hd :is(.bk-t,.bk-sub){padding-inline:34px}
++/* the «change background» button was squeezed to a circle */
++html body .s3 .e4-cover .cb{width:auto;max-width:calc(100% - 20px);white-space:nowrap}
+diff --git a/src/main.mjs b/src/main.mjs
+index 2d0a33d..5b015e2 100644
+--- a/src/main.mjs
++++ b/src/main.mjs
+@@ -47,7 +47,7 @@ import {installPageCache,bindPageNavigation} from './page-cache.mjs';
+ import './style.css';
+ import './ui-insets.css';
+ import './edge-canvas.css';
+-import './unified-look.css';
++import './unified-look.css';import './direction-fixes.css';
+ import {ICONS as icons} from './auth-copy.mjs';
+ import {COPY} from './auth-locales.mjs';
+ import {SIGNUP} from './signup-copy.mjs';
+@@ -94,6 +94,7 @@ setInterval(()=>{if(native&&inApp&&!root())scheduleBars()},1200);
+ document.addEventListener('error',e=>{const im=e.target;if(im&&im.tagName==='IMG'&&(im.src||'').startsWith('https://localhost/')&&localOrigin!=='https://localhost'&&!im.dataset.wkHost){im.dataset.wkHost='1';e.stopImmediatePropagation();im.hidden=false;im.parentElement&&im.parentElement.classList.remove('wm72-image-failed');im.src=localOrigin+im.src.slice('https://localhost'.length);return}/* iPhone: app files live at capacitor://localhost */
+  if(im&&im.tagName==='IMG'&&/wm72_glass_headphones/.test(im.src||'')&&!im.dataset.wkInline){im.dataset.wkInline='1';e.stopImmediatePropagation();im.hidden=false;im.parentElement&&im.parentElement.classList.remove('wm72-image-failed');im.src=HP}},true);
+ const broker=new SessionBroker({origin:'https://music.kabulcafe.uk',store,fetch:rawFetch});
++addEventListener('pointerdown',()=>broker.outage.touch(),{capture:true,passive:true});addEventListener('online',()=>broker.outage.success());
+ const SignIn=registerPlugin('WakhanSignIn');
+ const nativeSignIn=createNativeSignIn({broker,plugin:SignIn,platform});
+ const nativeGoogleCapabilities=()=>inspectNativeGoogle({platform,native,available:Capacitor.isPluginAvailable('WakhanSignIn'),plugin:SignIn});
+diff --git a/src/music-controller.mjs b/src/music-controller.mjs
+index 0634fa7..9672abf 100644
+--- a/src/music-controller.mjs
++++ b/src/music-controller.mjs
+@@ -64,7 +64,7 @@ export function installMusic({request,getUid,getRoute,navigate,audio:directAudio
+   }
+   return resolved;
+  }
+- const queue=createMusicQueue({audio,resolve,local:id=>library.get(id),prepare:async(track,position,playing,seq,signal)=>{claim(track);window.WakhanPlayback?.intent?.();await audio.prepare(track,position,playing);if(track.embed)return true;return prepare(track,position,playing,seq,signal)},onChange:state=>{currentState=state;paintPlayback();if(displayedCurrent!==state.current?.id){displayedCurrent=state.current?.id||'';if(view==='player'||view==='queue')draw();else markSelected()}},onError:error=>{if(currentState?.current)preparedAudio.delete(currentState.current.id);toast(({offline:'این آهنگ دانلود نشده',subscription_required:'پخش این منبع به اشتراک نیاز دارد',audio_timeout:'آماده‌سازی طول کشید؛ دوباره بزن',audio_unavailable:'منبع صوتی پاسخ نداد'})[error]||'پخش نشد؛ دوباره بزن')}});
++ const queue=createMusicQueue({audio,resolve,local:id=>library.get(id),prepare:async(track,position,playing,seq,signal)=>{claim(track);window.WakhanPlayback?.intent?.();await audio.prepare(track,position,playing);if(track.embed)return true;return prepare(track,position,playing,seq,signal)},onChange:state=>{currentState=state;paintPlayback();if(displayedCurrent!==state.current?.id){displayedCurrent=state.current?.id||'';if(view==='player'||view==='queue')draw();else markSelected()}},onSkip:t=>toast('«'+t.title+'» بیرون از YouTube پخش نمی‌شود؛ آهنگ بعدی'),onError:error=>{if(currentState?.current)preparedAudio.delete(currentState.current.id);toast(({offline:'این آهنگ دانلود نشده',subscription_required:'پخش این منبع به اشتراک نیاز دارد',audio_timeout:'آماده‌سازی طول کشید؛ دوباره بزن',audio_unavailable:'منبع صوتی پاسخ نداد',embed_blocked:'این آهنگ بیرون از YouTube پخش نمی‌شود'})[error]||'پخش نشد؛ دوباره بزن')}});
+  function checkUser(){const next=String(getUid());if(next===user)return false;user=next;royalCache={user:'',at:0,ok:false};libNew=[];artistData=null;upForm={audio:null,cover:null,title:'',artist:'',genre:'',rights:false,sending:false};homeDirty=true;page.replaceChildren();++sequence;++searchSequence;++listGeneration;queue.stop();release();library.dispose();chart=[];sources=[];recommendations=[];tracks=[];downloads=[];lists=[];selectedList=null;view='home';libTab='lists';query='';progress.clear();downloadKeys.clear();pendingDownloads.clear();preparedAudio.clear();clearArtwork();modal.hidden=true;chartLoading=false;searchLoading=false;chartError=false;searchResults=[];listTracks=[];listBusy=false;menuTrack=null;addTrack=null;loadRecent();return true;}
+  function active(){return getRoute()==='p'&&!document.body.classList.contains('native87-auth')}
+  function chrome(){const on=active();if(page.hidden===on)page.hidden=!on;roomWatch();const light=document.documentElement.getAttribute('data-wkt')==='free_light';if(host.hasAttribute('data-light')!==light)host.toggleAttribute('data-light',light);document.body.classList.toggle('wk-music-page',on);document.body.classList.toggle('wk-music-playing',!!currentState?.current);audio.visibility();mini.hidden=!currentState?.current||on&&view==='player'||document.body.matches('.wkchat-thread,.slr-on,.wmc-theater,.h2-open,.wm78-room-open,.native87-auth')||getRoute()==='h'&&document.body.classList.contains('wk-games-active');paintExtras();positionEmbed();if((!on||view!=='home')&&!pullIndicator.hidden)pull.cancel();if(!on){modal.hidden=true;if(document.body.classList.contains('wk-music-keyboard'))document.body.classList.remove('wk-music-keyboard');host.removeAttribute('data-keyboard');host.style.height='';host.style.bottom='0px'}}
+@@ -109,7 +109,7 @@ export function installMusic({request,getUid,getRoute,navigate,audio:directAudio
+  const mediaPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(...a){const r=mediaPlay.apply(this,a);try{otherMedia(this)}catch{}return r};
+  const greet=()=>{const x=new Date().getHours();return x>=18||x<5?'امشب چه بشنویم؟':'امروز چه بشنویم؟'};
+  const pct=s=>Math.min(100,s?.duration?s.time/s.duration*100:0);
+- const playErr=(s,t)=>s.loading?'آماده‌سازی…':s.error?(s.error==='subscription_required'?'پخش این منبع به اشتراک نیاز دارد':s.error==='audio_unavailable'?'منبع صوتی پاسخ نداد':'دوباره پخش را بزن'):t.local?'از دانلودها · بدون انترنت':'';
++ const playErr=(s,t)=>s.loading?'آماده‌سازی…':s.error?(s.error==='subscription_required'?'پخش این منبع به اشتراک نیاز دارد':s.error==='audio_unavailable'?'منبع صوتی پاسخ نداد':s.error==='embed_blocked'?'این آهنگ بیرون از YouTube پخش نمی‌شود':'دوباره پخش را بزن'):t.local?'از دانلودها · بدون انترنت':'';
+  const tile=(cls,act,ic,b,s,extra='')=>`<button class="qt ${cls}" data-action="${act}" ${extra}><span class="ic">${icon(ic)}</span><span><b>${b}</b><small>${s}</small></span></button>`;
+ 
+  const fmtPlays=n=>{n=Number(n)||0;return n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e3?(n/1e3).toFixed(1).replace(/\.0$/,'')+'K':String(n)};
+@@ -183,7 +183,7 @@ export function installMusic({request,getUid,getRoute,navigate,audio:directAudio
+    const s=currentState,t=s?.current;if(!t){view='home';draw();return}
+    const bars=waveBars(t.id).map(x=>`<i style="height:${x}px"></i>`).join(''),dl=t.downloadable&&t.provider!=='youtube',have=ids().has(t.id);
+    html=`<div class="amb">${cover(t)}</div><div class="player"><div class="ptop">${button('current-more','more','گزینه‌ها','round')}<span class="mid"><b><i class="live"></i>در حال پخش · موسیقی واخان</b><small dir="auto">${h(fromLabel)}</small></span>${button('back','down','بستن صفحه','round')}</div>`;
+-   html+=`<div class="stage"><div class="disc"><div class="vinyl">${cover(t)}</div><div class="sleeve">${cover(t)}</div></div></div>`;
++   html+=t.embed&&t.provider==='youtube'?'<div class="stage vid"><div class="embed-slot"></div></div>':`<div class="stage"><div class="disc"><div class="vinyl">${cover(t)}</div><div class="sleeve">${cover(t)}</div></div></div>`;
+    html+=`<div class="meta"><span class="tt"><h1 dir="auto">${h(t.title)}</h1><p dir="auto">${h(t.artist)}</p></span>${button('add-list','plus','افزودن به لیست','lk')}</div>`;
+    html+=`<div class="wave" style="--p:${pct(s)}%"><div class="bars">${bars}</div><div class="bars f">${bars}</div><span class="knob"></span><input class="seek" dir="ltr" type="range" min="0" max="${s.duration||1}" value="${s.time}" step="0.1" aria-label="زمان پخش"></div><div class="times"><span data-time>${clock(s.time)}</span><span data-duration>${clock(s.duration)}</span></div>`;
+    html+=`<div class="controls">${button('shuffle','shuffle','تصادفی','s'+(s.shuffle?' on':''),'aria-pressed="'+s.shuffle+'"')}${button('previous','previous','قبلی','m')}${button('toggle',s.paused?'play':'pause',s.paused?'پخش':'مکث','big')}${button('next','next','بعدی','m')}${button('repeat',s.repeat==='one'?'repeat1':'repeat',s.repeat==='one'?'تکرار همین آهنگ':s.repeat==='all'?'تکرار صف':'تکرار خاموش','s'+(s.repeat==='off'?'':' on'))}</div>`;
+diff --git a/src/music-queue.mjs b/src/music-queue.mjs
+index 03d9f40..8317214 100644
+--- a/src/music-queue.mjs
++++ b/src/music-queue.mjs
+@@ -1,6 +1,6 @@
+ import {startupTask,startupProgress} from './music-startup.mjs';
+ /* One owner of queue advancement; catalogue refreshes never replace its snapshot. */
+-export function createMusicQueue({audio,resolve,local,prepare,onChange=()=>{},onError=()=>{},online=()=>navigator.onLine,random=Math.random,now=()=>performance.now(),startupTimeout=25000,localTimeout=120}){
++export function createMusicQueue({audio,resolve,local,prepare,onChange=()=>{},onError=()=>{},onSkip=()=>{},online=()=>navigator.onLine,random=Math.random,now=()=>performance.now(),startupTimeout=25000,localTimeout=120}){
+  let queue=[],index=-1,current=null,serial=0,endedSerial=-1,busy=false,error='',repeat='all',shuffle=false,disposed=false,controller=null,requestedPosition=0,phase='idle',failedPhase='',started=0,startupMs=0;const history=[];
+  const emit=()=>onChange(state());
+  function state(){const timeline=startupProgress({loading:busy||!!error,time:audio.currentTime,duration:busy||error?current?.duration:Number(audio.duration)||current?.duration,position:requestedPosition});return {queue:queue.slice(),index,current,loading:busy,error,repeat,shuffle,paused:busy?false:audio.paused,...timeline,phase,failedPhase,startupMs:busy?Math.max(0,now()-started):startupMs}}
+@@ -54,7 +54,10 @@ export function createMusicQueue({audio,resolve,local,prepare,onChange=()=>{},on
+  function toggle(){if(!current)return;if(busy){++serial;controller?.abort();audio.pause();audio.reset?.();busy=false;phase='paused';emit();return}if(phase==='paused'&&audio.readyState<1)return start(index,requestedPosition);if(audio.ended)return start(index);if(error){if(audio.readyState>=1){error='';void audio.play().catch(()=>{error='play';emit();onError('play')});emit();return}return start(index,audio.currentTime)}if(audio.paused){void audio.play().catch(()=>onError('play'))}else audio.pause();emit()}
+  function seek(value){if(current){audio.currentTime=Math.max(0,Math.min(Number(value)||0,state().duration));emit()}}
+  const failed=()=>{if(current&&!busy){error='play';emit();onError('play')}};audio.addEventListener('error',failed);
++ /* The owner of this song does not let it play outside YouTube: go on by itself, at most three songs in a row. */
++ let skipped=0;const heard=()=>{if(!audio.paused&&Number(audio.currentTime)>1)skipped=0};audio.addEventListener('timeupdate',heard);
++ const unplayable=()=>{if(!current||disposed)return;if(queue.length>1&&skipped<3){skipped++;onSkip(current);void next(1);return}error='embed_blocked';phase='error';emit();onError(error)};audio.addEventListener('unplayable',unplayable);
+  const update=()=>{if(current)emit()};audio.addEventListener('ended',ended);for(const e of ['play','pause','timeupdate','durationchange','waiting','canplay'])audio.addEventListener(e,update);
+  function stop(){++serial;controller?.abort();phase='idle';requestedPosition=0;audio.pause();audio.reset?.();current=null;queue=[];index=-1;busy=false;error='';emit()}
+- return {state,play,next,toggle,seek,stop,retry:()=>start(index,audio.currentTime),setRepeat(v){repeat=['all','one','off'].includes(v)?v:'all';emit()},setShuffle(v){shuffle=!!v;emit()},append(track){if(!queue.some(x=>x.id===track.id))queue.push(track);emit()},remove(i){if(i===index||i<0||i>=queue.length)return;queue.splice(i,1);if(i<index)index--;emit()},dispose(){disposed=true;stop();audio.removeEventListener('ended',ended);audio.removeEventListener('error',failed);for(const e of ['play','pause','timeupdate','durationchange','waiting','canplay'])audio.removeEventListener(e,update)}};
++ return {state,play,next,toggle,seek,stop,retry:()=>start(index,audio.currentTime),setRepeat(v){repeat=['all','one','off'].includes(v)?v:'all';emit()},setShuffle(v){shuffle=!!v;emit()},append(track){if(!queue.some(x=>x.id===track.id))queue.push(track);emit()},remove(i){if(i===index||i<0||i>=queue.length)return;queue.splice(i,1);if(i<index)index--;emit()},dispose(){disposed=true;stop();audio.removeEventListener('ended',ended);audio.removeEventListener('error',failed);audio.removeEventListener('unplayable',unplayable);audio.removeEventListener('timeupdate',heard);for(const e of ['play','pause','timeupdate','durationchange','waiting','canplay'])audio.removeEventListener(e,update)}};
+ }
+diff --git a/src/music-transport.mjs b/src/music-transport.mjs
+index 9d4259b..f9a77f8 100644
+--- a/src/music-transport.mjs
++++ b/src/music-transport.mjs
+@@ -13,7 +13,7 @@ export function createMusicTransport({direct,dock,visible=()=>true,youtube=loadY
+    if(t.provider==='youtube'){
+     const id=/^yt\.([\w-]{11})$/.exec(t.id)?.[1];if(!id)throw Error('track');const YT=await youtube();if(!live(n))return false;
+     const node=document.createElement('div');dock.append(node);
+-    player=new YT.Player(node,{videoId:id,playerVars:{controls:1,playsinline:1,rel:0,autoplay:playing&&visible()?1:0},events:{onReady:e=>{if(!live(n))return;ready=true;frame=e.target.getIframe();if(position)e.target.seekTo(position,true);if(playing&&visible())e.target.playVideo();else e.target.pauseVideo();emit('canplay')},onStateChange:e=>{if(!live(n))return;if(e.data===1){ended=false;state(n,true)}else if(e.data===2||e.data===5)state(n,false);else if(e.data===0)finish(n);else if(e.data===3)emit('waiting')},onAutoplayBlocked:()=>{if(live(n)){state(n,false);emit('pause')}},onError:()=>{if(live(n)){state(n,false);emit('error')}}}});frame=player.getIframe?.();
++    player=new YT.Player(node,{videoId:id,playerVars:{controls:1,playsinline:1,rel:0,autoplay:playing&&visible()?1:0},events:{onReady:e=>{if(!live(n))return;ready=true;frame=e.target.getIframe();if(position)e.target.seekTo(position,true);if(playing&&visible())e.target.playVideo();else e.target.pauseVideo();emit('canplay')},onStateChange:e=>{if(!live(n))return;if(e.data===1){ended=false;state(n,true)}else if(e.data===2||e.data===5)state(n,false);else if(e.data===0)finish(n);else if(e.data===3)emit('waiting')},onAutoplayBlocked:()=>{if(live(n)){state(n,false);emit('pause')}},onError:e=>{if(live(n)){state(n,false);emit([100,101,150].includes(Number(e?.data))?'unplayable':'error')}}}});frame=player.getIframe?.();
+    }else if(t.provider==='soundcloud'){
+     const u=new URL(t.source_url);if(u.protocol!=='https:'||u.hostname!=='soundcloud.com'||!/^\/[\w-]+\/[\w-]+$/.test(u.pathname))throw Error('track');
+     const SC=await soundcloud();if(!live(n))return false;frame=document.createElement('iframe');frame.title='SoundCloud';frame.allow='autoplay';frame.src='https://w.soundcloud.com/player/?'+new URLSearchParams({url:u.href,auto_play:playing&&visible()?'true':'false',show_artwork:'true',visual:'true'});dock.append(frame);player=SC.Widget(frame);
+diff --git a/src/music-view.mjs b/src/music-view.mjs
+index 9d5a2b2..3f2b004 100644
+--- a/src/music-view.mjs
++++ b/src/music-view.mjs
+@@ -147,6 +147,7 @@ img{object-fit:cover;display:block}small{font-size:11.5px;color:var(--muted);fon
+ .ptop .mid b{display:flex;align-items:center;gap:6px;justify-content:center;font-size:12.5px;font-weight:800}.live{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);flex:none}
+ .ptop .round{background:color-mix(in srgb,var(--ink) 9%,transparent);border-color:color-mix(in srgb,var(--ink) 14%,transparent)}
+ .stage{display:flex;align-items:center;justify-content:center;min-height:0;perspective:1000px}
++.stage.vid{align-items:center}.stage.vid .embed-slot{width:100%;max-width:min(100%,calc((100dvh - 430px)*1.7778));min-width:min(100%,356px);aspect-ratio:16/9;min-height:200px;border-radius:18px}
+ .disc{position:relative;height:min(100%,236px);aspect-ratio:1.3}
+ .sleeve{position:absolute;right:0;top:0;height:100%;aspect-ratio:1;border-radius:24px;overflow:hidden;z-index:2;transform:rotateY(-10deg) rotateX(4deg);box-shadow:22px 28px 56px -16px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.14)}
+ .sleeve .art{position:absolute;inset:0}.sleeve:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.22),transparent 38%)}
+diff --git a/src/session.mjs b/src/session.mjs
+index 3b098bf..c0862d9 100644
+--- a/src/session.mjs
++++ b/src/session.mjs
+@@ -2,8 +2,21 @@
+ export class AuthError extends Error{constructor(code){super(code);this.code=code}}
+ export function normalizeOrigin(value){const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('invalid_server');return u.origin}
+ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
++/* When the server is down, background reads wait longer and longer (2 s up to 30 s) instead of every screen asking again and
++   again. One read at a time looks whether the server is back; a tap, a write or the phone coming back online never waits. */
++export function createOutageGuard({now=Date.now,random=Math.random,after=3,base=2000,max=30000,touch=1500}={}){
++ let failures=0,until=0,probing=false,touched=-Infinity;
++ return {
++  touch(){touched=now()},
++  allow(){if(failures<after||now()-touched<touch)return true;if(now()<until||probing)return false;probing=true;return true},
++  success(){failures=0;until=0;probing=false},
++  failure(){probing=false;failures++;if(failures>=after&&now()>=until)until=now()+Math.min(max,base*2**Math.min(10,failures-after))*(.8+random()*.4)},
++  settle(){probing=false},
++  get failing(){return failures>0}
++ };
++}
+ export class SessionBroker{
+- constructor({origin,store,fetch}){this.origin=normalizeOrigin(origin);this.store=store;this.raw=fetch;this.session=null}
++ constructor({origin,store,fetch}){this.origin=normalizeOrigin(origin);this.store=store;this.raw=fetch;this.session=null;this.outage=createOutageGuard()}
+  valid(value){return !!(value&&/^wka1\.[A-Za-z0-9_-]{24}\.[a-f0-9]{32}$/.test(value.key)&&Number.isSafeInteger(value.user?.id)&&value.user.id>0)}
+  async restore(){let saved;try{saved=JSON.parse(await this.store.get('session')||'null')}catch{return null}if(!this.valid(saved)||saved.origin!==this.origin)return null;this.session=saved;return saved}
+  async accept(value){const saved={origin:this.origin,key:value.key,user:{id:Number(value.uid),public_id:value.public_id||null,first_name:value.name||''},new:!!value.new};if(!this.valid(saved))throw Error('invalid_session');await this.store.set('session',JSON.stringify(saved));this.session=saved;return saved}
+@@ -106,20 +119,23 @@ export class SessionBroker{
+   const signal=init.signal||request?.signal;
+   const options={...init,signal,headers,redirect:'error'};
+   const send=()=>this.request(request?new Request(request,options):url.href,request?{signal}:{...options},timeout);
+-  let response;
++  let response;const guard=this.outage;
++  if(method==='GET'&&!guard.allow())throw new TypeError('server_pause');
+   // Financial mutations and sign-in requests are never retried implicitly.
+   for(let attempt=0;attempt<2;attempt++){
+    try{
+     response=await send();
+-    if(method==='GET'&&attempt===0&&[502,503,504].includes(response.status)&&!signal?.aborted){
++    if(method==='GET'&&attempt===0&&!guard.failing&&[502,503,504].includes(response.status)&&!signal?.aborted){
+      await response.body?.cancel().catch(()=>{});await pause(350);continue;
+     }
+     break;
+    }catch(error){
+-    if(method!=='GET'||attempt||signal?.aborted||error?.name==='AbortError')throw error;
++    if(signal?.aborted){guard.settle();throw error}
++    if(method!=='GET'||attempt||guard.failing||error?.name==='AbortError'){guard.failure();throw error}
+     await pause(350);
+    }
+   }
++  if([502,503,504].includes(response.status))guard.failure();else guard.success();
+   if(response.status===401){let value;try{value=await response.clone().json()}catch{}
+    if(value?.err==='auth'&&this.session===owner){this.session=null;await this.store.remove('session');globalThis.window?.dispatchEvent(new Event('wakhan-auth-required'))}
+   }
+diff --git a/src/sign-in.mjs b/src/sign-in.mjs
+index dfe16fe..3641dd3 100644
+--- a/src/sign-in.mjs
++++ b/src/sign-in.mjs
+@@ -5,7 +5,7 @@ export function signInAvailability(config={},platform='web',native=false){
+  const modern=config.signin?.version===1;
+  return {
+   email:!!config.email,
+-  google:(['ios','android'].includes(platform)&&!!config.google&&!!config.native)||(native&&modern&&!!config.signin.google?.[platform]),
++  google:native&&modern?!!config.signin.google?.[platform]:['ios','android'].includes(platform)&&!!config.google&&!!config.native,
+   apple:modern&&native&&platform==='ios'&&!!config.signin.apple?.ios
+  };
+ }
+diff --git a/tests/outage-guard.test.mjs b/tests/outage-guard.test.mjs
+new file mode 100644
+index 0000000..176e1e9
+--- /dev/null
++++ b/tests/outage-guard.test.mjs
+@@ -0,0 +1,34 @@
++import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
++import {SessionBroker,createOutageGuard} from '../src/session.mjs';import {signInAvailability} from '../src/sign-in.mjs';
++const make=raw=>{const b=new SessionBroker({origin:'https://music.kabulcafe.uk',store:{get:async()=>null,set:async()=>{},remove:async()=>{}},fetch:raw});b.session={key:'k',user:{id:1}};return b};
++test('background reads back off while the server is down and resume after one success',async()=>{
++ let t=0,down=true,sent=0;const b=make(async()=>{sent++;return new Response('x',{status:down?502:200})});
++ b.outage=createOutageGuard({now:()=>t,random:()=>.5});
++ for(t=0;t<60000;t+=250)await b.fetch('/api/app/chat/inbox').catch(()=>{});
++ assert(sent<=12,'requests in one minute of outage: '+sent);
++ down=false;t+=31000;assert.equal((await b.fetch('/api/x')).status,200);const n=sent;for(let i=0;i<5;i++)await b.fetch('/api/x');assert.equal(sent,n+5);
++});
++test('a tap and a write are never held back',async()=>{
++ let t=0,sent=0;const b=make(async()=>{sent++;return new Response('x',{status:503})});b.outage=createOutageGuard({now:()=>t,random:()=>.5});
++ for(let i=0;i<6;i++)await b.fetch('/api/x').catch(()=>{});const n=sent;await assert.rejects(b.fetch('/api/x'),/server_pause/);assert.equal(sent,n);
++ await b.fetch('/api/x',{method:'POST',body:'{}'});assert.equal(sent,n+1);b.outage.touch();await b.fetch('/api/x');assert.equal(sent,n+2);
++});
++test('a cancelled probe does not lock reads out',()=>{let t=0;const g=createOutageGuard({now:()=>t,random:()=>.5});for(let i=0;i<3;i++)g.failure();t=5000;assert(g.allow());assert(!g.allow());g.settle();assert(g.allow())});
++test('the native Google button is only live when the server says this phone can use it',()=>{
++ const c=v=>({google:'x',native:true,signin:{version:1,google:{ios:v,android:v}}});
++ assert.equal(signInAvailability(c(false),'ios',true).google,false);assert.equal(signInAvailability(c(true),'ios',true).google,true);
++});
++test('Android declares camera and location without excluding devices that lack them',()=>{
++ const m=readFileSync(new URL('../android/app/src/main/AndroidManifest.xml',import.meta.url),'utf8');
++ for(const p of ['CAMERA','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION'])assert(m.includes('android.permission.'+p));
++ assert(m.includes('android.hardware.camera" android:required="false"'));
++});
++
++test('a song that may not play outside YouTube is skipped, three in a row at most',async()=>{
++ const {createMusicQueue}=await import('../src/music-queue.mjs');const audio=new EventTarget();Object.assign(audio,{paused:true,currentTime:0,duration:9,readyState:0,play:async()=>{audio.paused=false},pause(){audio.paused=true},reset(){}});
++ const skips=[],errors=[];const q=createMusicQueue({audio,local:async()=>null,resolve:async id=>({id,title:id,stream:'x'}),prepare:async()=>true,online:()=>true,onSkip:t=>skips.push(t.id),onError:e=>errors.push(e)});
++ const wait=()=>new Promise(r=>setTimeout(r,20));await q.play(['a','b','c','d','e','f'].map(id=>({id,title:id})),0);
++ for(let i=0;i<4;i++){audio.dispatchEvent(new Event('unplayable'));await wait()}
++ assert.deepEqual(skips,['a','b','c']);assert.equal(q.state().current.id,'d');assert.deepEqual(errors,['embed_blocked']);
++ await q.play([{id:'z',title:'z'}],0);audio.dispatchEvent(new Event('unplayable'));await wait();assert.equal(q.state().error,'embed_blocked');q.dispose();
++});
