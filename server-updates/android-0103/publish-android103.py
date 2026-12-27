@@ -8,7 +8,7 @@ import argparse,contextlib,hashlib,json,os,re,shutil,stat,subprocess,sys,tempfil
 from pathlib import Path
 APP=Path('/opt/wakhan-app-0.2.11-li9z037x')
 KEYS=Path('/opt/wakhan-android/keys/release.properties')
-EXPECTED_APK='PENDING'
+EXPECTED_APK='8ccfca25b2033f9b9a052015b3ab01022ab482ce3abc3d3024ac87ac3e93e951'
 EXPECTED_CERT='eb3eab7d1e1b109187295ebe26e36d7ec4e260c12810f74c2c8114be8dbee1b4'
 URL='https://github.com/rahimidaniyal27-netizen/Wakhan-App/releases/download/android-0.2.88-beta/Wakhan-0.2.88-unsigned.apk'
 PUBLIC_URL='https://music.kabulcafe.uk/download/Wakhan.apk?build=103'
