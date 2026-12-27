@@ -1,0 +1,59 @@
+name: Wakhan 0.2.88 Android build103
+on:
+  push:
+    branches: [claude/project-thread-tdi96b]
+    paths: [.github/workflows/android-0288.yml, delivery0288/**]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-0288-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: false
+      - name: Verify reviewed current source
+        run: python3 delivery0288/verify-source.py
+      - name: Test and compile Android only
+        working-directory: input288/project
+        run: |
+          npm ci --no-audit --no-fund --loglevel=error
+          npm test
+          npm run build
+          npx cap sync android
+          mkdir -p /tmp/wakhan-edge-java-classes
+          javac -d /tmp/wakhan-edge-java-classes android/app/src/main/java/app/wakhan/music/WakhanEdgeInsets.java tests/java/app/wakhan/music/EdgeInsetsTest.java
+          java -cp /tmp/wakhan-edge-java-classes app.wakhan.music.EdgeInsetsTest
+          for try in 1 2 3; do gradle -p android --no-daemon :app:assembleRelease -q && break; [ $try = 3 ] && exit 1; sleep 45; done
+          python3 ../../delivery0288/verify-android.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wakhan-Android-0.2.88-build103-for-server-signing
+          path: |
+            input288/project/Wakhan-0.2.88-unsigned.apk
+            input288/project/android-build-result.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve verified APK for owner signing
+        if: hashFiles('delivery0288/google-services.json') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create android-0.2.88-beta input288/project/Wakhan-0.2.88-unsigned.apk input288/project/android-build-result.json --target "$GITHUB_SHA" --prerelease --title 'Wakhan Android 0.2.88 / build103' --notes 'Android only. 0.2.88: room player no longer locked after a YouTube error, Music plays YouTube as sound only and keeps playing when shrunk; plus everything in 0.2.87. Original release-key signing on owner server is required before installation. Physical-device verification pending.'
