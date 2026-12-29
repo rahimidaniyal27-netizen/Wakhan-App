@@ -15,10 +15,10 @@ Settings per group (g["s"]): hv_gore, hv_violence, hv_child, hv_animal, hv_drugs
   each one of off / review / delete / punish (punish = delete + the group's porn_action) (defaults below). The legacy «graphic_violence» switch turns
   gore + violence off when it is 0, so old groups behave as before.
 """
-import asyncio, html, json, logging, os, re, threading, time
+import asyncio, html, io, json, logging, os, re, threading, time
 import numpy as np
 
-HYPER_REV = 4
+HYPER_REV = 5
 log = logging.getLogger("wakhan.hyper")
 APP = {}
 P = None
@@ -33,6 +33,7 @@ GEM_MIN_CONF = .90                    # Gemini vote counts only with this confid
 SE_MIN = .80                          # Sightengine vote counts from this probability
 VOTES_NEEDED = 2                      # strong votes (base / so400m / Gemini / Sightengine) before an automatic removal
 GUARD_WRONG = 3                       # «اشتباه بود» this many times in 30 days (and not fewer than «درست بود») → that category falls back to review
+TAUGHT_SIM = .94                      # the same for a file somebody taught with a command (wteach.py)
 MEM_SIM = .92                         # cosine to a remembered decision that counts as «the same picture»
 TILE_MIN = .12                        # full-frame hint that is worth a closer look in 5 crops (4 quarters + centre)
 TILES_PER_MEDIA = 2                   # at most this many frames of one media get the crop pass
@@ -254,6 +255,12 @@ def mem_load():
         _MEM["loaded"] = True
 
 
+def mem_reset():
+    """the memory was changed in the database: read it again at the next look"""
+    with _MEM_LOCK:
+        _MEM.update(loaded=False, scope=np.zeros(0, np.int64), bad=np.zeros(0, bool), cat=[], emb=np.zeros((0, 768), np.float32))
+
+
 def mem_add(scope, label, cat, emb, actor):
     """remember one frame embedding as bad:<cat> or clean for a group (scope=cid) or everywhere (scope=0)"""
     try:
@@ -262,13 +269,13 @@ def mem_add(scope, label, cat, emb, actor):
             return False
         mem_load()
         with APP["db"]() as c:
-            c.execute("insert into wk_hv_mem(scope, label, cat, emb, ts, actor) values(?,?,?,?,?,?)", (int(scope), label, cat or "", e.astype(np.float16).tobytes(), int(time.time()), int(actor or 0)))
+            rid = c.execute("insert into wk_hv_mem(scope, label, cat, emb, ts, actor) values(?,?,?,?,?,?)", (int(scope), label, cat or "", e.astype(np.float16).tobytes(), int(time.time()), int(actor or 0))).lastrowid
         with _MEM_LOCK:
             _MEM["scope"] = np.concatenate([[int(scope)], _MEM["scope"]]).astype(np.int64)
             _MEM["bad"] = np.concatenate([[label == "bad"], _MEM["bad"]]).astype(bool)
             _MEM["cat"] = [cat or ""] + _MEM["cat"]
             _MEM["emb"] = np.concatenate([e[None], _MEM["emb"]]) if len(_MEM["emb"]) else e[None].copy()
-        return True
+        return rid or True
     except Exception as exc:  # noqa: BLE001
         log.warning("hyper memory add: %s", type(exc).__name__)
         return False
@@ -415,6 +422,11 @@ def verdict(scores, s, porn_hit=False, cid=0, text_cats=()):
     if kind == "clean":
         STATS["mem_clean"] += 1
         return None
+    if kind == "bad" and mcat.startswith("t:"):           # taught by a person (wteach): deleted, never punished; nobody else checks it, so it has to be closer
+        tcat = mcat[2:]
+        if sim >= TAUGHT_SIM and (tcat not in KEY or setting(s, tcat) != "off"):
+            STATS["mem_bad"] += 1
+            return {"cat": tcat, "action": "delete", "score": sim, "top": "taught", "child": child, "sure": True}
     if kind == "bad" and mcat in KEY and setting(s, mcat) != "off":
         STATS["mem_bad"] += 1
         return {"cat": mcat, "action": setting(s, mcat), "score": sim, "top": "remembered decision", "child": child, "sure": True}
@@ -730,6 +742,12 @@ async def branch(bot, m, g, med):
             return False                                    # nothing here would analyse this media anyway
         if not E.current(m) or getattr(m, "from_user", None) is None:
             return False
+        try:
+            import wteach
+            if await wteach.check(bot, m, fresh, med):     # a file somebody has taught: no model is asked
+                return True
+        except Exception as exc:  # noqa: BLE001
+            log.warning("hyper teach: %s", type(exc).__name__)
         key = (med[1], med[2], nsfw.REVISION)
         try:
             porn_hit, _hits = await nsfw.check(bot, med[0], med[1], med[2], s.get("porn_level", 2))
@@ -771,7 +789,7 @@ async def branch(bot, m, g, med):
             review.trace(m, fresh, "hyper_result", cat=(v or {}).get("cat", "none"), score=round((v or {}).get("score", 0), 2), so=round((v or {}).get("so", 0) or 0, 2))
         except Exception:
             pass
-        if not v:
+        if not v or (v["cat"] == "porn" and not APP["porn_on"](fresh)):
             return False
         return await act(bot, m, fresh, med, v)
     except asyncio.CancelledError:
@@ -881,56 +899,44 @@ def _cat_of(d):
     return parts[1] if len(parts) > 1 and parts[0] == "hv" else ""
 
 
+def _iso(t):
+    return "\u2068%s\u2069" % _h(t)
+
+
 def caption(d, title):
+    """short on purpose (owner, 29.12.2026): what, how sure, who, where; after the decision: the outcome and who decided"""
     E = P.E
     cat = _cat_of(d)
-    ic = ICON.get(cat, ("shield", "🛡"))
+    fa = FA.get(cat, cat)
     act = (d.get("action") or "").split(":")[-1]
-    act_fa = {"review": "بررسی لازم", "delete": "فقط پاک شد", "warn": "پاک + اخطار", "mute": "پاک + سکوت", "ban": "پاک + بن", "punish": "پاک + مجازات"}.get(act, act)
-    head = "هایپر ویژن: %s" % FA.get(cat, cat)
-    if d["status"] == "gray":
-        head += " · مشکوک"
-    elif d["status"] == "open":
-        head += " · پاک شد"
-    else:
-        head += " · بازبینی شد"
-    lines = ["%s <b>%s</b> · %s" % (E(*ic), head, _h(title)),
-             "%s <a href=\"tg://user?id=%d\">%s</a> <code>%d</code>" % (E("id", "🪪"), d["user_id"], _h(d["name"]), d["user_id"]),
-             "%s کار ربات: <b>%s</b>" % (E("mute", "⚖️"), act_fa)]
-    try:
-        extra = json.loads(d.get("keys") or "{}")
-        if isinstance(extra, dict) and extra.get("score") is not None:
-            so = float(extra.get("so") or 0)
-            lines.append("%s اطمینان: <b>%d%%</b>%s" % (E("stats", "📊"), int(float(extra["score"]) * 100), (" · نظر دوم: <b>%d%%</b>" % int(so * 100)) if so else ""))
-            bits = []
-            if "gem_ok" in extra:
-                bits.append("Gemini %s" % ("✓" if extra.get("gem_ok") else "✗"))
-            if "se_ok" in extra:
-                bits.append("Sightengine %s" % ("✓" if extra.get("se_ok") else "✗"))
-            if bits:
-                lines.append("%s رأی‌ها: %s" % (E("vote", "🗳"), " · ".join(bits)))
-        if isinstance(extra, dict) and extra.get("mid"):
-            lines.append("%s <a href=\"%s\">دیدن پیام</a>" % (E("link", "🔗"), _link(d["chat_id"], int(extra["mid"]))))
-    except Exception:
-        pass
-    if d["status"] == "gray":
-        lines += ["", "پیام پاک نشده — «پاک کن» حذفش می‌کند، «سالم است» آن را بی‌خطر ثبت می‌کند و ربات این را یاد می‌گیرد"]
-    elif d["status"] == "ok" and act == "review":
-        lines += ["", "✅ <b>سالم بود</b> · توسط %s" % _h(d["actor"]), "این رسانه در این گروپ دیگر گزارش نمی‌شود"]
-    elif d["status"] == "ok":
-        lines += ["", "✅ <b>پاک‌کردن درست بود</b> · توسط %s" % _h(d["actor"])]
-    elif d["status"] == "no":
-        lines += ["", "❌ <b>اشتباه بود</b> · توسط %s" % _h(d["actor"]), "✅ کار ربات برگشت و این رسانه در این گروپ دیگر پاک نمی‌شود"]
-    elif d["status"] == "del":
-        lines += ["", "🗑 <b>پاک شد</b> · توسط %s" % _h(d["actor"])]
-    elif d["status"] == "gray":
-        lines += ["", "ربات مطمئن نبود؛ یکی از مدیران تصمیم بگیرد."]
-    return "\n".join(lines)
+    who = "<a href=\"tg://user?id=%d\">%s</a> · %s" % (d["user_id"], _iso(d["name"]), _iso(title))
+    st = d["status"]
+    if st in ("gray", "open"):
+        pct = ""
+        try:
+            extra = json.loads(d.get("keys") or "{}")
+            if isinstance(extra, dict) and extra.get("score") is not None:
+                pct = " · %d%%" % int(float(extra["score"]) * 100)
+        except Exception:
+            pass
+        if st == "gray":
+            return "%s <b>%s؟</b>%s\n%s" % (E("antiporn", "🛡"), fa, pct, who)
+        done = {"warn": "پاک شد + اخطار", "mute": "پاک شد + سکوت", "ban": "پاک شد + بن"}.get(act, "پاک شد")
+        return "%s <b>%s: %s</b>%s\n%s" % (E("antiporn", "🛡"), fa, done, pct, who)
+    ic, out = {"del": (("trash", "🗑"), "پاک شد"), "no": (("undo", "↩️"), "اشتباه بود؛ برگردانده شد")}.get(st, (("ok", "✅"), "سالم بود" if act == "review" else "پاک‌کردن درست بود"))
+    return "%s <b>%s</b>\n%s · %s\nتصمیم %s" % (E(*ic), out, fa, who, _iso(d.get("actor") or ""))
 
 
 def kb(d):
     if d["status"] == "gray":
-        return P.KB([[P.B("پاک کن", "wp:Y:del:%d" % d["id"], "danger", "trash"), P.B("سالم است", "wp:Y:ok:%d" % d["id"], "success", "ok")]])
+        rows = [[P.B("پاک کن", "wp:Y:del:%d" % d["id"], "danger", "trash"), P.B("سالم است", "wp:Y:ok:%d" % d["id"], "success", "ok")]]
+        try:
+            mid = int((json.loads(d.get("keys") or "{}") or {}).get("mid") or 0)
+        except Exception:
+            mid = 0
+        if mid and str(d["chat_id"]).startswith("-100"):
+            rows.append([P.B("دیدن در گروپ", url=_link(d["chat_id"], mid))])
+        return P.KB(rows)
     if d["status"] == "open":
         return P.KB([[P.B("درست بود", "wp:Y:ok:%d" % d["id"], "success", "ok"), P.B("اشتباه بود", "wp:Y:no:%d" % d["id"], "danger", "no")]])
     return {"inline_keyboard": []}
@@ -994,18 +1000,119 @@ def _remember(cid, label, cat, extra, actor_user):
 
 
 def _pick(m):
+    """what a review card shows: (method, field, file id) for a photo, video or gif; ("small", file id) for the preview picture of a sticker, a round
+    video or a file — Telegram does not take a preview's id back, it has to be uploaded again"""
     if getattr(m, "photo", None):
         return "sendPhoto", "photo", m.photo[-1].file_id
     for attr, method in (("video", "sendVideo"), ("animation", "sendAnimation")):
         v = getattr(m, attr, None)
         if v:
             return method, attr, v.file_id
+    v = getattr(m, "sticker", None)
+    if v and not getattr(v, "is_animated", False) and not getattr(v, "is_video", False):
+        return "small", v.file_id
     for attr in ("sticker", "video_note", "document"):
         v = getattr(m, attr, None)
         th = getattr(v, "thumbnail", None) if v else None
         if th:
-            return "sendPhoto", "photo", th.file_id
+            return "small", th.file_id
     return None
+
+
+def _jpeg(raw):
+    from PIL import Image
+    im = Image.open(io.BytesIO(raw)).convert("RGBA")
+    k = 512 / max(im.size)
+    if k > 1:
+        im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))))
+    bg = Image.new("RGB", im.size, (255, 255, 255)); bg.paste(im, mask=im.getchannel("A"))
+    out = io.BytesIO(); bg.save(out, "JPEG", quality=88)
+    return out.getvalue()
+
+
+async def _preview(bot, m):
+    """_pick, with the small picture fetched: ("up", jpeg bytes)"""
+    pick = _pick(m)
+    if not pick or pick[0] != "small":
+        return pick
+    try:
+        buf = io.BytesIO()
+        await asyncio.wait_for(bot.download(pick[1], destination=buf), 15)
+        return "up", await asyncio.to_thread(_jpeg, buf.getvalue())
+    except Exception as e:  # noqa: BLE001
+        P._log("hyper preview: %s" % type(e).__name__)
+        return None
+
+
+async def _send(bot, chat, pick, cap, mk, lang=None):
+    """one card: with the picture under a spoiler when there is one, else (or when that fails) as text. -> message id, negative for a text, 0 = not sent"""
+    if pick and pick[0] == "up":
+        try:
+            from aiogram.types import BufferedInputFile, InlineKeyboardMarkup
+            c2, k2 = P._plain_text(cap), {"inline_keyboard": [[{k: v for k, v in b.items() if k in ("text", "callback_data", "url")} for b in r] for r in mk["inline_keyboard"]]}
+            try:
+                import wi18n
+                if lang in wi18n.LANGS:
+                    t_ = await wi18n.localize("sendPhoto", {"caption": c2, "reply_markup": k2}, lang)
+                    c2, k2 = t_["caption"], t_["reply_markup"]
+            except Exception:
+                pass
+            res = await bot.send_photo(chat, BufferedInputFile(pick[1], "p.jpg"), caption=c2, parse_mode="HTML", has_spoiler=True, disable_notification=True,
+                                       reply_markup=InlineKeyboardMarkup.model_validate(k2))
+            return res.message_id
+        except Exception as e:  # noqa: BLE001
+            P._log("hyper card picture: %s" % type(e).__name__)
+    elif pick:
+        method, field, fid = pick
+        ok, res = await P.api(bot, method, _lang=lang, chat_id=chat, **{field: fid}, caption=cap, parse_mode="HTML", has_spoiler=True, reply_markup=mk, disable_notification=True)
+        if not ok and P._emoji_err(res):
+            ok, res = await P.api(bot, method, _lang=lang, chat_id=chat, **{field: fid}, caption=P._plain_text(cap), parse_mode="HTML", has_spoiler=True,
+                                  reply_markup=P._plain_kb(mk), disable_notification=True)
+        if ok and isinstance(res, dict) and res.get("message_id"):
+            return res["message_id"]
+    for c_, k_ in ((cap, mk), (P._plain_text(cap), P._plain_kb(mk))):
+        ok, res = await P.api(bot, "sendMessage", _lang=lang, chat_id=chat, text=c_, parse_mode="HTML", reply_markup=k_, disable_notification=True, disable_web_page_preview=True)
+        if ok and isinstance(res, dict) and res.get("message_id"):
+            return -res["message_id"]
+        if not P._emoji_err(res):
+            break
+    return 0
+
+
+def _dm_tables():
+    with APP["db"]() as c:
+        c.execute("create table if not exists wk_hv_dm(rid integer, chat_id integer, mid integer, lang text, ts integer)")
+        c.execute("create index if not exists wk_hv_dm_i on wk_hv_dm(rid)")
+
+
+async def _dm_cards(bot, d, title, pick):
+    """no log channel: the card goes to the group's owner and to the bot's maker; the message ids are kept, so the decision can replace every copy"""
+    import wbetray
+    import wi18n
+    _dm_tables()
+    cap, mk = caption(d, title), kb(d)
+    owner = await wbetray._creator(bot, d["chat_id"])
+    dev = APP.get("OWNER")
+    to = ([(dev, "fa")] if dev and (owner is None or owner.id != dev) else []) + ([(owner.id, wi18n.lang_of(d["chat_id"]))] if owner is not None else [])
+    for uid, lg in to:
+        mid = await _send(bot, uid, pick, cap, mk, lg)
+        if mid:
+            with APP["db"]() as c:
+                c.execute("insert into wk_hv_dm(rid, chat_id, mid, lang, ts) values(?,?,?,?,?)", (d["id"], uid, mid, lg or "fa", int(time.time())))
+                c.execute("delete from wk_hv_dm where ts<?", (int(time.time()) - 60 * 86400,))
+
+
+async def _replace(bot, chat, mid, cap, lang=None):
+    """a decided card goes away (picture and buttons too) and one short line with the outcome takes its place. -> new message id (negative = text)"""
+    ok, _r = await P.api(bot, "deleteMessage", chat_id=chat, message_id=abs(mid))
+    if ok:
+        return await _send(bot, chat, None, cap, {"inline_keyboard": []}, lang) or mid
+    none = {"inline_keyboard": []}                       # older than 48 hours: Telegram only lets us change it
+    c_ = P._plain_text(cap)
+    ok, _r = await P.api(bot, "editMessageCaption", _lang=lang, chat_id=chat, message_id=abs(mid), caption=c_, parse_mode="HTML", reply_markup=none)
+    if not ok:
+        await P.api(bot, "editMessageText", _lang=lang, chat_id=chat, message_id=abs(mid), text=c_, parse_mode="HTML", reply_markup=none, disable_web_page_preview=True)
+    return mid
 
 
 async def card(bot, m, g, med, v, status):
@@ -1030,35 +1137,21 @@ async def card(bot, m, g, med, v, status):
         RECENT[(g["id"], u.id)] = time.time()
         d = _row(rid)
         title = re.sub(r"[<>&]", "", getattr(m.chat, "title", "") or "")[:40]
-        cap, mk = caption(d, title), kb(d)
+        text_only = cat in ("child_sexual", "child_abuse") or (v.get("child", 0) >= CHILD_MIN)      # such media is never sent on, to nobody
         if not ch:
             if status == "gray":
                 try:
-                    import wbetray
-                    await wbetray.alert(bot, g["id"], P._plain_text(cap), mk, mention_group=False, title="هایپر ویژن", icon=ICON.get(cat, ("shield", "🛡")))
+                    await _dm_cards(bot, d, title, None if text_only else await _preview(bot, m))
                 except Exception as e:
                     P._log("hyper alert: %s" % e)
             return
         import wlog
         if not wlog.cats(s).get("prot"):
             return
-        text_only = cat in ("child_sexual", "child_abuse") or (v.get("child", 0) >= CHILD_MIN)
-        pick = None if text_only else _pick(m)
-        ok, res = False, None
-        if pick:
-            method, field, fid = pick
-            ok, res = await P.api(bot, method, chat_id=ch, **{field: fid}, caption=cap, parse_mode="HTML", has_spoiler=True, reply_markup=mk, disable_notification=True)
-            if not ok and P._emoji_err(res):
-                ok, res = await P.api(bot, method, chat_id=ch, **{field: fid}, caption=P._plain_text(cap), parse_mode="HTML", has_spoiler=True,
-                                      reply_markup=P._plain_kb(mk), disable_notification=True)
-        sent_text = False
-        if not ok:
-            ok, res = await P.api(bot, "sendMessage", chat_id=ch, text=P._plain_text(cap), parse_mode="HTML", reply_markup=P._plain_kb(mk),
-                                  disable_notification=True, disable_web_page_preview=True)
-            sent_text = True
-        if ok and isinstance(res, dict) and res.get("message_id"):
+        mid = await _send(bot, ch, None if text_only else await _preview(bot, m), caption(d, title), kb(d))
+        if mid:
             with APP["db"]() as c:
-                c.execute("update wk_review set log_mid=? where id=?", (res["message_id"] * (-1 if sent_text else 1), rid))
+                c.execute("update wk_review set log_mid=? where id=?", (mid, rid))
     except Exception as e:
         P._log("hyper card: %s" % e)
 
@@ -1075,20 +1168,32 @@ async def alert_staff(bot, m, g, v):
         P._log("hyper staff alert: %s" % e)
 
 
-async def _redraw(bot, d):
-    title = ""
+async def _title(bot, cid):
     try:
-        title = re.sub(r"[<>&]", "", (await bot.get_chat(d["chat_id"])).title or "")[:40]
+        return re.sub(r"[<>&]", "", (await bot.get_chat(cid)).title or "")[:40]
     except Exception:
-        pass
-    cap, mk = P._plain_text(caption(d, title)), kb(d)
-    mid = d.get("log_mid") or 0
-    if not d.get("log_chat") or not mid:
-        return
-    if mid < 0:
-        await P.api(bot, "editMessageText", chat_id=d["log_chat"], message_id=-mid, text=cap, parse_mode="HTML", reply_markup=mk, disable_web_page_preview=True)
-    else:
-        await P.api(bot, "editMessageCaption", chat_id=d["log_chat"], message_id=mid, caption=cap, parse_mode="HTML", reply_markup=mk)
+        return ""
+
+
+async def _redraw(bot, d, pressed=None):
+    """every copy of the card (log channel, private messages) shows the outcome; pressed = (chat, message id) of the button that was used"""
+    cap = caption(d, await _title(bot, d["chat_id"]))
+    done = set()
+    if d.get("log_chat") and d.get("log_mid"):
+        done.add((d["log_chat"], abs(d["log_mid"])))
+        new = await _replace(bot, d["log_chat"], d["log_mid"], cap)
+        with APP["db"]() as c:
+            c.execute("update wk_review set log_mid=? where id=?", (new, d["id"]))
+    _dm_tables()
+    with APP["db"]() as c:
+        rows = [tuple(r) for r in c.execute("select rowid, chat_id, mid, lang from wk_hv_dm where rid=?", (d["id"],)).fetchall()]
+    for rowid, chat, mid, lg in rows:
+        done.add((chat, abs(mid)))
+        new = await _replace(bot, chat, mid, cap, lg)
+        with APP["db"]() as c:
+            c.execute("update wk_hv_dm set mid=? where rowid=?", (new, rowid))
+    if pressed and pressed not in done:                  # a card from before this version: nobody had kept its number
+        await _replace(bot, pressed[0], pressed[1], cap)
 
 
 def stats(cid=None, days=7):
@@ -1145,7 +1250,7 @@ def auto_guard(cid, cat, actor_user):
         return False
 
 
-async def decide(bot, rid, act, actor_user):
+async def decide(bot, rid, act, actor_user, pressed=None):
     """shared by the card buttons and the mini app queue. act: ok / no / del. -> (ok, message)"""
     d = _row(rid)
     if not d or not (d.get("action") or "").startswith("hv:"):
@@ -1179,14 +1284,14 @@ async def decide(bot, rid, act, actor_user):
             except Exception as e:
                 P._log("hyper del: %s" % e)
         with APP["db"]() as c:
-            _label(c, cid, keys, "violence" if cat in ("gore", "violence", "child_abuse", "animal_abuse") else "sexual" if cat == "child_sexual" else cat, actor_user.id, now)
+            _label(c, cid, keys, "violence" if cat in ("gore", "violence", "child_abuse", "animal_abuse") else "sexual" if cat in ("child_sexual", "porn") else cat, actor_user.id, now)
             c.execute("update wk_review set status=?, actor=? where id=?", ("del", actor, d["id"]))
         _remember(cid, "bad", cat, extra, actor_user)
         APP["logit"](cid, actor_user.id, "hv:" + cat, "manual:%s" % ("deleted" if done else "already_gone"))
         new = "del"
     elif d["status"] == "open" and act == "ok":
         with APP["db"]() as c:
-            _label(c, cid, keys, "violence" if cat in ("gore", "violence", "child_abuse", "animal_abuse") else "sexual" if cat == "child_sexual" else cat, actor_user.id, now)
+            _label(c, cid, keys, "violence" if cat in ("gore", "violence", "child_abuse", "animal_abuse") else "sexual" if cat in ("child_sexual", "porn") else cat, actor_user.id, now)
             c.execute("update wk_review set status=?, actor=? where id=?", ("ok", actor, d["id"]))
         _remember(cid, "bad", cat, extra, actor_user)
         APP["logit"](cid, actor_user.id, "hvreview:ok", "%s:%d" % (cat, d["user_id"]))
@@ -1221,16 +1326,19 @@ async def decide(bot, rid, act, actor_user):
         return False, "این دکمه برای این کارت نیست."
     d.update(status=new, actor=actor)
     try:
-        await _redraw(bot, d)
-    except Exception:
-        pass
-    return True, "ثبت شد"
+        await _redraw(bot, d, pressed)
+    except Exception as e:
+        P._log("hyper redraw: %s" % type(e).__name__)
+    return True, {"del": "پاک شد", "no": "برگردانده شد"}.get(new, "ثبت شد")
 
 
 async def on_callback(q):
     bot, u = q.bot, q.from_user
     parts = (q.data or "").split(":")
     act = parts[2] if len(parts) > 2 else ""
+    if act.startswith("t"):
+        import wteach
+        return await wteach.on_callback(q)
     rid = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else 0
     d = _row(rid) if rid else None
     if not d or act not in ("ok", "no", "del"):
@@ -1238,7 +1346,13 @@ async def on_callback(q):
     rights, role = await P.rights_of(bot, d["chat_id"], u.id)
     if role is None or not ({"ban", "mute", "settings", "purge"} & set(rights or [])) and role not in ("developer", "owner", "assistant"):
         return await q.answer("فقط مدیرانی که حق پاک‌کردن، بن یا تنظیمات دارند.", show_alert=True)
-    ok, msg = await decide(bot, rid, act, u)
+    at = (q.message.chat.id, q.message.message_id) if getattr(q, "message", None) is not None else None
+    ok, msg = await decide(bot, rid, act, u, at)
+    if not ok and at and d["status"] not in ("gray", "open"):      # somebody else decided, or an old card whose buttons had stayed: show the outcome here
+        try:
+            await _replace(bot, at[0], at[1], caption(d, await _title(bot, d["chat_id"])))
+        except Exception:
+            pass
     await q.answer(msg, show_alert=not ok)
 
 
@@ -1320,4 +1434,9 @@ def install(app, panel):
         _wrap_vision()
     except Exception as e:
         panel._log("hyper wrap: %s" % e)
+    try:
+        import wteach, sys
+        wteach.install(APP, panel, sys.modules[__name__])
+    except Exception as e:
+        panel._log("hyper teach install: %s" % e)
     threading.Thread(target=_warm, name="hyper-warm", daemon=True).start()
