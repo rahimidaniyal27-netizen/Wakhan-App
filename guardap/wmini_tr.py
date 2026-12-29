@@ -527,6 +527,75 @@ cu_XTR|سټارز|Stars
 cu_IRT|تومان|Toman
 cu_USDT|USDT|USDT
 cu_TON|TON|TON
+t_mem|غړي|Members
+t_more|نور|More
+h_members|{n} غړي|{n} members
+h_sub_d|ګډون: {n} ورځې|Plan: {n} days
+h_awake|ساتونکی ویښ دی|Guard is awake
+h_care|پاملرنې ته اړتیا|Needs attention
+h_safe|ګروپ خوندي دی|The group is safe
+h_check|څو شیان وګوره|A few things to check
+h_off|ساتنه بنده ده|Protection is off
+h_today|نن {n} ځوروونکي پیغامونه ونیول شول|{n} unwanted messages caught today
+h_level|د ساتنې کچه|Protection level
+h_wait|ستا پرېکړې ته په تمه|Waiting for you
+h_wait_n|{n} مورده په تمه دي|{n} waiting
+h_none_wait|هېڅ شی ستا په تمه نه دی|Nothing is waiting for you
+h_parts|برخې|Sections
+h_locks_n|{n} قلفونه تړلي|{n} locks on
+h_games_n|{n} لوبې|{n} games
+h_stats_s|7 او 30 ورځې|7 and 30 days
+h_sched|مهالوېش|Schedule
+h_sched_n|{n} پیغامونه|{n} messages
+h_days_n|{n} ورځې|{n} days
+h_week|په 7 ورځو کې ځوروونکي|caught in 7 days
+p_sub|یوه کچه وټاکه، یا هر قلف جلا تنظیم کړه|Pick a level, or set each lock yourself
+p_shields|ډالونه|Shields
+p_locks_on|له {m} څخه {n} تړلي|{n} of {m} on
+p_all|نور تنظیمات|More settings
+p_help|د دې برخې لارښود|Help for this part
+q_sub|{n} مورده|{n} items
+q_all|د ټولو {n} کسانو منل|Approve all {n}
+m_find|نوم یا آیډي ولټوه|Search name or ID
+m_sub|{n} کسان · {a} مدیران|{n} people · {a} admins
+m_all|ټول|All
+m_adm|مدیران|Admins
+m_warned|خبرداری لرونکي|Warned
+m_top|د اونۍ تر ټولو فعال|Most active this week
+m_msgs|{n} پیغامونه|{n} messages
+m_recent|وروستی فعالیت|Recently active
+m_line|په 7 ورځو کې {n} پیغامونه · خبرداری {w}/{m}|{n} msgs in 7 days · warnings {w}/{m}
+m_more|نور وښایه|Show more
+m_vip|ځانګړی|VIP
+m_card|د غړي کارت|Member card
+m_m7|د 7 ورځو پیغامونه|Messages, 7 days
+m_about|د دې غړي په اړه|About this member
+m_last|وروستی پیغام|Last message
+m_m30|په 30 ورځو کې پیغامونه|Messages in 30 days
+m_viol30|په 30 ورځو کې سرغړونې|Violations in 30 days
+m_acts|له دې غړي سره کار|Actions
+m_next|تر «{t}» پورې|Until “{t}”
+m_left|{n} نمرې پاتې|{n} points to go
+m_state|حالت|Status
+s_caught|څه ونیول شول|What was caught
+g_sub|د ګروپ له غړو سره لوبې وکړه|Play with your group
+g_now|همدا اوس|Right now
+mo_sub|نور وسایل او تنظیمات|Other tools and settings
+mo_sched|مهالوېش شوی پیغام|Scheduled messages
+mo_active|{n} فعال|{n} active
+mo_replies|اتومات ځواب|Auto replies
+mo_replies_n|{n} ځوابونه|{n} replies
+mo_welcome|ښه راغلاست|Welcome message
+mo_on|روښانه|On
+mo_off|بند|Off
+mo_manage|مدیریت|Management
+mo_admins|د مدیرانو ډله|Admin team
+mo_admins_n|{n} مدیران|{n} admins
+mo_app|اپلیکېشن|App
+q_k_joins|غړیتوب|Joins
+q_k_reports|راپور|Reports
+q_k_vision|هایپر ویژن|Hyper Vision
+q_k_cases|د خیانت ضد|Betrayal
 """
 
 _LAB = """
@@ -749,6 +818,8 @@ t.me/…bot?start=… پاک + 10 دقیقه سکوت|t.me/…bot?start=… پا
 نام، عکس، ادمین‌ها و سنجاق را نگه می‌دارد|نوم، انځور، اډمینان او ټومبل شوي ساتي|Keeps the name, photo, admins and pin
 ورود کنترل می‌شود|ننوتل کنټرولېږي|Joining is controlled
 ورود بدون کپچا و بدون تأیید|بې کپچا او بې تاییده ننوتل|Joining without captcha or approval
+امروز|نن|Today
+دیروز|پرون|Yesterday
 """
 
 

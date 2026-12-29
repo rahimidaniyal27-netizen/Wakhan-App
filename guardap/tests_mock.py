@@ -38,8 +38,8 @@ class Mock:
         room(R3, [A, C1], A, [(0, "new")])
     def me(s, lang):
         ui = dict(UI) if lang == "fa" else {**UI, **wmini_tr.UI[lang]}
-        G = lambda i, t, h, d, p: {"id": i, "title": t, "photo": "", "health": h, "sub": {"active": h != "renew", "until": "1405/11/02", "until_text": "1405/11/02", "days": d}, "porn": p, "manual": 0}
-        return {"lang": lang, "ui": ui, "uid": A, "name": "Ershad", "is_owner": True, "staff": True, "bot": "WakhanGuardBot", "old": "", "pic": "", "unread": 9, "today": {"removed": 14, "tabchi": 2, "abm": 1},
+        G = lambda i, t, h, d, p: {"id": i, "title": t, "photo": "", "role": "owner", "health": h, "sub": {"active": h != "renew", "until": "1405/11/02", "until_text": "1405/11/02", "days": d}, "porn": p, "manual": 0}
+        return {"lang": lang, "ui": ui, "uid": A, "name": "Ershad", "is_owner": True, "staff": True, "bot": "WakhanGuardBot", "old": "", "pic": "", "unread": 9, "help": "WakhanHelp", "gv": dict({"art": "a34"}, **getattr(s, "gv", {})), "today": {"removed": 14, "tabchi": 2, "abm": 1},
                 "groups": [G(-1001, "PULSAR", "ok", 23, True), G(-1002, "𝐑𝐄𝐂𝐎𝐈𝐋 𝐂𝐇𝐀𝐓", "ok", 5, False), G(-1003, "واخان | گپ و گفت", "renew", 0, False)]}
     def state(s, r, after, first):
         msgs = [m for m in r["msgs"] if m["n"] > after][-120:]; me = next(m for m in r["mem"] if m["uid"] == A)
@@ -56,6 +56,7 @@ class Mock:
             try:
                 if path in ("/wk/", "/wk"): return await r.fulfill(body=open(s.html, encoding="utf-8").read(), content_type="text/html; charset=utf-8")
                 if path.startswith("/wk/font/"): return await r.fulfill(body=open(HERE + "/" + os.path.basename(path), "rb").read(), content_type="font/woff2")
+                if path.startswith("/wk/gs/art/"): return await r.fulfill(body=open(HERE + "/art34/" + os.path.basename(path), "rb").read(), content_type="image/webp")
                 if "telegram-web-app" in u: return await r.fulfill(body="", content_type="text/javascript")
                 if extra:
                     x = extra(path, qs, r.request)

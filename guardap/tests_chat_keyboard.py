@@ -1,9 +1,10 @@
-"""the message field sits on the keyboard: 13 screen sizes x 4 kinds of keyboards; python3 tests_chat_keyboard.py fa 0,1,2,..,12"""
+"""the message field sits on the keyboard: 13 screen sizes x 4 kinds of keyboards; python3 tests_chat_keyboard.py fa 0,1,2,..,12 [fs]
+fs = the app is full screen (rev 34): Telegram's own buttons lie over the top of the page, the chat starts below them"""
 import sys, asyncio, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tests_mock import *
-GEO="""()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),v=visualViewport,top=v.offsetTop,bot=Math.min(top+v.height,window.__tgvh||1e9),W=innerWidth,c=q('.cmp'),f=q('.cmp .fld'),s=q('#psd'),t=q('#ptx'),hd=q('.rhd'),m=q('#msgs'),l=document.querySelector('#mlist').lastElementChild.getBoundingClientRect(),o=[];
+GEO="""()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),v=visualViewport,top=v.offsetTop,bot=Math.min(top+v.height,window.__tgvh||1e9),W=innerWidth,c=q('.cmp'),f=q('.cmp .fld'),s=q('#psd'),t=q('#ptx'),hd=q('.rhd'),pad=parseFloat(getComputedStyle(document.querySelector('#room')).paddingTop)||0,m=q('#msgs'),l=document.querySelector('#mlist').lastElementChild.getBoundingClientRect(),o=[];
 const e=document.querySelector('#epan').getBoundingClientRect(),eo=e.height>4;const end=eo?e.bottom:c.bottom;
-if(Math.abs(end-bot)>1.2)o.push('composer ends at '+end.toFixed(1)+' visible end '+bot.toFixed(1));if(hd.height&&(hd.top<top-1||hd.top>top+1))o.push('header at '+hd.top+' visible top '+top);
+if(Math.abs(end-bot)>1.2)o.push('composer ends at '+end.toFixed(1)+' visible end '+bot.toFixed(1));if(hd.height&&(hd.top<top+pad-1||hd.top>top+pad+1))o.push('header at '+hd.top+' visible top '+top+' + '+pad);const fs=window.__fs||0,want=document.querySelector('#room').classList.contains('tiny')?(fs>60?54:0):fs;if(pad!==want)o.push('room starts '+pad+' below the top, wanted '+want);
 if(s.bottom>bot+.5||t.bottom>bot+.5||f.bottom>bot+.5)o.push('field hidden');if(s.left<0||s.right>W+.5||f.left<0||f.right>W+.5)o.push('field outside');if(t.width<60)o.push('field narrow '+t.width);
 if(m.height<(bot-top-(eo?e.height:0)<210?28:60))o.push('messages '+Math.round(m.height)+'px');if(RM.dist===0&&(l.bottom>m.bottom+1||l.bottom<m.bottom-14&&document.querySelector('#msgs').scrollHeight>m.height+2))o.push('last message '+l.bottom.toFixed(0)+' of '+m.bottom.toFixed(0));
 if(document.querySelector('#room').classList.contains('kb')&&!eo&&c.bottom-f.bottom>12)o.push('gap under field '+(c.bottom-f.bottom));if(document.documentElement.scrollWidth>W)o.push('page wider');return o}"""
@@ -17,6 +18,7 @@ async def main():
         for (w,hh,kb) in part:
             for mode in ("resize","overlay","pan","tg"):
                 M=Mock(); pg=await M.open(b,w,hh,"ios" if mode in("resize","pan") else "android",LG,"p=pc",vv=True,scale=1); pr=[]
+                if len(sys.argv)>3: await pg.evaluate("(n)=>{window.__fs=n;Telegram.WebApp.isFullscreen=true;const s=document.documentElement.style;s.setProperty('--tg-safe-area-inset-top',(n>60?54:0)+'px');s.setProperty('--tg-content-safe-area-inset-top',(n>60?n-54:n)+'px');roomFit()}",100 if hh>w else 40); await pg.wait_for_timeout(120)
                 async def key(on):
                     if mode=="resize": await pg.set_viewport_size({"width":w,"height":hh-kb if on else hh})
                     elif mode=="tg": await pg.evaluate("(k)=>{window.__tgvh=k?innerHeight-k:0;__tg.emit('viewportChanged',{isStateStable:true})}",kb if on else 0)

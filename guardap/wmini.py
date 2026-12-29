@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 33
+MINI_REV = 34
 import asyncio
 import contextvars
 import html
@@ -784,7 +784,7 @@ async def api_me(req):
     _photos_later([g["id"] for g in gs])
     lang = _pref_lang(uid) or (gs[0]["lang"] if gs and gs[0]["lang"] in ("ps", "en") else "fa")
     tok = _session_token(u) if not u.get("session") else None
-    resp = J({"lang": lang, "ui": await _ui_strings(lang), "tok": tok, "uid": uid, "name": u.get("first_name", ""), "pic": _user_pic(uid), "unread": _pc_counts(uid)[1], "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""), "gv": GAMES_V,
+    resp = J({"lang": lang, "ui": await _ui_strings(lang), "tok": tok, "uid": uid, "name": u.get("first_name", ""), "pic": _user_pic(uid), "unread": _pc_counts(uid)[1], "is_owner": uid == P.APP.get("OWNER"), "staff": staff, "groups": gs, "today": tot, "bot": (P.APP.get("ME") or {}).get("username", ""), "gv": GAMES_V, "help": getattr(B, "OWNER_USER", "") or "",
               "old": (W.get("WEBAPP_URL") or getattr(B, "WEBAPP_URL", "") or ""), "session": bool(u.get("session"))})
     if tok:                                         # signed in with fresh Telegram data: (re)issue the session cookie
         resp.set_cookie("wk_s", tok, max_age=SESSION_DAYS * 86400, path="/wk/", secure=True, httponly=True, samesite="Lax")
@@ -1377,7 +1377,8 @@ async def api_group(req):
     lang = _lang(cid)
     rights, role = await P.rights_of(_bot(), cid, uid)
     can = "settings" in rights or role in ("developer", "owner", "assistant")
-    got = await _gather([_admins(cid), _listed(cid, "mute"), _listed(cid, "ban"), P._me(_bot(), cid)])
+    got = await _gather([_admins(cid), _listed(cid, "mute"), _listed(cid, "ban"), P._me(_bot(), cid), _member_count(cid)])
+    _qc = _queue_counts(cid)
     adm = got[0] or []
     listed = {"list_mute": got[1] or [], "list_ban": got[2] or []}
     sections = []
@@ -1423,7 +1424,7 @@ async def api_group(req):
                 v = s.get(k, default)
                 d["v"] = ", ".join(v) if isinstance(v, list) else (v or "")
             elif typ == "L":
-                d["locks"] = [{"k": lk, "label": await _t(fa, lang), "v": P.lock_state(s, lk)} for lk, fa, _ic, _pg in P.LK]
+                d["locks"] = [{"k": lk, "label": await _t(fa, lang), "v": P.lock_state(s, lk), "ic": _ic} for lk, fa, _ic, _pg in P.LK]
                 d["states"] = [[a, await _t(b, lang)] for a, b in LOCK_STATES]
             elif typ == "A":
                 d["admins"] = adm
@@ -1496,12 +1497,13 @@ async def api_group(req):
               "rights": sorted(rights), "can_grant": P.can_grant(role), "is_owner": role in ("developer", "owner", "assistant"),
               "sections": sections, "days": days, "today": {"removed": sum(v for k, v in today.items() if k in ("porn", "lockp", "word", "drug", "flood")),
                                                            "tabchi": today.get("tabchi", 0), "abm": today.get("abm", 0)},
-              "safe": sum(1 for a in adm if a["safe"]), "manual": sum(1 for a in adm if not a["safe"] and not a["owner"]), "queue_n": _queue_n(cid),
+              "safe": sum(1 for a in adm if a["safe"]), "manual": sum(1 for a in adm if not a["safe"] and not a["owner"]), "queue_n": sum(_qc.values()), "queue": _qc, "members": got[4] or 0,
               "health": health, "welcome_photo": bool(_welcome_photo_key(s)),
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you2": "خودت", "pc_photo": "عکس", "pc_draft": "پیش‌نویس:", "pc_call_on": "تماس در جریان · {n} نفر", "pc_new": "شروع چت تازه", "pc_new_h": "در گروپ روی پیام شخص ریپلای کن و این را بنویس. وقتی قبول کند، چت اینجا می‌آید", "pc_priv": "فقط اعضای همین چت می‌بینند · پیام‌ها بعد از 7 روز پاک می‌شوند", "pc_sub": "{n} نفر", "pc_join": "پیوستن", "pc_re": "جواب به {n}", "pc_ph": "پیام بنویس…", "pc_newl": "پیام‌های تازه", "pc_s_new": "چت خصوصی ساخته شد", "pc_s_join": "{n} آمد", "pc_s_leave": "{n} رفت", "pc_s_kick": "{n} بیرون شد", "pc_s_callinv": "{n} به تماس دعوت کرد", "pc_reply": "جواب دادن", "pc_del": "پاک کردن برای همه", "pc_del0": "پاک کردن", "pc_mem": "اعضای چت · {n} از {m}", "pc_owner": "سازندهٔ چت", "pc_add": "افزودن عضو", "pc_add_h": "دعوت در گروپ می‌رود و باید قبول کند", "pc_leave": "بیرون شدن", "pc_end": "پایان چت برای همه", "pc_gone": "پیام پاک شده", "pc_over": "این چت دیگر باز نیست", "pc_fail": "نرسید؛ دوباره بفرست", "pc_fail2": "فرستاده نشد؛ دوباره", "pc_off": "در حال وصل شدن…", "pc_kick_q": "{n} از چت بیرون شود؟", "pc_leave_q": "از این چت بیرون می‌شوی؟", "pc_end_q": "چت برای همه بسته و همهٔ پیام‌ها پاک شود؟", "pc_leave_ok": "از چت بیرون شدی", "pc_end_ok": "چت بسته شد", "pc_inv": "دعوت", "pc_inv_ok": "دعوت شد", "pc_inv_sent": "دعوت در گروپ فرستاده شد", "pc_find": "نام یا آیدی عددی…", "pc_full": "چت پر است", "pc_notm": "این شخص دیگر در گروپ نیست", "pc_nobody": "کسی پیدا نشد", "pc_badpic": "این عکس باز نشد", "pc_quota": "برای امروز عکس کافی است؛ فردا دوباره",
+UI = {"t_mem": "اعضا", "t_more": "بیشتر", "h_members": "{n} عضو", "h_sub_d": "اشتراک: {n} روز", "h_awake": "محافظ بیدار است", "h_care": "نیاز به توجه", "h_safe": "گروپ امن است", "h_check": "چند چیز را ببین", "h_off": "محافظت خاموش است", "h_today": "امروز {n} پیام مزاحم گرفته شد", "h_level": "سطح محافظت", "h_wait": "منتظر تصمیم تو", "h_wait_n": "{n} مورد منتظر است", "h_none_wait": "چیزی منتظر تو نیست", "h_parts": "بخش‌ها", "h_locks_n": "{n} قفل بسته", "h_games_n": "{n} بازی", "h_stats_s": "7 و 30 روز", "h_sched": "زمان‌بندی", "h_sched_n": "{n} پیام", "h_days_n": "{n} روز", "h_week": "مزاحم در 7 روز", "p_sub": "یک سطح را بردار، یا هر قفل را جدا تنظیم کن", "p_shields": "سپرها", "p_locks_on": "{n} از {m} بسته", "p_all": "تنظیم‌های دیگر", "p_help": "راهنمای این بخش", "q_sub": "{n} مورد", "q_all": "پذیرفتن هر {n} نفر", "m_find": "جستجوی نام یا آیدی", "m_sub": "{n} نفر · {a} مدیر", "m_all": "همه", "m_adm": "مدیران", "m_warned": "اخطاردار", "m_top": "فعال‌ترین‌های هفته", "m_msgs": "{n} پیام", "m_recent": "تازه‌ترین فعالیت", "m_line": "{n} پیام در 7 روز · اخطار {w} از {m}", "m_more": "بیشتر نشان بده", "m_vip": "ویژه", "m_card": "کارت عضو", "m_m7": "پیام 7 روز", "m_about": "دربارهٔ این عضو", "m_last": "آخرین پیام", "m_m30": "پیام در 30 روز", "m_viol30": "تخلف در 30 روز", "m_acts": "کار با این عضو", "m_next": "تا «{t}»", "m_left": "{n} امتیاز مانده", "m_state": "وضعیت", "s_caught": "چه چیزی گرفته شد", "g_sub": "با اعضای گروپ بازی کن", "g_now": "همین حالا", "mo_sub": "ابزارها و تنظیم‌های دیگر", "mo_sched": "پیام زمان‌دار", "mo_active": "{n} فعال", "mo_replies": "پاسخ خودکار", "mo_replies_n": "{n} پاسخ", "mo_welcome": "خوش‌آمدگویی", "mo_on": "روشن", "mo_off": "خاموش", "mo_manage": "مدیریت", "mo_admins": "ستاد مدیران", "mo_admins_n": "{n} مدیر", "mo_app": "برنامه", "q_k_joins": "عضویت", "q_k_reports": "گزارش", "q_k_vision": "هایپر ویژن", "q_k_cases": "ضد خیانت",
+      "d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you2": "خودت", "pc_photo": "عکس", "pc_draft": "پیش‌نویس:", "pc_call_on": "تماس در جریان · {n} نفر", "pc_new": "شروع چت تازه", "pc_new_h": "در گروپ روی پیام شخص ریپلای کن و این را بنویس. وقتی قبول کند، چت اینجا می‌آید", "pc_priv": "فقط اعضای همین چت می‌بینند · پیام‌ها بعد از 7 روز پاک می‌شوند", "pc_sub": "{n} نفر", "pc_join": "پیوستن", "pc_re": "جواب به {n}", "pc_ph": "پیام بنویس…", "pc_newl": "پیام‌های تازه", "pc_s_new": "چت خصوصی ساخته شد", "pc_s_join": "{n} آمد", "pc_s_leave": "{n} رفت", "pc_s_kick": "{n} بیرون شد", "pc_s_callinv": "{n} به تماس دعوت کرد", "pc_reply": "جواب دادن", "pc_del": "پاک کردن برای همه", "pc_del0": "پاک کردن", "pc_mem": "اعضای چت · {n} از {m}", "pc_owner": "سازندهٔ چت", "pc_add": "افزودن عضو", "pc_add_h": "دعوت در گروپ می‌رود و باید قبول کند", "pc_leave": "بیرون شدن", "pc_end": "پایان چت برای همه", "pc_gone": "پیام پاک شده", "pc_over": "این چت دیگر باز نیست", "pc_fail": "نرسید؛ دوباره بفرست", "pc_fail2": "فرستاده نشد؛ دوباره", "pc_off": "در حال وصل شدن…", "pc_kick_q": "{n} از چت بیرون شود؟", "pc_leave_q": "از این چت بیرون می‌شوی؟", "pc_end_q": "چت برای همه بسته و همهٔ پیام‌ها پاک شود؟", "pc_leave_ok": "از چت بیرون شدی", "pc_end_ok": "چت بسته شد", "pc_inv": "دعوت", "pc_inv_ok": "دعوت شد", "pc_inv_sent": "دعوت در گروپ فرستاده شد", "pc_find": "نام یا آیدی عددی…", "pc_full": "چت پر است", "pc_notm": "این شخص دیگر در گروپ نیست", "pc_nobody": "کسی پیدا نشد", "pc_badpic": "این عکس باز نشد", "pc_quota": "برای امروز عکس کافی است؛ فردا دوباره",
       "pf_t": "پروفایل من", "pf_id": "آیدی عددی", "pf_r_developer": "سازندهٔ ربات", "pf_r_assistant": "دستیار ربات", "pf_r_owner": "مالک گروپ", "pf_r_admin": "ادمین", "pf_r_member": "عضو", "pf_chats": "چت‌های خصوصی", "pf_chats_n": "{n} چت فعال", "pf_chats_0": "هنوز چت خصوصی نداری", "pf_act": "فعالیت من", "pf_other": "دیدن گروپ دیگر", "pf_since": "عضویت از", "pf_week": "پیام این هفته", "pf_rank": "رتبه در گروپ", "pf_total": "همهٔ پیام‌ها", "pf_next": "{n} امتیاز تا «{t}»", "pf_top": "بالاترین مقام", "pf_buy": "خریدهای من", "pf_all": "دیدن هر {n} خرید", "pf_o_done": "فعال شد", "pf_o_new": "در انتظار تأیید", "pf_o_unpaid": "رسید نفرستاده‌ای", "pf_o_no": "رد شد", "pf_o_back": "پس داده شد", "pf_help": "راهنمای دستورها", "pf_help_h": "همهٔ دستورهای ربات با مثال", "wd_0": "ش", "wd_1": "ی", "wd_2": "د", "wd_3": "س", "wd_4": "چ", "wd_5": "پ", "wd_6": "ج", "o_unpaid": "بی رسید", "o_no": "رد شد", "o_back": "پس داده شد", "cu_USD": "دالر", "cu_EUR": "یورو",
       "app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "pr_this": "تنظیمات این گروپ", "pr_other": "تنظیمات گروپ دیگر", "sh_this": "اشتراک برای این گروپ", "sh_other_g": "اشتراک برای گروپ دیگر", "sh_more": "بزن و از {n} گروپ دیگرت انتخاب کن", "sh_for": "برای {g}", "sh_till_s": "تا {d}", "sh_star_s": "{n} ستاره", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
       "sh_own": "مالک", "sh_adm": "ادمین", "sh_new": "افزودن گروپ تازه", "sh_new_h": "ربات را به گروپت اضافه و ادمین کن", "sh_change": "عوض کردن", "sh_none": "هنوز گروپی نیست که مالک یا ادمینش باشی",
@@ -1917,29 +1919,168 @@ async def _chat_name(uid):
     return {"name": str(uid), "username": "", "bio": ""}
 
 
-def _queue_n(cid):
+def _queue_counts(cid):
+    """what waits for a decision, per kind (the home page shows one row for each)"""
     now = int(time.time())
-    n = 0
+    out = {"joins": 0, "reports": 0, "vision": 0, "cases": 0}
     with B.db() as c:
-        for q, args in (("select count(*) from wk_join where chat_id=? and state in ('manual','open') and ts>=?", (cid, now - 2 * 86400)),
-                        ("select count(*) from wk_report where chat_id=? and status='open'", (cid,)),
-                        ("select count(*) from wk_review where chat_id=? and status='gray' and action like 'hv:%' and ts>=?", (cid, now - 7 * 86400)),
-                        ("select state from wk_abm_case where chat_id=? and ts>=?", (cid, now - 86400))):
+        for key, q, args in (("joins", "select count(*) from wk_join where chat_id=? and state in ('manual','open') and ts>=?", (cid, now - 2 * 86400)),
+                             ("reports", "select count(*) from wk_report where chat_id=? and status='open'", (cid,)),
+                             ("vision", "select count(*) from wk_review where chat_id=? and status='gray' and action like 'hv:%' and ts>=?", (cid, now - 7 * 86400)),
+                             ("cases", "select state from wk_abm_case where chat_id=? and ts>=?", (cid, now - 86400))):
             try:
-                if q.startswith("select state"):
+                if key == "cases":
                     for r in c.execute(q, args).fetchall():
                         try:
                             st = json.loads(r[0]) if r[0] else {}
                         except Exception:
                             st = {}
                         if "ok" not in st and "dm" not in st:
-                            n += 1
+                            out[key] += 1
                 else:
-                    n += c.execute(q, args).fetchone()[0]
+                    out[key] += c.execute(q, args).fetchone()[0]
             except Exception:
                 pass
+    return out
+
+
+def _queue_n(cid):
+    return sum(_queue_counts(cid).values())
+
+
+_MCNT = {}
+
+
+async def _member_count(cid):
+    """how many people are in the group: asked from Telegram at most every 10 minutes, and the page never waits longer than 3 seconds for it"""
+    v = _MCNT.get(cid)
+    if v and v[0] > time.time():
+        return v[1]
+    try:
+        n = int(await asyncio.wait_for(_bot().get_chat_member_count(cid), 3))
+    except Exception as e:
+        _log("member count: %s" % type(e).__name__)
+        n = v[1] if v else 0
+    if len(_MCNT) > 500:
+        _MCNT.clear()
+    _MCNT[cid] = (time.time() + (600 if n else 60), n)
     return n
 
+
+def _is_vip(cid, uid):
+    """«ویژه»: free from the locks. Kept by the bot's own module; unknown = no"""
+    try:
+        import wexceptions as we
+        return bool(we.special(cid, uid))
+    except Exception:
+        return False
+
+
+async def _adm_roles(cid):
+    """{user id: (owner | senior | admin, name)} without asking Telegram again when the list is younger than 5 minutes"""
+    v = P._ADMS.get(cid)
+    mp = v[1] if v and time.time() - v[0] < 300 else await _fresh_admins(cid)
+    sen = set(P.APP["group"](cid)["s"].get("seniors") or [])
+    out = {}
+    for a in (mp or {}).values():
+        if a.user.is_bot:
+            continue
+        st = getattr(a.status, "value", a.status)
+        out[a.user.id] = ("owner" if st == "creator" else "senior" if a.user.id in sen else "admin", ((a.user.first_name or "") + " " + (a.user.last_name or "")).strip()[:40], a.user.username or "")
+    return out
+
+
+def _warn_map(c, cid):
+    for q in ("select user_id, n from wakhan_manual_warns where chat_id=? and n>0", "select user_id, n from warns where chat_id=? and n>0"):
+        try:
+            return {int(r[0]): int(r[1]) for r in c.execute(q, (cid,))}
+        except Exception:
+            continue
+    return {}
+
+
+async def api_members(req):
+    """the members page: the three busiest people of the last 7 days and a list (all = last seen first / admins / warned), 30 at a time.
+    Names and counts are the bot's own records; nobody is asked from Telegram one by one."""
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    f = req.query.get("f") or "all"
+    q = (req.query.get("q") or "").strip().lstrip("@")[:40].lower()
+    try:
+        off = max(0, min(5000, int(req.query.get("off") or 0)))
+    except Exception:
+        off = 0
+    now = int(time.time())
+    day7 = time.strftime("%Y-%m-%d", time.gmtime(now - 7 * 86400 + 16200))
+    got = await _gather([_adm_roles(cid), _member_count(cid)])
+    roles, count = got[0] or {}, got[1] or 0
+    try:
+        import wstats
+        wstats.flush()
+    except Exception:
+        pass
+    rows, top, more = [], [], False
+    with B.db() as c:
+        try:
+            top = [(int(r[0]), int(r[1] or 0), r[2] or "") for r in c.execute("select user_id, sum(n) s, max(name) from wk_stat_user where chat_id=? and day>=? group by user_id order by s desc limit 3", (cid, day7)) if r[1]]
+        except Exception:
+            top = []
+        warns = _warn_map(c, cid)
+
+        def seen(ids):
+            out = {}
+            ids = list(ids)
+            for i in range(0, len(ids), 400):
+                part = ids[i:i + 400]
+                try:
+                    for r in c.execute("select user_id, name, username, ts from wk_seen where chat_id=? and user_id in (%s)" % ",".join("?" * len(part)), [cid] + part):
+                        out[int(r[0])] = (r[1] or "", r[2] or "", int(r[3] or 0))
+                except Exception:
+                    break
+            return out
+        if f in ("admins", "warned"):
+            ids = list(roles) if f == "admins" else sorted(warns, key=lambda x: -warns[x])[:300]
+            sn = seen(ids)
+            for i in ids:
+                nm, un, ts = sn.get(i, ("", "", 0))
+                if i in roles:
+                    nm, un = roles[i][1] or nm, roles[i][2] or un
+                rows.append([i, nm, un, ts])
+            if q:
+                rows = [r for r in rows if q in (r[1] or "").lower() or q in (r[2] or "").lower() or q == str(r[0])]
+            if f == "admins":
+                rows.sort(key=lambda r: ({"owner": 0, "senior": 1}.get(roles[r[0]][0], 2), r[1]))
+            more = len(rows) > off + 30
+            rows = rows[off:off + 30]
+        else:
+            try:
+                if q and q.isdigit() and len(q) >= 5:
+                    cur = c.execute("select user_id, name, username, ts from wk_seen where chat_id=? and user_id=?", (cid, int(q)))
+                elif q:
+                    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"      # a name may hold % or _ : they are looked for as they stand
+                    cur = c.execute("select user_id, name, username, ts from wk_seen where chat_id=? and (name like ? escape '\\' or username like ? escape '\\') order by ts desc limit 31 offset ?", (cid, like, like, off))
+                else:
+                    cur = c.execute("select user_id, name, username, ts from wk_seen where chat_id=? order by ts desc limit 31 offset ?", (cid, off))
+                rows = [[int(r[0]), r[1] or "", r[2] or "", int(r[3] or 0)] for r in cur]
+            except Exception as e:
+                _log("members: %s" % type(e).__name__)
+                rows = []
+            more = len(rows) > 30
+            rows = rows[:30]
+        m7 = {}
+        ids = [r[0] for r in rows]
+        if ids:
+            try:
+                for r in c.execute("select user_id, sum(n) from wk_stat_user where chat_id=? and day>=? and user_id in (%s) group by user_id" % ",".join("?" * len(ids)), [cid, day7] + ids):
+                    m7[int(r[0])] = int(r[1] or 0)
+            except Exception:
+                pass
+        tn = seen([t[0] for t in top])
+    import wlog
+    out = [{"uid": i, "name": nm or (("@" + un) if un else "") or wlog._name(cid, i) or str(i), "username": un, "m7": m7.get(i, 0), "warns": warns.get(i, 0),
+            "role": roles[i][0] if i in roles else "member", "vip": _is_vip(cid, i)} for i, nm, un, _ts in rows]
+    return J({"count": count, "admins": len(roles), "warned": len(warns), "warn_max": int(g["s"].get("warn_max", 3)), "more": more, "off": off, "f": f,
+              "top": [{"uid": i, "n": n, "name": (tn.get(i) or ("",))[0] or nm or str(i), "pic": _user_pic(i)} for i, n, nm in top], "rows": out})
 
 async def api_queue(req):
     u = await _user(req)
@@ -2317,10 +2458,23 @@ async def api_member(req):
         jy, jm, jd = _g2j(*[int(x) for x in iso.split("-")])
         joined = "%d/%02d/%02d" % (jy, jm, jd)
     can = {"mute": "mute" in rights or boss, "ban": "ban" in rights or boss, "warn": "warn" in rights or boss, "kick": "ban" in rights or boss}
+    lang_ = _pref_lang(u["id"]) or _lang(cid)
+    last = ""
+    if seen and seen["ts"]:
+        _hm, _d, _iso = _when(cid, int(seen["ts"]), now)
+        last = (_d if lang_ == "fa" else await _t(_d, lang_)) + " " + _hm
+    lvl = {}
+    if xp is not None:
+        try:
+            cur_, nxt_ = B.title_of(lang_ if lang_ in ("ps", "en") else "fa", xp)
+            lvl = {"title": cur_[1], "next": nxt_[1] if nxt_ else "", "left": max(0, nxt_[0] - xp) if nxt_ else 0,
+                   "pct": 100 if not nxt_ else max(2, min(99, int((xp - cur_[0]) * 100 / max(1, nxt_[0] - cur_[0]))))}
+        except Exception:
+            lvl = {}
     protected = trole in ("owner", "developer", "assistant", "senior") or (trole == "admin" and not P.can_grant(role)) or uid == u["id"]
     return J({"uid": uid, "name": name, "username": username, "status": status, "until": until, "role": trole or "member", "joined": joined,
               "m7": m7, "m30": m30, "xp": xp, "warns": await _warns(cid, uid), "warn_max": int(g["s"].get("warn_max", 3)), "shield": shield, "gban": gb,
-              "viol": cats_, "can": {k: (v and not protected) for k, v in can.items()}, "protected": protected, "is_bot": bool(cm is not None and cm.user and cm.user.is_bot)})
+              "viol": cats_, "can": {k: (v and not protected) for k, v in can.items()}, "protected": protected, "last": last, "lvl": lvl, "vip": _is_vip(cid, uid), "pic": _user_pic(uid), "is_bot": bool(cm is not None and cm.user and cm.user.is_bot)})
 
 
 MUTE_PRESETS = {"1h": 3600, "24h": 86400, "7d": 7 * 86400, "0": 0}
@@ -3821,6 +3975,7 @@ GAMES_V = {}      # version of every games folder that is in place; the page onl
 
 
 GAMES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wkgames")
+ART_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wkart")      # the pictures of the page itself (rev 34): beside the games, so an update of the games leaves them alone
 GAMES_CT = {"html": "text/html", "js": "text/javascript", "css": "text/css", "json": "application/json", "svg": "image/svg+xml", "webp": "image/webp",
             "png": "image/png", "jpg": "image/jpeg", "m4a": "audio/mp4", "mp3": "audio/mpeg", "woff2": "font/woff2"}
 
@@ -3828,7 +3983,7 @@ GAMES_CT = {"html": "text/html", "js": "text/javascript", "css": "text/css", "js
 def _game_version(k):
     """what the file VERSION of a games folder says; "" = the folder is not there"""
     try:
-        with open(os.path.join(GAMES_DIR, k, "VERSION")) as f:
+        with open(os.path.join(ART_DIR if k == "art" else os.path.join(GAMES_DIR, k), "VERSION")) as f:
             return f.read().strip()[:16]
     except OSError:
         return ""
@@ -3837,7 +3992,7 @@ def _game_version(k):
 async def game_file(req):
     """/wk/gs/<folder>/<version>/<file>, for all games: the version is part of the address, so a phone keeps every file until it changes"""
     k = req.match_info["k"]
-    root = os.path.join(GAMES_DIR, k)
+    root = ART_DIR if k == "art" else os.path.join(GAMES_DIR, k)
     p = os.path.normpath(os.path.join(root, req.match_info["p"]))
     ct = GAMES_CT.get(p.rsplit(".", 1)[-1])
     if not ct or not p.startswith(root + os.sep) or not os.path.isfile(p):
@@ -3875,6 +4030,7 @@ def _games(app):
             for i in range(a, len(j)):
                 j[i] = apart(k, j[i])
     GAMES_V["ui"] = _game_version("ui")
+    GAMES_V["art"] = _game_version("art")      # the pictures of the page itself (rev 34)
     for k in [k for k, v in GAMES_V.items() if not v]:
         del GAMES_V[k]
     B.log.info("games ready: %s", " ".join("%s=%s" % x for x in sorted(GAMES_V.items())))
@@ -3941,6 +4097,7 @@ def install(app, wglobals):
     app.router.add_get("/wk/api/s/g/{cid}/queue", api_queue)
     app.router.add_post("/wk/api/s/g/{cid}/queue", api_queue_act)
     app.router.add_get("/wk/api/s/g/{cid}/member", api_member)
+    app.router.add_get("/wk/api/s/g/{cid}/members", api_members)
     app.router.add_post("/wk/api/s/g/{cid}/member", api_member_act)
     app.router.add_get("/wk/api/s/g/{cid}/stats", api_stats)
     app.router.add_get("/wk/api/s/g/{cid}/backup", api_backup)
