@@ -18,7 +18,7 @@ import aiohttp
 
 RL = "\u200f"
 MAX_TO = 3       # one whisper can go to so many people
-NAJWA_REV = 30   # rev 30: «@name، شما یک نجوا از طرف … دریافت کردید»; rev 29: no reactions; rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 31   # rev 31: «شما @name، یک نجوا از طرف … دریافت کردید 💬»; rev 29: no reactions; rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 APP = {}
 _S = {"http": None, "inline": None}
@@ -1013,8 +1013,8 @@ def kb_party(w):
 
 
 def _first_line(w, whom):
-    """the receiver stands first: the tag notifies them, and everybody sees who «شما» is"""
-    return "%s💬 %s، شما یک نجوا از طرف <b>%s</b> دریافت کردید" % (RL, whom, _iso(_h(w.get("from_name") or "یک دوست")))
+    """the tag notifies the receiver, and everybody sees who «شما» is"""
+    return "%sشما %s، یک نجوا از طرف <b>%s</b> دریافت کردید 💬%s" % (RL, whom, _iso(_h(w.get("from_name") or "یک دوست")), RL)
 
 
 def render_party(w):
