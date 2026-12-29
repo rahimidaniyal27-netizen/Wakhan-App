@@ -9,7 +9,7 @@
      After it is read, a «جواب» button lets them answer the same way.
 Next time you only type @ and pick the bot: your people are already in the list.
 
-Up to three people (rev 28): their ids side by side before or after the text («@a @b @c text»), or «نجوا @a @b @c». The list shows every person once: the one of my last whisper first. «🔥 text» = one-time, «⏳ text» = one hour. najwa.many=1, the people are in najwa_to; each has an own «read», an own reaction, and a one-time whisper burns for each alone.
+Up to three people (rev 28): their ids side by side before or after the text («@a @b @c text»), or «نجوا @a @b @c». The list shows every person once: the one of my last whisper first. «🔥 text» = one-time, «⏳ text» = one hour. najwa.many=1, the people are in najwa_to; each has an own «read», and a one-time whisper burns for each alone.
 """
 import asyncio, hashlib, html, json, os, re, time
 from datetime import datetime, timedelta, timezone
@@ -18,7 +18,7 @@ import aiohttp
 
 RL = "\u200f"
 MAX_TO = 3       # one whisper can go to so many people
-NAJWA_REV = 28   # rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 29   # rev 29: no reactions; rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 APP = {}
 _S = {"http": None, "inline": None}
@@ -998,9 +998,6 @@ def _sw(text, style):
     return {"text": text, "switch_inline_query_current_chat": "", "style": style}
 
 
-REACTS = ["❤️", "😂", "😮", "😢", "👍"]
-
-
 def kb_party(w):
     """several people: «خواندن نجوا» stays on top until everybody has read it"""
     tos = _tos(w)
@@ -1012,7 +1009,7 @@ def kb_party(w):
     kb = kb_whisper(w["id"], True)["inline_keyboard"]
     if n == len(tos):
         return {"inline_keyboard": kb}
-    return {"inline_keyboard": [kb_whisper(w["id"], False)["inline_keyboard"][0], kb[0], kb[1][:2]]}
+    return {"inline_keyboard": [kb_whisper(w["id"], False)["inline_keyboard"][0], kb[0][:2]]}
 
 
 def render_party(w):
@@ -1038,20 +1035,16 @@ def render_party(w):
         lines.append("%s%s %s %s (%d از %d نفر)" % (RL, _zzt("check", "✓", fid), who, "خواند" if k == 1 else "خواندند", k, n))
     elif mode == "hour":
         lines.append("%s⏳ یک ساعت بعد خودش پاک می‌شود" % RL)
-    re_ = ["%s %s" % (_iso(_h(t["name"])), t["react"]) for t in tos if t["react"]]
-    if re_:
-        lines.append("%sواکنش‌ها: %s" % (RL, " · ".join(re_)))
     return "\n".join(lines)
 
 
 def kb_whisper(wid, read, mode="", burned=False):
-    """before it is read: only «خواندن نجوا»; after: reactions (receiver only) + delete · answer · read; burned: only answer"""
+    """before it is read: only «خواندن نجوا»; after: delete · answer · read; burned: only answer"""
     if burned:
         return {"inline_keyboard": [[_sw("جواب", "primary")]]}
     if not read:
         return {"inline_keyboard": [[_btn("خواندن نجوا", "nj:~w" + wid, "success")]]}
-    return {"inline_keyboard": [[_btn(e, "nj:~r%d%s" % (i, wid), "primary") for i, e in enumerate(REACTS)],
-                                [_btn("حذف", "nj:~x" + wid, "danger"), _sw("جواب", "primary"), _btn("خواندن", "nj:~w" + wid, "success")]]}
+    return {"inline_keyboard": [[_btn("حذف", "nj:~x" + wid, "danger"), _sw("جواب", "primary"), _btn("خواندن", "nj:~w" + wid, "success")]]}
 
 
 def _nosy(wid):
@@ -1071,11 +1064,7 @@ def render(w):
     elif mode == "once" and w.get("seen_ts"):
         lines.append("%s🔥 خوانده شد و سوخت — دیگر کسی نمی‌تواند بخواند" % RL)
     elif w.get("seen_ts"):
-        line = "%s%s خوانده شد" % (RL, _zzt("check", "✓", fid))
-        if w.get("react"):
-            nm = w["to_name"] if w.get("to_name") and not str(w["to_name"]).startswith("@") else "گیرنده"
-            line += " · واکنش %s: %s" % (_h(nm), w["react"])
-        lines.append(line)
+        lines.append("%s%s خوانده شد" % (RL, _zzt("check", "✓", fid)))
     elif mode == "once":
         lines.append("%s🔥 یک‌بار خواندنی — بعد از خواندن می‌سوزد" % RL)
     elif mode == "hour":
@@ -1150,7 +1139,7 @@ async def _delete(q, w):
             pass
 
 
-async def on_party(q, w, act, ridx):
+async def on_party(q, w, act):
     """taps on a whisper for several people: everybody has an own state"""
     u, wid, mode = q.from_user, w["id"], w.get("mode") or ""
     if act == "x":
@@ -1160,17 +1149,7 @@ async def on_party(q, w, act, ridx):
         return await q.answer("⏳ وقت این نجوا تمام شد", show_alert=True)
     me, tos = _to_of(w, u), _tos(w)
     if act == "r":
-        if not me:
-            return await q.answer("💬 فقط گیرنده‌های نجوا می‌توانند واکنش بدهند", show_alert=True)
-        if not me["seen_ts"]:
-            return await q.answer("💬 اول نجوا را بخوان، بعد واکنش بده", show_alert=True)
-        if mode == "once":
-            return await q.answer()
-        e = REACTS[ridx % len(REACTS)]
-        new = "" if me["react"] == e else e
-        with _db() as c:
-            c.execute("update najwa_to set react=? where wid=? and n=?", (new, wid, me["n"]))
-        await q.answer("واکنش تو: " + e if new else "واکنش برداشته شد")
+        await q.answer()
         return await _redraw(q, w)
     if me:
         now, name = int(time.time()), me["name"]
@@ -1216,9 +1195,8 @@ async def on_party(q, w, act, ridx):
 async def on_callback(q):
     bot, u = q.bot, q.from_user
     act, wid = q.data[4], q.data[5:]
-    ridx = None
     if act == "r":
-        ridx, wid = int(q.data[5]), q.data[6:]
+        wid = q.data[6:]
     w = _get(wid)
     if w and w.get("sent") == -2:
         return await q.answer("🔥 این نجوا خوانده شد و سوخت", show_alert=True)
@@ -1227,19 +1205,13 @@ async def on_callback(q):
     if not w or w.get("text") is None or w.get("sent") == -1:
         return await q.answer("⌛ این نجوا دیگر نیست", show_alert=True)
     if w.get("many"):
-        return await on_party(q, w, act, ridx)
+        return await on_party(q, w, act)
     is_from, is_to = u.id == w["from_id"], _is_receiver(w, u)
     if w.get("mode") == "hour" and w.get("expire") and time.time() > w["expire"]:
         await _expire(bot, w, q)
         return await q.answer("⏳ وقت این نجوا تمام شد", show_alert=True)
-    if act == "r":   # reaction: only the receiver, after reading
-        if not is_to or not w.get("seen_ts"):
-            return await q.answer("💬 فقط گیرندهٔ نجوا می‌تواند واکنش بدهد", show_alert=True)
-        e = REACTS[ridx % len(REACTS)]
-        w["react"] = "" if w.get("react") == e else e
-        with _db() as c:
-            c.execute("update najwa set react=? where id=?", (w["react"], wid))
-        await q.answer(("واکنش برداشته شد" if not w["react"] else "واکنش تو: " + e))
+    if act == "r":   # the row of reactions of an older message: it goes with the first tap
+        await q.answer()
         return await _redraw(q, w)
     if act == "x":   # delete: only the sender
         return await _delete(q, w)
