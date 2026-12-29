@@ -20,6 +20,9 @@ window.Telegram={WebApp:{initData:h.get('tgWebAppData')||'',initDataUnsafe:{user
 get viewportHeight(){return window.__tgvh||innerHeight},viewportStableHeight:innerHeight,ready(){},expand(){},setHeaderColor(){},setBackgroundColor(){},close(){},disableVerticalSwipes(){W.sw=0},enableVerticalSwipes(){W.sw=1},
 onEvent(k,f){(L[k]=L[k]||[]).push(f)},offEvent(k,f){L[k]=(L[k]||[]).filter(x=>x!==f)},openLink(u){W.calls.push(['link',u])},openTelegramLink(u){W.calls.push(['tg',u])},HapticFeedback:{impactOccurred(){},notificationOccurred(){}},
 BackButton:{onClick(f){bb.push(f)},offClick(f){bb=bb.filter(x=>x!==f)},show(){vis=true},hide(){vis=false}}}};W.back=()=>{if(!vis)return 'hidden';bb.slice().forEach(f=>f());return bb.length};W.nb=()=>vis?bb.length:0})();"""
+# what Telegram for iPhone itself runs in every page at the end of the document (WebAppWebView.swift, selectionSource): global variables css, head, style.
+# Rev 34 had a function called head: every page stayed empty on the phone.
+IOSJS = "document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('script');s.textContent=%s;document.documentElement.appendChild(s)});" % json.dumps('var css = \'*{-webkit-touch-callout:none;} :not(input):not(textarea):not([contenteditable="true"]){-webkit-user-select:none;}\'; var head = document.head || document.getElementsByTagName(\'head\')[0]; var style = document.createElement(\'style\'); style.type = \'text/css\'; style.appendChild(document.createTextNode(css)); head.appendChild(style);')
 VV = """(()=>{const v=window.visualViewport;let k=0,o=0;Object.defineProperty(v,'height',{get:()=>innerHeight-k});Object.defineProperty(v,'offsetTop',{get:()=>o});
 window.__kb=(h,pan)=>{k=h;o=pan||0;v.dispatchEvent(new Event('resize'));v.dispatchEvent(new Event('scroll'))}})();"""
 # anything that sticks out of the screen or is cut, in the visible page / room / sheet
@@ -50,7 +53,7 @@ class Mock:
     def say(s, rid, uid, text, **k): s.n += 1; m = dict({"n": s.n, "uid": uid, "name": s.names[uid], "text": text, "ts": int(time.time())}, **k); s.rooms[rid]["msgs"].append(m); return m
     async def open(s, b, w=390, h=844, plat="ios", lang="fa", q="", vv=False, scale=2, extra=None):
         cx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=scale, has_touch=True); pg = await cx.new_page(); pg.errs = []
-        pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: asyncio.ensure_future(d.accept())); await pg.add_init_script("window.__plat=%r;" % plat + TGJS + (VV if vv else ""))
+        pg.on("pageerror", lambda e: pg.errs.append(str(e))); pg.on("dialog", lambda d: asyncio.ensure_future(d.accept())); await pg.add_init_script("window.__plat=%r;" % plat + TGJS + IOSJS + (VV if vv else ""))
         async def rt(r):
             u = r.request.url; U = urllib.parse.urlparse(u); path, qs = U.path, dict(urllib.parse.parse_qsl(U.query)); J = lambda o, st=200: r.fulfill(status=st, body=json.dumps(o, ensure_ascii=False), content_type="application/json")
             try:
@@ -90,4 +93,4 @@ class Mock:
             except Exception: pass
         await pg.route("**/*", rt); ini = urllib.parse.urlencode({"user": json.dumps({"id": A, "first_name": "Ershad"}), "auth_date": int(time.time()), "hash": "x"})
         await pg.goto("https://x.test/wk/?" + q + "#" + urllib.parse.urlencode({"tgWebAppData": ini, "tgWebAppVersion": "8.0", "tgWebAppPlatform": plat})); await pg.wait_for_timeout(700); return pg
-async def launch(p): return await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+async def launch(p): return await p.webkit.launch() if os.environ.get("WK_ENGINE") == "webkit" else await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])

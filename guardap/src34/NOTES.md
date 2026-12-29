@@ -17,3 +17,7 @@ Base: repo guardap/mini.html (sha fd6984f0…, same for rev 32 and 33), wmini.py
 - Tests in repo/guardap: tests_mini34.py (pages, sizes, back button, texts) OK; tests_mini34_api.py (new server parts on sqlite) OK; tests_chat_keyboard.py fa 0..12 (494/0) and with "fs" (494/0).
 - Decided: app asks for full screen on phones; chat room padded by --fst; tiny threshold 260 in full screen.
 - TODO: full-screen pictures of main pages; no-group and error states; shop order page; ps pictures; installer mini34 (from mini33; games archive r34 = r33 + wkgames/art + VERSION); check_installer; reviewer; commit + push; hand over.
+## Handed over 29 Dec ~20:45 local
+- code commit 300244873df3612b2f297f21aea63c1d614bbd9a; installer wakhan-guard-mini34.sh (see git log for commit + sha). Simulation in m34/sim (mk.sh 32|33, run.sh; start srv.py first). Reviewer: PASS.
+- Waiting for the owner's server output (MINI34_LIVE or rollback lines). After it: games r33 (Fiskot/Ludo) need a NEW installer that accepts rev 34 files (old mini33/fin1 will refuse: hash check); najwa32 + status still pending.
+- Not done in rev 34: VIP button, rules row, games leaderboard, inner redesign of shop (kept the approved flow in new colours).

@@ -1600,8 +1600,8 @@ const rw = (lead, t, s, right, tap, cls) => '<div class="rw' + (tap ? "" : " st"
 const avc = (name, uid, p) => '<div class="av a' + (Math.abs(Number(uid) || 0) % 5) + '">' + h(ini(name)) + (p ? '<img src="' + h(p) + '" alt="" decoding="async" onerror="this.remove()">' : "") + '</div>';
 const vl2 = (t, k) => '<span class="vl2' + (k ? " k" : "") + '">' + h(t) + '</span>';
 const terr = r => T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error);
-/* ---- the red band ---- */
-function head(o) {
+/* ---- the red band. Not called "head": Telegram for iPhone puts global variables css, head and style into every page ---- */
+function setHead(o) {
   const g = o.g;
   $("hd2").innerHTML = g ? '<div class="hgs" role="button" onclick="pickProt()">' + av(g) + '<div class="htx"><h1 id="ttl"><span dir="auto">' + h(g.title) + '</span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></h1><small id="sub">' + h(o.s || "") + '</small></div></div>'
     : '<div class="htx"><h1 id="ttl">' + h(o.t || "") + '</h1><small id="sub">' + h(o.s || "") + '</small></div>';
@@ -1633,7 +1633,7 @@ function go(tab) {
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
   $("s-" + tab).classList.add("on"); $("t-" + TABOF[tab]).classList.add("on"); meBtn();
   MAIN.forEach(t => { if (t !== tab) $("s-" + t).innerHTML = ""; });      /* one page of the group at a time: no switch stands twice in the document */
-  HTOPIC = null; SUB = null; if (tab !== "staff") SSUB = null; head({t: ""}); setBack(false);
+  HTOPIC = null; SUB = null; if (tab !== "staff") SSUB = null; setHead({t: ""}); setBack(false);
   if (MAIN.includes(tab)) { if (!G || G.id !== CID) G = (CID && (GC[CID] || savedGroup(CID))) || null; const old = G; loadGroup(); if (old) freshGroup(CID, old); }
   if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "staff") loadStaff(); if (tab === "me") renderMe(); if (tab === "pc") renderPc();
   window.scrollTo(0, 0);
@@ -1657,7 +1657,7 @@ async function freshGroup(cid, old) {
   const y = scrollY; drawRoot(); scrollTo(0, y);
 }
 const subBox = () => $("s-" + (MAIN.includes(curTab()) ? curTab() : "group"));
-function subHead(title, sub) { if (!BKP) SY = scrollY; head({t: title, s: sub || ""}); setBack(true); window.scrollTo(0, 0); }
+function subHead(title, sub) { if (!BKP) SY = scrollY; setHead({t: title, s: sub || ""}); setBack(true); window.scrollTo(0, 0); }
 function closeSub() { SUB = null; SECK = null; setBack(false); drawRoot(); window.scrollTo(0, SY); }
 function backRow() { return ""; }
 function drawRoot() { const t = curTab(); if (t === "home") drawHome(); else if (t === "group") drawProtect(); else if (t === "mem") drawMembers(); else if (t === "more") drawMore(); }
@@ -1665,7 +1665,7 @@ async function loadGroup() {
   const tab = curTab(); if (!MAIN.includes(tab)) return; const box = $("s-" + tab);
   if (!CID) { G = null; SUB = null; setBack(false); drawRoot(); return; }
   if (!G || G.id !== CID) {
-    head({t: tab === "home" ? T("app_name") : T({group: "protect", mem: "t_mem", more: "t_more"}[tab])}); box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; const want = CID;
+    setHead({t: tab === "home" ? T("app_name") : T({group: "protect", mem: "t_mem", more: "t_more"}[tab])}); box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; const want = CID;
     try { const g = await fetchGroup(want); if (want !== CID) return; G = g; }
     catch (e) { if (want !== CID) return; box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + ' <br><br><span class="btn3" onclick="G=null;loadGroup()">' + h(T("retry")) + '</span></div>'; return; }
     if (curTab() !== tab) return;
@@ -1682,11 +1682,11 @@ function levelSeg(cls) { const p = modelOf("preset"); if (!p || !p.opts) return 
 function drawHome() {
   const box = $("s-home");
   if (!ME || !ME.groups.length || !G) {
-    head({t: T("app_name"), s: ME ? T("hello", {n: ME.name, g: 0}) : ""});
+    setHead({t: T("app_name"), s: ME ? T("hello", {n: ME.name, g: 0}) : ""});
     box.innerHTML = '<div class="hr"><div class="hx"><div class="ht"><b style="margin-top:0">' + h(T("my_groups")) + '</b><p>' + h(T("none")) + '</p></div><div class="drg">' + pic("dragon0", "shield") + '</div></div><div class="bts c1" style="margin:12px 0 0"><span class="bt s" onclick="addGroup()">' + h(T("sh_new")) + '</span></div></div>'; return;
   }
   const g = G, t = g.today, q = g.queue || {}, sub = g.sub || {}, bad = (g.health && g.health.bad) || 0, caught = (t.removed || 0) + (t.tabchi || 0);
-  head({g: g, s: (g.members ? T("h_members", {n: fmt(g.members)}) + " · " : "") + T("role_" + g.role),
+  setHead({g: g, s: (g.members ? T("h_members", {n: fmt(g.members)}) + " · " : "") + T("role_" + g.role),
         pill: '<span class="hp" role="button" onclick="shopFor(CID)"><i class="' + (sub.active ? "ok" : "") + '"></i>' + h(sub.active ? (sub.days != null ? T("h_sub_d", {n: sub.days}) : T("sub")) : T(sub.wait ? "sub_wait" : "sub_off")) + '</span>'});
   const state = !sub.active ? ["b", "sub_off", "h_off"] : bad ? ["w", "h_care", "h_check"] : ["", "h_awake", "h_safe"];
   let x = '<section class="hr"><div class="hx"><div class="ht"><span class="stt ' + state[0] + '"><i></i>' + h(T(state[1])) + '</span><b>' + h(T(state[2])) + '</b><p>' + h(T("h_today", {n: fmt(caught)})) + '</p></div><div class="drg">' + (ART("dragon") ? '<img src="' + ART("dragon") + '" alt="" decoding="async" onerror="artBad(this,\'shield\')">' : pic("dragon", "shield")) + '</div></div>' +
@@ -1706,7 +1706,7 @@ const SHL = [["porn", "antiporn"], ["tabchi", "bot"], ["raid", "shield"], ["capt
 const SECPIC = {porn: "antiporn", hyper: "photo", admins: "crown", join: "welcome", spam: "spam", warn: "warn", modes: "night", xp: "game", replies: "chat", lists: "ban", report: "report", lang: "lang"};
 function drawProtect() {
   const box = $("s-group"), dis = G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"';
-  head({t: T("protect"), s: G.title + (G.can_edit ? "" : " · " + T("no_edit"))});
+  setHead({t: T("protect"), s: G.title + (G.can_edit ? "" : " · " + T("no_edit"))});
   const p = modelOf("preset"); let x = "";
   if (p && p.opts) x += '<div class="lv3 c' + p.opts.length + '" id="k-preset"' + dis + '>' + p.opts.map((o, i) => '<div class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" role="button" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)"><u>' + p.opts.map((z, j) => '<i class="' + (j <= i ? "f" : "") + '"></i>').join("") + '</u><b>' + h(o[1]) + '</b></div>').join("") + '</div><div class="note" style="padding:6px 4px 0">' + h(T("p_sub")) + (p.v ? "" : " · " + h(T("custom"))) + '</div>';
   const sh = SHL.map(k => [modelOf(k[0]), k[1]]).filter(k => k[0] && k[0].t === "t");
@@ -1780,7 +1780,7 @@ async function qAll(el) {
 /* ---- members ---- */
 let MB = {f: "all", q: "", d: null, rows: [], busy: false, n: 0}, MBT = 0;
 function drawMembers() {
-  head({t: T("t_mem"), s: G.title});
+  setHead({t: T("t_mem"), s: G.title});
   $("s-mem").innerHTML = '<label class="srch">' + I("search") + '<input id="mbq" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + h(T("m_find")) + '" value="' + h(MB.q) + '" oninput="memType(this.value)"></label><div class="chips sc" id="mbf"></div><div id="mbb">' + (MB.d && MB.cid === CID ? "" : '<div class="note">' + h(T("loading")) + '</div>') + '</div>';
   if (MB.d && MB.cid === CID) paintMembers(); memList(true);
 }
@@ -1880,7 +1880,7 @@ function paintGames() {
 }
 /* ---- more ---- */
 function drawMore() {
-  head({t: T("t_more"), s: G ? G.title : T("mo_sub")});
+  setHead({t: T("t_more"), s: G ? G.title : T("mo_sub")});
   let x = '<div class="ls">' + rw(avc(ME.name, ME.uid, ME.pic), '<span dir="auto">' + h(ME.name) + '</span>', h(T("pf_t")), (ME.unread ? '<span class="bg">' + (ME.unread > 99 ? "99+" : ME.unread) + '</span>' : "") + CV, "go('me')") + '</div>';
   if (G) {
     const sc = modelOf("sched"), rp = modelOf("reply_list"), wl = modelOf("welcome"), sub = G.sub || {}, bad = (G.health && G.health.bad) || 0, has = k => G.sections.some(s => s.key === k), jn = G.sections.find(s => s.key === "join"), lg = G.sections.find(s => s.key === "lang"), r1 = [], r2 = [];
@@ -1919,5 +1919,8 @@ function openTopic(key) {
 }
 function closeTopic() { HTOPIC = null; if (SUB === "help") { openHelpHome(); return; } const f = HFROM; HFROM = null; if (f && G) openSection(f[0], f[1]); else closeSub(); }
 async function openHelp(sec) { if (!await ensureHelp()) { toast(T("fail")); return; } if (!HELP.topics.some(t => t.key === sec)) return; if (!MAIN.includes(curTab())) go("more"); if (!SUB) SUB = "help"; openTopic(sec); }
+/* a fault never leaves an empty page behind: it says so and offers to load again */
+function pageFault(m) { const e = document.querySelector(".scr.on"); if (!e || (e.textContent || "").trim().length > 3) return; e.innerHTML = '<div class="center"><div>خطا در باز شدن صفحه</div><small dir="ltr" style="display:block;margin-top:4px">' + h(String(m || "").slice(0, 120)) + '</small><span class="btn2" style="margin-top:12px" onclick="location.reload()">دوباره</span></div>'; }
+addEventListener("error", e => setTimeout(() => pageFault(e.message), 50)); addEventListener("unhandledrejection", e => setTimeout(() => pageFault(e.reason && e.reason.message), 50));
 loadMe();
 </script></body></html>
