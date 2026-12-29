@@ -130,6 +130,11 @@ async def flows(pg):
     await ev("go('more');openSection('join',['sched'])"); await W(300); await ev("$('sc-text').value='آزمایش';document.querySelector('#s-more .form .btn2').click()"); await W(700)
     await ok("after adding a scheduled message the same small page is back", "curTab()==='more'&&SUB==='sec'&&SECK==='join'&&SECF&&SECF[0]==='sched'&&!!$('sc-text')&&!$('k-captcha')")
     await ev("go('games')"); await W(300); await ok("games", "document.querySelectorAll('#s-games .gx-t').length===6&&$('sub').textContent.length>3")
+    for frm in ("home", "more", "me"):
+        await ev("go('%s')" % frm); await W(250); await ev("go('pc')"); await W(300); await ev("__tg.back()"); await W(300); await ok("back from the chats to " + frm, "curTab()==='%s'" % frm)
+    await ev("go('home');scrollTo(0,300)"); await W(200); await ok("title strip", "$('stk').classList.contains('on')&&$('stk').textContent===$('ttl').textContent")
+    await ev("go('group')"); await W(300); await ok("free to strict", "[...document.querySelectorAll('#s-group .lv3 div')].map(d=>d.querySelectorAll('i.f').length+d.querySelector('b').textContent).join()==='1باز,2معمولی,3آرام'")
+    await ev("openSection('join')"); await W(300); await ok("join in parts", "document.querySelectorAll('#s-group .sec.card').length===4&&!$('sc-text')&&!!$('k-tb_ocr')&&!!$('k-captcha')")
     await ev("go('home')"); await W(200); await ok("one page of the group in the document", "!$('s-group').innerHTML&&!$('s-mem').innerHTML&&!$('s-more').innerHTML&&!!$('s-home').innerHTML")
     return bad
 async def main(shots):

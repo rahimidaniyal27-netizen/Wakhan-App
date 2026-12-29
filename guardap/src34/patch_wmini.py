@@ -12,7 +12,7 @@ def rep(a, b, s=None):
     t = t.replace(a, b)
     if s is None: src = t
     return t
-rep('MINI_REV = 33\n', 'MINI_REV = 35\n')
+rep('MINI_REV = 33\n', 'MINI_REV = 36\n')
 # the page travels packed (a quarter of the size) and is not sent again while the phone still has the same one
 a = src.index('async def page(req):'); b = src.index('\n\n\n', a)
 src = src[:a] + '''_PAGE = {}
@@ -247,4 +247,4 @@ a = tr.index('_UI = """\n'); b = tr.index('\n"""', a)
 tr = tr[:b] + '\n' + '\n'.join('%s|%s|%s' % (k, v[1], v[2]) for k, v in NEW.items()) + tr[b:]
 compile(src, 'wmini.py', 'exec'); compile(tr, 'wmini_tr.py', 'exec')
 open(REPO + '/guardap/wmini.py', 'w', encoding='utf-8').write(src); open(REPO + '/guardap/wmini_tr.py', 'w', encoding='utf-8').write(tr)
-print('wmini.py rev 35 written,', len(NEW), 'new texts')
+print('wmini.py rev 36 written,', len(NEW), 'new texts')

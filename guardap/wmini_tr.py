@@ -596,6 +596,15 @@ q_k_joins|غړیتوب|Joins
 q_k_reports|راپور|Reports
 q_k_vision|هایپر ویژن|Hyper Vision
 q_k_cases|د خیانت ضد|Betrayal
+lv_open|ډېر خلاص|Freer
+lv_normal|زموږ وړاندیز|Our pick
+lv_calm|ډېر سخت|Stricter
+p_warns|{n} خبرداری|{n} warnings
+p_people|{n} کسان|{n} people
+p_empty|تش|Empty
+j_tabchi|د تبچي ضد|Anti-spam-account
+j_new|نوی غړی|New members
+j_ad|د ګروپ اعلان|Group ad
 """
 
 _LAB = """

@@ -44,7 +44,7 @@ def col(m):
 css = re.sub(r'#[0-9a-fA-F]{3,8}\b', col, css)
 for i, (x, y) in enumerate(PRE): css = css.replace('@@%d@@' % i, y)
 for i, l in enumerate(GX): css = css.replace('%%%%%d%%%%' % i, l)
-assert '@@' not in css and '%%' not in css
+assert '@@' not in css and not re.search('%%[0-9]+%%', css)
 skin = open(M + 'skin.css', encoding='utf-8').read()
 s = s[:a] + css + skin + s[b:]
 # ---------------- shell ----------------
@@ -107,6 +107,10 @@ rep('const fieldCap = H => 20 + 24 * Math.max(1, Math.min(4, Math.floor((H * .28
 rep('if (body) { EDITS++; for (const k in GP) delete GP[k]; }', 'if (body) { EDITS++; for (const k in GP) delete GP[k]; for (const k in SC) delete SC[k]; }')
 rep('let TOK = null, EDITS = 0;', 'let TOK = null, EDITS = 0; const SC = {};')
 rep('  let r = await ask(TOK ? "wks:" + TOK : INIT);\n  if (r.status === 401 && !TOK && UID0) { const t = LS', '  const t0 = performance.now(); let r = await ask(TOK ? "wks:" + TOK : INIT); if (!body && !stop) PT.srv = PT.srv ? PT.srv * .7 + (performance.now() - t0) * .3 : performance.now() - t0;\n  if (r.status === 401 && !TOK && UID0) { const t = LS')
+rep('<i id="fsp"></i>', '<i id="fsp"></i><div id="stk"><b></b></div>')
+rep('const iso = t => new Date(t).toISOString().slice(0, 10);', 'const iso = t => jdate(t);')
+assert s.count('<div class="ic">\' + I(') >= 15
+s = s.replace('<div class="ic">\' + I(', '<div class="ic">\' + IP(')
 # a few colours that the scripts write themselves
 for x, y, n in (('style="width:28px;height:28px;color:#7ee2a8"', 'style="width:28px;height:28px;color:#0B7F73"', None), ('background:#2fbf7122;color:#7ee2a8', 'background:#E4F8F4;color:#0B7F73', None), ('style="background:#ffffff0c;color:var(--mut)"', 'style="background:#F4ECF1;color:var(--mut)"', None)):
     if x in s: s = s.replace(x, y)

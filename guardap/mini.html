@@ -280,7 +280,7 @@ html.lock{overflow:hidden}
 .gx-t .tx{position:absolute;inset-inline-start:14px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;max-width:57%}.gx-t b{font-size:15.5px;line-height:1.35;text-shadow:0 1px 3px #0008}.gx-t small{font-size:11.5px;color:#d8cccd;margin-top:3px;line-height:1.5}@media(max-width:350px){.gx-t img,.gx-t.chess img,.gx-t.word img{max-width:43%}.gx-t b{font-size:14px}.gx-t small{font-size:10.5px}.gx-t .tx{inset-inline-start:11px}}
 
 /* ================= rev 34: the light look (approved 29.12.2026) ================= */
-:root{--px:16px;--bg:#FFF5F2;--card:#fff;--line:#F6E4E1;--red:#D42B5C;--red2:#C02350;--txt:#2B1530;--mut:#77637D;--ok:#1FB5A3;--okt:#0B7F73;--warn:#C98A00;--wat:#8A5600;--soft:#FBF1EE;--sh:0 3px 10px -3px rgba(160,40,70,.2);--grad:linear-gradient(160deg,#E23D4D,#D42B5C 60%,#C42263);--fst:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));--fsb:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px))}
+:root{--px:16px;--chv:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 6l-6 6 6 6'/%3E%3C/svg%3E");--bg:#FFF5F2;--card:#fff;--line:#F6E4E1;--red:#D42B5C;--red2:#C02350;--txt:#2B1530;--mut:#77637D;--ok:#1FB5A3;--okt:#0B7F73;--warn:#C98A00;--wat:#8A5600;--soft:#FBF1EE;--sh:0 3px 10px -3px rgba(160,40,70,.2);--grad:linear-gradient(160deg,#E23D4D,#D42B5C 60%,#C42263);--fst:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));--fsb:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px))}
 html{background:var(--bg)}
 body{background:var(--bg);color:var(--txt);font-size:13.5px;line-height:1.5;padding-bottom:calc(108px + var(--fsb))}
 body::before{display:none}
@@ -305,7 +305,10 @@ body::before{display:none}
 .lbl{font-size:13.5px;font-weight:700;line-height:1.4}.lbl small{font-weight:300;color:var(--mut);font-size:11.5px;line-height:1.55;margin-top:1px}
 .tg{width:44px;height:26px;background:#DCC9CE}.tg::after{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}.tg.on{background:var(--ok)}.tg.on::after{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .seg{background:#FBEDEA;border-radius:13px;padding:3px}.seg span{color:#5E4B64;font-weight:700;border-radius:10px;padding:6px 9px}.seg span.on{background:var(--grad);color:#fff;box-shadow:0 5px 10px -6px rgba(212,43,92,.9)}
-.chev{color:#B49AA1}
+.chev{flex:none;width:18px;height:18px;font-size:0;transform:none;background:#B49AA1;-webkit-mask:var(--chv) center/18px no-repeat;mask:var(--chv) center/18px no-repeat}[dir=ltr] .chev{transform:scaleX(-1)!important}
+.ic:has(img){background:none}.ic img{width:100%;height:100%;object-fit:contain;display:block}.axis{direction:ltr}
+#stk{position:fixed;top:0;left:0;right:0;height:var(--fst);overflow:hidden;z-index:6;background:linear-gradient(100deg,#DF3850,#CE2A5E);opacity:0;pointer-events:none;transition:opacity .15s;display:flex;align-items:flex-end;justify-content:center;border-radius:0 0 18px 18px}#stk.on{opacity:1}html.inr #stk{display:none}
+#stk b{height:var(--tg-content-safe-area-inset-top,0px);display:flex;align-items:center;color:#fff;font-size:14.5px;max-width:calc(100% - 236px);white-space:nowrap;overflow:hidden}
 .pill{font-size:11.5px;font-weight:700;line-height:18px;padding:3px 10px;background:#F4ECF1;color:#5E4B64}
 .pill.ok{background:#E4F8F4;color:var(--okt)}.pill.bad{background:#FFE6E3;color:var(--red2)}.pill.w{background:#FFF1CF;color:var(--wat)}
 .pill.st-free{background:#E4F8F4;color:var(--okt)}.pill.st-delete{background:#FFE6E3;color:var(--red2)}.pill.st-warn{background:#FFF1CF;color:var(--wat)}.pill.st-mute{background:#ECE6FF;color:#5A3FC0}.pill.st-ban{background:var(--red);color:#fff}
@@ -380,6 +383,7 @@ input[type=checkbox]:checked{background:var(--red)!important;border-color:var(--
 .lv3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:4px}.lv3.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.lv3.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .lv3 div{background:#fff;border-radius:18px;box-shadow:var(--sh);padding:11px 6px 10px;text-align:center;cursor:pointer;border:2px solid transparent;min-width:0}.lv3 div:active{opacity:.65}
 .lv3 div.on{border-color:var(--red)}.lv3 div.on b{color:var(--red2)}.lv3 b{display:block;font-size:14px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv3 small{display:block;color:var(--mut);font-size:10.5px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lv3 u{display:flex;justify-content:center;gap:4px;margin-bottom:5px;text-decoration:none}.lv3 u i{width:16px;height:5px;border-radius:3px;background:#F3D9DC}.lv3 u i.f{background:var(--red)}
 .lv3.busy{opacity:.55;pointer-events:none}
 /* ---- members ---- */
@@ -473,7 +477,7 @@ html.inr .toast{top:calc(72px + var(--fst))}
 <div class="scr" id="s-games"></div>
 <div class="scr" id="s-me"></div>
 <div class="scr" id="s-pc"></div>
-<i id="fsp"></i><div class="room" id="room"></div><div class="pcov" id="pcov"></div><input type="file" id="pfile" accept="image/*" style="display:none">
+<i id="fsp"></i><div id="stk"><b></b></div><div class="room" id="room"></div><div class="pcov" id="pcov"></div><input type="file" id="pfile" accept="image/*" style="display:none">
 <div class="dock"><div class="pbar" id="pbar"></div>
 <div class="tab" role="tablist">
  <div id="t-home" class="on" role="tab" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 00-1-1h-4a1 1 0 00-1 1v8"/><path d="M3 10a2 2 0 01.7-1.5l7-6a2 2 0 012.6 0l7 6A2 2 0 0121 10v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span>خانه</span></div>
@@ -682,14 +686,14 @@ async function loadStaff() {
   let x = '<div class="kpi"><div><b>' + g.total + '</b><small>' + h(T("st_groups")) + '</small></div><div class="g"><b>' + g.active + '</b><small>' + h(T("st_active")) + '</small></div><div class="w"><b>' + g.exp7 + '</b><small>' + h(T("st_exp7")) + '</small></div><div class="r"><b>' + g.expired + '</b><small>' + h(T("st_expired")) + '</small></div></div>';
   x += '<div class="card"><div class="note"><b>' + h(T("st_today")) + '</b></div><div class="stat" style="margin:0 0 6px"><div><b>' + SF.msgs_today + '</b><small>' + h(T("st_msgs")) + '</small></div><div><b>' + t.removed + '</b><small>' + h(T("removed")) + '</small></div><div><b>' + t.tabchi + '</b><small>' + h(T("tabchi")) + '</small></div><div><b>' + t.abm + '</b><small>' + h(T("abm")) + '</small></div></div>' + (SF.queue ? '<div class="note" style="padding-top:0">' + h(T("st_queue")) + ': <b>' + SF.queue + '</b></div>' : '') + '</div>';
   if (SF.revenue) { const r = SF.revenue, fmt = o => Object.entries(o.by || {}).map(([c, v]) => '<span dir="ltr">' + h(v + " " + c) + '</span>').join(" · ") || "0"; x += '<div class="card"><div class="note"><b>' + h(T("st_rev")) + '</b></div>' + [["today", "st_rev_today"], ["d7", "st_rev_7"], ["d30", "st_rev_30"]].map(([k, l]) => '<div class="row" style="min-height:38px"><div class="lbl">' + h(T(l)) + '<small>' + h(T("st_rev_n", {n: r[k].n})) + '</small></div><b>' + fmt(r[k]) + '</b></div>').join("") + '</div>'; }
-  x += '<div class="grid"><div class="tile" onclick="stGroups()"><div class="ic">' + I("group") + '</div><div><b>' + h(T("st_tool_groups")) + '</b><small>' + g.total + '</small></div></div>' +
-    '<div class="tile" style="position:relative" onclick="stOrders()"><div class="ic">' + I("credit") + '</div><div><b>' + h(T("st_tool_orders")) + '</b><small>' + h(T("o_new")) + ' ' + (SF.pending_orders || 0) + '</small></div>' + (SF.pending_orders ? '<span class="bdg" style="position:absolute;top:8px;left:8px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px">' + SF.pending_orders + '</span>' : '') + '</div>' +
-    '<div class="tile" onclick="stBcast()"><div class="ic">' + I("megaphone") + '</div><div><b>' + h(T("st_tool_bcast")) + '</b><small>' + h(SF.is_dev ? T("bc_owners") + " · " + T("bc_groups") : T("dev_only")) + '</small></div></div>' +
-    '<div class="tile" onclick="stAssist()"><div class="ic">' + I("crown") + '</div><div><b>' + h(T("st_tool_assist")) + '</b><small>' + (SF.assistants || 0) + '</small></div></div>' +
-    '<div class="tile" onclick="stFeed()"><div class="ic">' + I("time") + '</div><div><b>' + h(T("st_tool_feed")) + '</b><small>' + h(T("timeline_hint")) + '</small></div></div>' +
-    '<div class="tile" onclick="stUser()"><div class="ic">' + I("search") + '</div><div><b>' + h(T("st_tool_user")) + '</b><small>' + h(T("member_hint")) + '</small></div></div>' +
-    '<div class="tile" onclick="stBlack()"><div class="ic">' + I("ban") + '</div><div><b>' + h(T("st_tool_black")) + '</b><small>' + ((SF.black || {}).gban || 0) + ' · ' + h(T("bl_tabchi")) + ' ' + ((SF.black || {}).tabchi || 0) + '</small></div></div></div>';
-  x += '<div class="hb ok" onclick="stHealth()"><div class="ic">' + I("ok") + '</div><div class="gt"><b>' + h(T("st_tool_health")) + '</b><small>' + h(T("h_uptime")) + ' ' + h(T("h_hours", {h: SF.uptime_h})) + '</small></div><span class="chev">›</span></div>';
+  x += '<div class="grid"><div class="tile" onclick="stGroups()"><div class="ic">' + IP("group") + '</div><div><b>' + h(T("st_tool_groups")) + '</b><small>' + g.total + '</small></div></div>' +
+    '<div class="tile" style="position:relative" onclick="stOrders()"><div class="ic">' + IP("credit") + '</div><div><b>' + h(T("st_tool_orders")) + '</b><small>' + h(T("o_new")) + ' ' + (SF.pending_orders || 0) + '</small></div>' + (SF.pending_orders ? '<span class="bdg" style="position:absolute;top:8px;left:8px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px">' + SF.pending_orders + '</span>' : '') + '</div>' +
+    '<div class="tile" onclick="stBcast()"><div class="ic">' + IP("megaphone") + '</div><div><b>' + h(T("st_tool_bcast")) + '</b><small>' + h(SF.is_dev ? T("bc_owners") + " · " + T("bc_groups") : T("dev_only")) + '</small></div></div>' +
+    '<div class="tile" onclick="stAssist()"><div class="ic">' + IP("crown") + '</div><div><b>' + h(T("st_tool_assist")) + '</b><small>' + (SF.assistants || 0) + '</small></div></div>' +
+    '<div class="tile" onclick="stFeed()"><div class="ic">' + IP("time") + '</div><div><b>' + h(T("st_tool_feed")) + '</b><small>' + h(T("timeline_hint")) + '</small></div></div>' +
+    '<div class="tile" onclick="stUser()"><div class="ic">' + IP("search") + '</div><div><b>' + h(T("st_tool_user")) + '</b><small>' + h(T("member_hint")) + '</small></div></div>' +
+    '<div class="tile" onclick="stBlack()"><div class="ic">' + IP("ban") + '</div><div><b>' + h(T("st_tool_black")) + '</b><small>' + ((SF.black || {}).gban || 0) + ' · ' + h(T("bl_tabchi")) + ' ' + ((SF.black || {}).tabchi || 0) + '</small></div></div></div>';
+  x += '<div class="hb ok" onclick="stHealth()"><div class="ic">' + IP("ok") + '</div><div class="gt"><b>' + h(T("st_tool_health")) + '</b><small>' + h(T("h_uptime")) + ' ' + h(T("h_hours", {h: SF.uptime_h})) + '</small></div><span class="chev">›</span></div>';
   box.innerHTML = x;
 }
 function stHead(title, sub) { SSUB = title; $("ttl").textContent = title; $("sub").textContent = sub || T("st_title"); setBack(true); window.scrollTo(0, 0); }
@@ -933,7 +937,7 @@ function helpCard() {
   return x;
 }
 function helpTopics() {
-  return '<div class="topics">' + HELP.topics.map(tp => '<div class="tp" onclick="openTopic(\'' + tp.key + '\')"><div class="ic">' + I(tp.icon) + '</div><div><b>' + h(tp.title) + '</b><small>' + h(T("help_cmds", {n: tp.items.filter(i => i.c).length})) + '</small></div></div>').join("") +
+  return '<div class="topics">' + HELP.topics.map(tp => '<div class="tp" onclick="openTopic(\'' + tp.key + '\')"><div class="ic">' + IP(tp.icon) + '</div><div><b>' + h(tp.title) + '</b><small>' + h(T("help_cmds", {n: tp.items.filter(i => i.c).length})) + '</small></div></div>').join("") +
     '</div><div class="chips" style="padding:0 0 6px"><span class="note" style="padding:4px 0">' + h(T("help_top")) + ':</span>' + HELP.top.map(t => '<span class="chip" onclick="$(\'hq\').value=this.textContent;helpSearch(this.textContent)">' + h(t) + '</span>').join("") + '</div>';
 }
 function cmdRow(it, tp, q) {
@@ -1043,7 +1047,7 @@ function drawShop() {
   const g = shopGroup(); $("sub").textContent = ""; box.classList.toggle("haspay", !!g && d.cur.length > 0);
   let x = "";
   if (!g) {
-    x += '<div class="card"><div class="row gpick" id="shgrp" role="button" onclick="pickGroup()"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T("sh_folder")) + '<small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
+    x += '<div class="card"><div class="row gpick" id="shgrp" role="button" onclick="pickGroup()"><div class="ic">' + IP("group") + '</div><div class="lbl b">' + h(T("sh_folder")) + '<small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
     box.innerHTML = x; payBar(); return;
   }
   x += groupCard(g, subLine(g), "sh_this", "sh_other_g", d.groups.length - 1, "pickGroup()");
@@ -1057,11 +1061,11 @@ function drawShop() {
   x += SH.other ? row(om, true, '', '<div class="stepper" onclick="event.stopPropagation()"><span onclick="otherM(-1)">−</span><b>' + h(mon(om)) + '</b><span onclick="otherM(1)">+</span></div>') : '<div class="pl" onclick="shopSet({m:2,other:2})"><span class="rd"></span><b>' + h(T("sh_other")) + '</b></div>';
   x += '</div>';
   const pd = g.porn_until * 1000 > Date.now() ? T("sh_porn_on", {d: iso(g.porn_until * 1000)}) : "";
-  x += '<div class="card"><div class="row"><div class="ic">' + I("eyeoff") + '</div><div class="lbl">' + h(T("sh_porn")) + '<small>' + h(T("sh_porn_h", {p: money(now[2], SH.cur), m: mon(SH.m)})) + (pd ? ' · ' + h(pd) : '') + '</small></div><div class="tg ' + (SH.porn ? "on" : "") + '" id="shporn" onclick="shopSet({porn:SH.porn?0:1})"></div></div>';
-  x += '<div class="row" onclick="if(!SH.code){SH.code=true;drawShop();$(\'shcode\').focus()}"><div class="ic">' + I("credit") + '</div><div class="lbl">' + h(SH.promo ? T("sh_code_ok", {c: SH.promo.code, n: SH.promo.pct}) : T("sh_code")) + '</div>' + (SH.code ? '' : '<span class="chev">›</span>') + '</div>' + (SH.code ? '<div class="promo"><input id="shcode" maxlength="40" autocomplete="off" value="' + h(SH.promo ? SH.promo.code : "") + '"><span class="btn2" onclick="promoGo(this)">' + h(T("sh_apply")) + '</span></div>' : '') + '</div>';
+  x += '<div class="card"><div class="row"><div class="ic">' + IP("eyeoff") + '</div><div class="lbl">' + h(T("sh_porn")) + '<small>' + h(T("sh_porn_h", {p: money(now[2], SH.cur), m: mon(SH.m)})) + (pd ? ' · ' + h(pd) : '') + '</small></div><div class="tg ' + (SH.porn ? "on" : "") + '" id="shporn" onclick="shopSet({porn:SH.porn?0:1})"></div></div>';
+  x += '<div class="row" onclick="if(!SH.code){SH.code=true;drawShop();$(\'shcode\').focus()}"><div class="ic">' + IP("credit") + '</div><div class="lbl">' + h(SH.promo ? T("sh_code_ok", {c: SH.promo.code, n: SH.promo.pct}) : T("sh_code")) + '</div>' + (SH.code ? '' : '<span class="chev">›</span>') + '</div>' + (SH.code ? '<div class="promo"><input id="shcode" maxlength="40" autocomplete="off" value="' + h(SH.promo ? SH.promo.code : "") + '"><span class="btn2" onclick="promoGo(this)">' + h(T("sh_apply")) + '</span></div>' : '') + '</div>';
   box.innerHTML = x; payBar();
 }
-const iso = t => new Date(t).toISOString().slice(0, 10);
+const iso = t => jdate(t);
 function total() {
   const d = SH.d, r = d.table[SH.cur][SH.m - 1], k = SH.promo ? (100 - SH.promo.pct) / 100 : 1; let v = r[SH.porn ? 1 : 0];
   if (SH.promo) v = SH.cur === "XTR" ? Math.max(1, Math.ceil(v * k - 1e-9)) : SH.cur === "AFN" || SH.cur === "IRT" ? Math.round(v * k) : Math.max(.01, Math.round(v * k * 100) / 100);
@@ -1076,7 +1080,7 @@ function shopSet(o) { haptic(); Object.assign(SH, o); if (o.cur) LS.set(CUR0, o.
 function otherM(n) { const v = Math.max(1, Math.min(SH.d.max, (SH.other || 2) + n)); shopSet({other: v, m: v}); }
 function groupCard(g, line, title, other, more, act) {
   return '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T(title)) + '</span></div><div class="sgrp">' + av(g) + '<div class="gt"><b dir="auto">' + h(g.title) + '</b><small>' + line + '</small></div></div>' +
-    '<div class="gother" role="button" onclick="' + act + '"><div class="ic">' + I("group") + '</div><div class="lbl b">' + h(T(other)) + '<small>' + h(more ? T("sh_more", {n: more}) : T("sh_new_h")) + '</small></div><span class="chev">›</span></div></div>';
+    '<div class="gother" role="button" onclick="' + act + '"><div class="ic">' + IP("group") + '</div><div class="lbl b">' + h(T(other)) + '<small>' + h(more ? T("sh_more", {n: more}) : T("sh_new_h")) + '</small></div><span class="chev">›</span></div></div>';
 }
 function groupSheet(parts, cur, fn) {
   haptic(); const all = parts.reduce((n, p) => n + p[1].length, 0), line = z => '<div class="sr' + (z.id === cur ? " on" : "") + '" data-t="' + h((z.title + " " + z.title.normalize("NFKC")).toLowerCase()) + '" onclick="' + fn + '(' + z.id + ')">' + av(z) + '<div class="gt"><b dir="auto">' + h(z.title) + '</b><small>' + (z.line || subLine(z)) + '</small></div><span class="ck">' + I("ok") + '</span></div>';
@@ -1141,17 +1145,17 @@ function drawMe() {
   const d = PF, g = pfGroup(); let x = '';
   x += '<div class="hero"><div class="pid">' + pav(d.name, d.pic) + '<div class="gt"><b dir="auto">' + h(d.name) + '</b>' + (d.username ? '<small dir="ltr">@' + h(d.username) + '</small><br>' : '') + '<span class="prl">' + I(roleIc[d.role]) + h(T("pf_r_" + d.role)) + '</span></div></div>' +
     '<div class="pno" role="button" onclick="haptic();copyText(\'' + d.uid + '\')"><span>' + h(T("pf_id")) + '</span><b dir="ltr">' + d.uid + '</b>' + I("copy") + '</div></div>';
-  x += '<div class="card"><div class="row" role="button" onclick="go(\'pc\')"><div class="ic">' + I("chat") + '</div><div class="lbl b">' + h(T("pf_chats")) + '<small>' + h(d.chats.n ? T("pf_chats_n", {n: d.chats.n}) : T("pf_chats_0")) + '</small></div>' + (d.chats.unread ? '<span class="nb">' + d.chats.unread + '</span>' : '') + '<span class="chev">›</span></div></div>';
+  x += '<div class="card"><div class="row" role="button" onclick="go(\'pc\')"><div class="ic">' + IP("chat") + '</div><div class="lbl b">' + h(T("pf_chats")) + '<small>' + h(d.chats.n ? T("pf_chats_n", {n: d.chats.n}) : T("pf_chats_0")) + '</small></div>' + (d.chats.unread ? '<span class="nb">' + d.chats.unread + '</span>' : '') + '<span class="chev">›</span></div></div>';
   if (g) {
     
     x += groupCard(g, pfLine(g), "pf_act", "pf_other", d.groups.length - 1, "pickMe()").replace(/<\/div>$/, '') + '<div id="pact">' + actHtml(PA[g.id]) + '</div></div>';
   }
   if (d.orders.length) {
     const l = PALL ? d.orders : d.orders.slice(0, 2), st = {done: ["ok", "pf_o_done"], "new": ["w", "pf_o_new"], unpaid: ["w", "pf_o_unpaid"], no: ["bad", "pf_o_no"], back: ["bad", "pf_o_back"]};
-    x += '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T("pf_buy")) + '</span></div>' + l.map(o => { const s = st[o.st] || st["new"]; return '<div class="ord"><div class="ic">' + I("premium") + '</div><div class="gt"><b dir="auto">' + h(o.title) + '</b><small>' + h(mon(o.m)) + (o.porn ? ' + ' + h(T("sh_porn")) : '') + ' · <bdi dir="ltr">' + h(o.day) + '</bdi></small></div><div class="am"><b>' + h(money(o.v, o.cur)) + '</b><small class="' + s[0] + '">' + h(T(s[1])) + '</small></div></div>'; }).join("") +
+    x += '<div class="card"><div class="shd" style="padding-bottom:2px"><span>' + h(T("pf_buy")) + '</span></div>' + l.map(o => { const s = st[o.st] || st["new"]; return '<div class="ord"><div class="ic">' + IP("premium") + '</div><div class="gt"><b dir="auto">' + h(o.title) + '</b><small>' + h(mon(o.m)) + (o.porn ? ' + ' + h(T("sh_porn")) : '') + ' · <bdi dir="ltr">' + h(o.day) + '</bdi></small></div><div class="am"><b>' + h(money(o.v, o.cur)) + '</b><small class="' + s[0] + '">' + h(T(s[1])) + '</small></div></div>'; }).join("") +
       (d.orders.length > 2 && !PALL ? '<div class="more" onclick="haptic();PALL=true;drawMe()">' + h(T("pf_all", {n: d.orders.length})) + '</div>' : '') + '</div>';
   }
-  const li = (ic, k, sm, act) => '<div class="row" role="button" onclick="' + act + '"><div class="ic">' + I(ic) + '</div><div class="lbl">' + h(T(k)) + (sm ? '<small>' + sm + '</small>' : '') + '</div><span class="chev">›</span></div>';
+  const li = (ic, k, sm, act) => '<div class="row" role="button" onclick="' + act + '"><div class="ic">' + IP(ic) + '</div><div class="lbl">' + h(T(k)) + (sm ? '<small>' + sm + '</small>' : '') + '</div><span class="chev">›</span></div>';
   x += '<div class="card">' + (d.help ? li("headset", "sh_support", '<bdi dir="ltr">@' + h(d.help) + '</bdi>', "tgLink('https://t.me/" + h(d.help) + "')") : '') + li("help", "pf_help", h(T("pf_help_h")), "openGuide()") + li("plus", "sh_new", h(T("sh_new_h")), "addGroup()") + '</div><div class="ver">WAKHAN GUARD</div>';
   $("s-me").innerHTML = x; if (g && !PA[g.id]) loadAct(g.id);
 }
@@ -1160,7 +1164,7 @@ function actHtml(a) {
   const mx = Math.max(1, ...a.days.map(z => z.n)), N = v => Number(v).toLocaleString("en-US");
   const big = Math.max(a.week, a.total) >= 1e5; let x = '<div class="kv p3' + (big ? " sm" : "") + '"><div><b>' + N(a.week) + '</b><small>' + h(T("pf_week")) + '</small></div><div class="g"><b>' + (a.rank ? N(a.rank) : "—") + '</b><small>' + h(T("pf_rank")) + '</small></div><div><b>' + N(a.total) + '</b><small>' + h(T("pf_total")) + '</small></div></div>';
   x += '<div class="wk7">' + a.days.map((z, i) => '<div class="' + (i === a.days.length - 1 ? "t" : "") + '"><i style="height:' + Math.round(z.n / mx * 100) + '%"></i><span>' + h(T("wd_" + z.w)) + '</span></div>').join("") + '</div>';
-  x += '<div class="lv"><div class="r1"><div class="ic">' + I("star") + '</div><div class="lbl b">' + h(a.level) + '<small>' + h(a.next ? T("pf_next", {n: N(a.left), t: a.next}) : T("pf_top")) + '</small></div></div><div class="prog"><i style="width:' + a.pct + '%"></i></div></div>';
+  x += '<div class="lv"><div class="r1"><div class="ic">' + IP("star") + '</div><div class="lbl b">' + h(a.level) + '<small>' + h(a.next ? T("pf_next", {n: N(a.left), t: a.next}) : T("pf_top")) + '</small></div></div><div class="prog"><i style="width:' + a.pct + '%"></i></div></div>';
   return x;
 }
 async function loadAct(id) { try { const a = await api("/wk/api/s/profile/" + id); PA[id] = a; if (curTab() === "me" && PG === id && $("pact")) $("pact").innerHTML = actHtml(a); } catch (e) { if ($("pact") && PG === id) $("pact").innerHTML = '<div class="note">' + h(T("err")) + '</div>'; } }
@@ -1215,7 +1219,7 @@ function lastLine(r) { const l = r.last; if (!l) return ""; if (!l.uid) return s
 function drawPc() {
   let x = "";
   if (PL.rooms.length) x += '<div class="card">' + PL.rooms.map(r => { const o = r.mem.filter(m => m.uid !== UID0), d = DR.get(r.id); return '<div class="cl1' + (r.unread ? " un" : "") + '" role="button" onclick="openRoom(\'' + r.id + '\')">' + pair(o) + '<div class="gt"><div class="l1">' + names(o) + '<time>' + h(when(r.ts)) + '</time></div><div class="l2">' + (r.call ? '<span class="live">' + I("phone") + h(T("pc_call_on", {n: r.call})) + '</span>' : d && !r.unread ? '<span class="m" dir="auto"><em>' + h(T("pc_draft")) + '</em> ' + h(d.slice(0, 120)) + '</span>' : '<span class="m" dir="auto">' + h(lastLine(r)) + '</span>') + (r.unread ? '<span class="nb">' + (r.unread > 99 ? "99+" : r.unread) + '</span>' : '') + '</div></div></div>'; }).join("") + '</div>';
-  x += '<div class="card"><div class="row"><div class="ic">' + I("plus") + '</div><div class="lbl b">' + h(T("pc_new")) + '<small>' + h(T("pc_new_h")) + '</small></div></div><div class="how" role="button" onclick="copyCmd(\'چت خصوصی\')"><b>چت خصوصی</b>' + I("copy") + '</div></div>' + lockNote();
+  x += '<div class="card"><div class="row"><div class="ic">' + IP("plus") + '</div><div class="lbl b">' + h(T("pc_new")) + '<small>' + h(T("pc_new_h")) + '</small></div></div><div class="how" role="button" onclick="copyCmd(\'چت خصوصی\')"><b>چت خصوصی</b>' + I("copy") + '</div></div>' + lockNote();
   paintTo($("s-pc"), x);
 }
 /* -- one chat: opening and closing -- */
@@ -1513,7 +1517,7 @@ function paintGames() {
     (qz ? runCard("maf", "openQuiz({c:'" + qz.code + "'})", gimg("run_quiz"), T(qz.started ? "gm_qrun" : "gm_qwait"), ppl((qz.n || 0) + (qz.w || 0) || 1)) : "") +
     (wd ? runCard("maf", "openWord({c:'" + wd.code + "'})", gimg("run_word"), T(wd.started ? "gm_wrun" : "gm_wwait"), ppl((wd.n || 0) + (wd.w || 0) || 1)) : "") +
     (r ? runCard("lud", "openLudo({c:'" + r.code + "'})", "/wk/gs/ludo/" + h(GV("ludo")) + "/games-ui/assets/flow/gc_ludo.jpg", T(r.started ? "gm_run" : "gm_wait"), T("gm_ludo") + " · " + ppl((r.n || 0) + (r.w || 0) || 1)) : "") +
-    '<div class="gx-g">' + GMS.map(([k, a, b]) => '<div class="gx-t ' + k + '" role="button" style="--a:' + a + ";--b2:" + b + '" onclick="openGame(\'' + k + '\')">' + (k === "mafia" ? '<div class="cut">' : "") + '<img src="' + gimg("logo_" + k) + '" alt="">' + (k === "mafia" ? "</div>" : "") + '<div class="tx"><b>' + h(T("gm_" + k)) + "</b><small>" + h(T("gp_" + k)) + "</small></div></div>").join("") + '</div><div class="card"><div class="row" role="button" onclick="openGame(\'voice\')"><div class="ic">' + I("headset") + '</div><div class="lbl">' + h(T("gm_voice")) + "<small>" + h(T("gp_voice")) + "</small></div></div></div>");
+    '<div class="gx-g">' + GMS.map(([k, a, b]) => '<div class="gx-t ' + k + '" role="button" style="--a:' + a + ";--b2:" + b + '" onclick="openGame(\'' + k + '\')">' + (k === "mafia" ? '<div class="cut">' : "") + '<img src="' + gimg("logo_" + k) + '" alt="">' + (k === "mafia" ? "</div>" : "") + '<div class="tx"><b>' + h(T("gm_" + k)) + "</b><small>" + h(T("gp_" + k)) + "</small></div></div>").join("") + '</div><div class="card"><div class="row" role="button" onclick="openGame(\'voice\')"><div class="ic">' + IP("headset") + '</div><div class="lbl">' + h(T("gm_voice")) + "<small>" + h(T("gp_voice")) + "</small></div></div></div>");
 }
 function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); if (k === "mafia" && GV("mafia") !== "0") return openMafia(); if (k === "court" && GV("fisk") !== "0") return openFisk(); if (k === "chess" && GV("chess") !== "0") return openChess(); if (k === "quiz" && GV("quiz") !== "0") return openQuiz(); if (k === "word" && GV("word") !== "0") return openWord(); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
 /* -- ludo: its table is a page of our own like the other games (openMafia). Of the Wakhan app only the game itself is left. That page lies in a frame of its own UNDER the frame of the table and is
@@ -1644,13 +1648,13 @@ function tgBack(f) { BKO = f || null; tgApply(); }
 function setBack(on) { BKP = !!on; $("topbtn").classList.toggle("on", BKP && !HASBB); tgApply(); }
 function topBtn() {
   const t = curTab(); haptic();
-  if (t === "pc") { go("me"); return; } if (t === "sub" && SH.ord) { SH.ord = null; drawShop(); return; } if (SSUB) { loadStaff(); return; } if (HTOPIC) { closeTopic(); return; } if (SUB) { closeSub(); return; }
+  if (t === "pc") { go(PCB); return; } if (t === "sub" && SH.ord) { SH.ord = null; drawShop(); return; } if (SSUB) { loadStaff(); return; } if (HTOPIC) { closeTopic(); return; } if (SUB) { closeSub(); return; }
   if (t === "me" || t === "sub" || t === "staff") { go(RET); return; } go("home");
 }
 function pickCid() { if (!CID && ME && ME.groups.length) { const last = LS.get("wk_cid_" + UID0); CID = (ME.groups.find(g => g.id === last) || ME.groups[0]).id; } return CID; }
 function go(tab) {
   if ($("sheet").classList.contains("on")) closeSheet();
-  pickCid(); const was = curTab();
+  pickCid(); const was = curTab(); if (tab === "pc" && was !== "pc") PCB = was;
   if ((tab === "group" || tab === "mem") && !CID) { toast(T("none")); return; }
   if (tab === "staff" && !(ME && ME.staff)) return;
   if (tab !== "sub") $("pbar").classList.remove("on");
@@ -1700,10 +1704,24 @@ async function loadGroup() {
   if (ps === "stats") { openStats(); return; } if (ps === "backup") { openBackup(); return; } if (ps === "queue") { openQueue(); return; }
   SUB = null; setBack(false); drawRoot();
 }
+/* ---- the three levels: from free to strict (the bot's "calm" is the strictest one) ---- */
+const LVN = {open: "lv_open", normal: "lv_normal", calm: "lv_calm"}, LVO = ["open", "normal", "calm"], lvo = p => p.opts.slice().sort((a, b) => LVO.indexOf(a[0]) - LVO.indexOf(b[0]));
+/* ---- the title stays between Telegram's buttons while the page is scrolled (full screen only) ---- */
+let STKT = 0;
+function stick() { STKT = 0; const e = $("stk"), on = scrollY > 24; if (e._on !== on) { e._on = on; e.classList.toggle("on", on); } if (on) { const t = ($("ttl") || {}).textContent || ""; if (e._t !== t) { e._t = t; e.firstChild.textContent = t; } } }
+addEventListener("scroll", () => { if (!STKT) STKT = requestAnimationFrame(stick); }, {passive: true});
+/* dates as the group reads them: jalali for dari and pashto */
+const JF = (() => { try { return new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", {year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC"}); } catch (e) { return null; } })();
+function jdate(t, short) { const d = new Date(t), g = d.toISOString().slice(0, 10); if (LANG === "en" || !JF) return short ? g.slice(5) : g; const o = {}; JF.formatToParts(d).forEach(p => o[p.type] = p.value); return (short ? "" : o.year + "/") + o.month + "/" + o.day; }
+const jday = s => jdate(s + "T00:00:00Z", true);
+/* the same pictures everywhere, also on the older pages */
+const IPM = {eyeoff: "antiporn", ban: "ban", chat: "chat", credit: "credit", crown: "crown", group: "group", headset: "headset", megaphone: "megaphone", ok: "ok", premium: "premium", search: "search", star: "star", time: "time", shield: "shield", lock: "lock", warn: "warn", help: "help", night: "night", report: "report", lang: "lang", stats: "stats", link: "link", game: "game", bot: "bot", login: "welcome", bell: "bell", key: "key", text: "text", alert: "alert", copy: "copy", settings: "settings", log: "log", note: "note", trash: "trash", mute: "mute", user: "id", id: "id", rules: "rules", calendar: "calendar", captcha: "captcha", photo: "photo", antiporn: "antiporn"};
+const IP = n => { const u = IPM[n] && ART(IPM[n]); return u ? '<img src="' + u + '" alt="" decoding="async" onerror="this.outerHTML=I(\'' + n + '\')">' : I(n); };
+const chatRow = () => rw(pic("chat"), h(T("pf_chats")), "", (ME.unread ? '<span class="bg">' + (ME.unread > 99 ? "99+" : ME.unread) + '</span>' : "") + CV, "go('pc')");
 /* ---- home ---- */
 const QK = [["joins", "q_joins", "welcome", "q_k_joins"], ["reports", "q_reports", "report", "q_k_reports"], ["vision", "q_vision", "antiporn", "q_k_vision"], ["cases", "q_cases", "alert", "q_k_cases"]];
 const lockItem = () => { if (!G) return null; for (const s of G.sections) for (const it of s.items) if (it.t === "L") return it; return null; };
-function levelSeg(cls) { const p = modelOf("preset"); if (!p || !p.opts) return ""; return '<div class="seg" id="k-preset"' + (G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"') + '>' + p.opts.map(o => '<span class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div>'; }
+function levelSeg(cls) { const p = modelOf("preset"); if (!p || !p.opts) return ""; return '<div class="seg" id="k-preset"' + (G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"') + '>' + lvo(p).map(o => '<span class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div>'; }
 function drawHome() {
   const box = $("s-home");
   if (!ME || !ME.groups.length || !G) {
@@ -1722,6 +1740,7 @@ function drawHome() {
   const L = lockItem(), ln = L ? L.locks.filter(l => l.v !== "free").length : 0, sc = modelOf("sched"), tl = (k, ic, t1, t2, tap) => '<div class="tl2" role="button" onclick="' + tap + '">' + pic(ic) + '<b>' + h(t1) + '</b><small>' + h(t2) + '</small></div>';
   x += '<div class="h2">' + h(T("h_parts")) + '</div><div class="tls">' + tl("p", "shield", T("protect"), T("h_locks_n", {n: ln}), "go('group')") + tl("m", "group", T("t_mem"), g.members ? fmt(g.members) : "", "go('mem')") + tl("g", "game", T("games"), T("h_games_n", {n: GMS.length}), "go('games')") +
     tl("s", "stats", T("stats30"), T("h_stats_s"), "openStats()") + tl("d", "time", T("h_sched"), T("h_sched_n", {n: sc ? sc.rows.length : 0}), "openSection('join',['sched'])") + tl("b", "premium", T("sub"), sub.active && sub.days != null ? T("h_days_n", {n: sub.days}) : T("sub_off"), "shopFor(CID)") + '</div>';
+  x += '<div class="ls">' + chatRow() + '</div>';
   const d7 = g.days || [], mx = Math.max(1, ...d7.map(d => d.removed)), wk = d7.reduce((a, d) => a + d.removed, 0);
   x += '<div class="wk" role="button" onclick="openStats(7)"><div class="n"><b>' + fmt(wk) + '</b><small>' + h(T("h_week")) + '</small></div><div class="bs">' + d7.map(d => '<i style="height:' + Math.max(4, Math.round(44 * d.removed / mx)) + 'px"></i>').join("") + '</div></div>';
   box.innerHTML = x; if (!PT.open) PT.open = performance.now(); fetchAhead();
@@ -1733,13 +1752,21 @@ function drawProtect() {
   const box = $("s-group"), dis = G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"';
   setHead({t: T("protect"), s: G.title + (G.can_edit ? "" : " · " + T("no_edit"))});
   const p = modelOf("preset"); let x = "";
-  if (p && p.opts) x += '<div class="lv3 c' + p.opts.length + '" id="k-preset"' + dis + '>' + p.opts.map((o, i) => '<div class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" role="button" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)"><u>' + p.opts.map((z, j) => '<i class="' + (j <= i ? "f" : "") + '"></i>').join("") + '</u><b>' + h(o[1]) + '</b></div>').join("") + '</div><div class="note" style="padding:6px 4px 0">' + h(T("p_sub")) + (p.v ? "" : " · " + h(T("custom"))) + '</div>';
+  if (p && p.opts) x += '<div class="lv3 c' + p.opts.length + '" id="k-preset"' + dis + '>' + lvo(p).map((o, i) => '<div class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" role="button" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)"><u>' + p.opts.map((z, j) => '<i class="' + (j <= i ? "f" : "") + '"></i>').join("") + '</u><b>' + h(o[1]) + '</b>' + (LVN[o[0]] ? '<small>' + h(T(LVN[o[0]])) + '</small>' : "") + '</div>').join("") + '</div><div class="note" style="padding:6px 4px 0">' + h(T("p_sub")) + (p.v ? "" : " · " + h(T("custom"))) + '</div>';
   const sh = SHL.map(k => [modelOf(k[0]), k[1]]).filter(k => k[0] && k[0].t === "t");
   if (sh.length) x += '<div class="h2">' + h(T("p_shields")) + '</div><div class="ls">' + sh.map(([it, ic]) => rw(pic(ic), h(it.label), h(it.hint || ""), '<div class="tg ' + (it.v ? "on" : "") + '" id="k-' + it.k + '" onclick="setv(\'' + it.k + '\', this.classList.contains(\'on\') ? 0 : 1, this)"' + dis + '></div>')).join("") + '</div>';
   const L = lockItem();
   if (L) x += '<div class="h2">' + h(T("locks")) + '<i>' + h(T("p_locks_on", {n: L.locks.filter(l => l.v !== "free").length, m: L.locks.length})) + '</i></div><div class="ls" id="lkl">' + L.locks.map(l => rw(lic(l.ic), h(l.label), "", '<span class="pill st-' + l.v + '">' + h((L.states.find(s => s[0] === l.v) || ["", l.v])[1]) + '</span>' + CV, "lockSheet('" + l.k + "')")).join("") + '</div>';
-  x += '<div class="h2">' + h(T("p_all")) + '</div><div class="ls">' + G.sections.filter(s => s.key !== "quick").map(s => rw(pic(SECPIC[s.key] || "settings", s.icon), h(s.title), "", CV, "openSection('" + s.key + "')")).join("") + '</div>';
+  x += '<div class="h2">' + h(T("p_all")) + '</div><div class="ls">' + G.sections.filter(s => s.key !== "quick").map(s => rw(pic(SECPIC[s.key] || "settings", s.icon), h(s.title), "", vl2(secState(s)) + CV, "openSection('" + s.key + "')")).join("") + '</div>';
   box.innerHTML = x;
+}
+function secState(s) {
+  const f = k => s.items.find(i => i.k === k), opt = i => { const o = i && i.opts && i.opts.find(o => String(o[0]) === String(i.v)); return o ? o[1] : ""; };
+  if (s.key === "warn") return T("p_warns", {n: (f("warn_max") || {}).v || 0});
+  if (s.key === "lists") { const n = s.items.reduce((a, i) => a + ((i.rows || []).length), 0); return n ? T("p_people", {n: n}) : T("p_empty"); }
+  if (s.key === "admins") return T("mo_admins_n", {n: (G.safe || 0) + (G.manual || 0)});
+  if (s.key === "lang") return opt(f("lang")); if (s.key === "report") return opt(f("report")); if (s.key === "join") return opt(f("join_mode"));
+  const t = s.items.find(i => i.t === "t"); return t ? T(t.v ? "mo_on" : "mo_off") : "";
 }
 function lockSheet(k) {
   const L = lockItem(), l = L && L.locks.find(z => z.k === k); if (!l) return; if (!G.can_edit) { toast(T("no_edit")); return; } haptic();
@@ -1752,7 +1779,14 @@ function openSection(key, only) {
   const s = G && G.sections.find(z => z.key === key); if (!s) return; SUB = "sec"; SECK = key; SECF = only || null;
   const its = only ? s.items.filter(it => only.includes(it.k)) : s.items.filter(it => it.t !== "L" && it.k !== "preset");
   subHead(only && its.length ? its[0].label : s.title, G.title + (G.can_edit ? "" : " · " + T("no_edit")));
-  subBox().innerHTML = '<div class="sec card open" id="sec-' + key + '"><div class="bd">' + its.map(item).join("") + '</div></div>' + (HELP_MAP[key] ? '<div class="chips" style="padding:0 2px"><span class="btn3" onclick="openHelp(HELP_MAP[\'' + key + '\'])">' + h(T("p_help")) + '</span></div>' : "");
+  const card = l => '<div class="sec card open"><div class="bd">' + l.map(item).join("") + '</div></div>'; let body;
+  if (key === "join" && !only) {
+    const own = ["sched", "welcome", "welcome_text", "welcome_tools"], parts = [["", []], ["j_tabchi", []], ["j_new", []], ["j_ad", []]];
+    for (const it of its) if (!own.includes(it.k)) parts[/^(tabchi|tb_)/.test(it.k) ? 1 : /^(newbie|nb_)/.test(it.k) ? 2 : it.k === "ad" ? 3 : 0][1].push(it);
+    body = parts.filter(p => p[1].length).map(p => (p[0] ? '<div class="h2">' + h(T(p[0])) + '</div>' : "") + card(p[1])).join("") +
+      '<div class="ls">' + rw(pic("welcome"), h(T("mo_welcome")), "", CV, "openSection('join',['welcome','welcome_text','welcome_tools'])") + rw(pic("time"), h(T("mo_sched")), "", CV, "openSection('join',['sched'])") + '</div>';
+  } else body = card(its);
+  subBox().innerHTML = body + (HELP_MAP[key] ? '<div class="chips" style="padding:0 2px"><span class="btn3" onclick="openHelp(HELP_MAP[\'' + key + '\'])">' + h(T("p_help")) + '</span></div>' : "");
 }
 function openSec(k) { PENDING_SEC = k; if (curTab() === "group") loadGroup(); else go("group"); }
 /* ---- what waits for a decision ---- */
@@ -1803,7 +1837,7 @@ async function qAll(el) {
   toast(ok === js.length ? T("done") : ok + " / " + js.length); if (SUB === "q") drawQueue();
 }
 /* ---- members ---- */
-let MB = {f: "all", q: "", d: null, rows: [], busy: false, n: 0}, MBT = 0;
+let PCB = "more", MB = {f: "all", q: "", d: null, rows: [], busy: false, n: 0}, MBT = 0;
 function drawMembers() {
   setHead({t: T("t_mem"), s: G.title});
   $("s-mem").innerHTML = '<label class="srch">' + I("search") + '<input id="mbq" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + h(T("m_find")) + '" value="' + h(MB.q) + '" oninput="memType(this.value)"></label><div class="chips sc" id="mbf"></div><div id="mbb">' + (MB.d && MB.cid === CID ? "" : '<div class="note">' + h(T("loading")) + '</div>') + '</div>';
@@ -1855,9 +1889,9 @@ function drawMember() {
   if (m.joined) about.push(rw(pic("calendar"), h(T("mem_joined")), "", vl2(m.joined, 1)));
   if (m.last) about.push(rw(pic("chat"), h(T("m_last")), "", vl2(m.last, 1)));
   about.push(rw(pic("stats"), h(T("m_m30")), "", vl2(fmt(m.m30), 1)));
-  if (!r) about.push(rw(pic("shield"), h(T("m_state")), "", '<span class="pill ' + (good ? "ok" : m.status === "restricted" ? "w" : "bad") + '">' + h(T("st_" + m.status)) + '</span>'));
+  if (!r && !good) about.push(rw(pic("shield"), h(T("m_state")), "", '<span class="pill ' + (good ? "ok" : m.status === "restricted" ? "w" : "bad") + '">' + h(T("st_" + m.status)) + '</span>'));
   about.push(rw(pic("report"), h(T("m_viol30")), vs ? ["porn", "lock", "word", "flood", "warn", "mute", "ban"].filter(k => v[k]).map(k => h(T("v_" + k)) + " " + v[k]).join(" · ") : "", vl2(fmt(vs), 1) + CV, "openTimeline(" + m.uid + ")"));
-  x += '<div class="h2">' + h(T("m_about")) + '</div><div class="ls">' + about.join("") + '</div>';
+  const aboutHtml = '<div class="h2">' + h(T("m_about")) + '</div><div class="ls">' + about.join("") + '</div>';
   const flags = [], sh = Object.values(m.shield || {}).reduce((a, b) => a + b, 0);
   if (sh) flags.push('<span class="pill w">' + h(T("shield_hits", {n: sh})) + '</span>'); if (m.gban) flags.push('<span class="pill bad">' + h(T("gban_on")) + '</span>');
   if (flags.length) x += '<div class="chips" style="padding:0 2px 8px">' + flags.join("") + '</div>';
@@ -1871,7 +1905,7 @@ function drawMember() {
     if (c.ban) b.push(banned ? '<span class="bt t" onclick="memAct(this,\'unban\')">' + h(T("act_unban")) + '</span>' : '<span class="bt s" onclick="if(confirm(\'' + h(T("sure")) + '\'))memAct(this,\'ban\')">' + h(T("act_ban")) + '</span>');
     if (b.length) x += '<div class="h2">' + h(T("m_acts")) + '</div><div class="bts' + (b.length === 1 ? " c1" : "") + '">' + b.join("") + '</div><div class="chips" id="mutefor" style="display:none;padding:0 2px 10px"><span class="note" style="padding:4px 0">' + h(T("mute_for")) + ':</span>' + ["1h", "24h", "7d", "0"].map(k => '<span class="chip" onclick="memAct(this,\'mute\',\'' + k + '\')">' + h(T("m_" + k)) + '</span>').join("") + '</div>';
   }
-  $("mbox").innerHTML = x;
+  $("mbox").innerHTML = x + aboutHtml;
 }
 async function memAct(el, action, dur) {
   haptic(); el.classList.add("busy");
@@ -1889,8 +1923,8 @@ function drawStats(r) {
   let x = '<div class="kp3"><div><b>' + fmt(c.msgs.now) + '</b><small>' + h(L.msgs) + '</small>' + chg(c.msgs) + '</div><div><b>' + fmt(c.joins.now) + '</b><small>' + h(L.joins) + '</small>' + chg(c.joins) + '</div><div><b>' + fmt(c.removed.now) + '</b><small>' + h(L.removed) + '</small>' + chg(c.removed, true) + '</div></div>';
   const mx = Math.max(1, ...r.series.map(d => d.msgs));
   x += '<div class="h2">' + h(L.msgs) + '<div class="chips" style="padding:0">' + [7, 30, 90].map(d => '<span class="chip ' + (ST.days === d ? "on" : "") + '" onclick="openStats(' + d + ')">' + h(T("d" + d)) + '</span>').join("") + '</div></div>';
-  x += '<div class="card" style="padding:10px 14px 6px"><div class="bars2">' + r.series.map(d => '<i style="height:' + Math.max(3, Math.round(84 * d.msgs / mx)) + 'px" title="' + d.day + ': ' + d.msgs + '"' + (d.day === r.best_day ? ' class="hi"' : '') + '></i>').join("") + '</div><div class="axis"><span>' + h(r.series[0].day.slice(5)) + '</span><span>' + h(r.series[r.series.length - 1].day.slice(5)) + '</span></div>' +
-    '<div class="note" style="padding:0 0 6px">' + h(T("vs_prev", {d: r.days})) + ' · ' + h(L.net) + ': <bdi dir="ltr">' + (c.net.now >= 0 ? "+" : "") + c.net.now + '</bdi> · ' + h(L.left) + ': ' + c.left.now + (r.best_day ? ' · ' + h(T("best_day")) + ' <bdi dir="ltr">' + h(r.best_day.slice(5)) + '</bdi>' : '') + '</div></div>';
+  x += '<div class="card" style="padding:10px 14px 6px"><div class="bars2">' + r.series.map(d => '<i style="height:' + Math.max(3, Math.round(84 * d.msgs / mx)) + 'px" title="' + d.day + ': ' + d.msgs + '"' + (d.day === r.best_day ? ' class="hi"' : '') + '></i>').join("") + '</div><div class="axis"><span>' + h(jday(r.series[0].day)) + '</span><span>' + h(jday(r.series[r.series.length - 1].day)) + '</span></div>' +
+    '<div class="note" style="padding:0 0 6px">' + h(T("vs_prev", {d: r.days})) + ' · ' + h(L.net) + ': <bdi dir="ltr">' + (c.net.now >= 0 ? "+" : "") + c.net.now + '</bdi> · ' + h(L.left) + ': ' + c.left.now + (r.best_day ? ' · ' + h(T("best_day")) + ' <bdi dir="ltr">' + h(jday(r.best_day)) + '</bdi>' : '') + '</div></div>';
   const vk = Object.entries(r.viol).sort((a, b) => b[1] - a[1]);
   if (vk.length) { const vm = vk[0][1] || 1; x += '<div class="h2">' + h(T("s_caught")) + '</div><div class="card" style="padding:2px 14px">' + vk.map(([k, n]) => '<div class="mt"><div class="l"><span>' + h(T("v_" + k)) + '</span><b>' + fmt(n) + '</b></div><div class="t"><i style="width:' + Math.max(3, Math.round(100 * n / vm)) + '%"></i></div></div>').join("") + '</div>'; }
   if (r.top.length) x += '<div class="h2">' + h(T("top")) + '</div><div class="ls">' + r.top.map((t, i) => rw('<span class="vl2" style="width:16px;text-align:center">' + (i + 1) + '</span>' + avc(t.name, t.uid), '<span dir="auto">' + h(t.name) + '</span>', "", vl2(fmt(t.n), 1) + CV, "openMember(" + t.uid + ")")).join("") + '</div>';
@@ -1902,7 +1936,7 @@ function drawStats(r) {
 /* ---- more ---- */
 function drawMore() {
   setHead({t: T("t_more"), s: G ? G.title : T("mo_sub")});
-  let x = '<div class="ls">' + rw(avc(ME.name, ME.uid, ME.pic), '<span dir="auto">' + h(ME.name) + '</span>', h(T("pf_t")), (ME.unread ? '<span class="bg">' + (ME.unread > 99 ? "99+" : ME.unread) + '</span>' : "") + CV, "go('me')") + '</div>';
+  let x = '<div class="ls">' + rw(avc(ME.name, ME.uid, ME.pic), '<span dir="auto">' + h(ME.name) + '</span>', h(T("pf_t")), CV, "go('me')") + chatRow() + '</div>';
   if (G) {
     const sc = modelOf("sched"), rp = modelOf("reply_list"), wl = modelOf("welcome"), sub = G.sub || {}, bad = (G.health && G.health.bad) || 0, has = k => G.sections.some(s => s.key === k), jn = G.sections.find(s => s.key === "join"), lg = G.sections.find(s => s.key === "lang"), r1 = [], r2 = [];
     if (sc) r1.push(rw(pic("time"), h(T("mo_sched")), "", vl2(T("mo_active", {n: sc.rows.length})) + CV, "openSection('join',['sched'])"));
@@ -1920,7 +1954,7 @@ function drawMore() {
   const r3 = [rw(pic("lang"), h(T("app_lang")), "", vl2((LANGS.find(l => l[0] === LANG) || LANGS[0])[1]) + CV, "langSheet()"), rw(pic("help"), h(T("help")), "", CV, "openHelpHome()")];
   if (ME.staff) r3.push(rw(pic("settings"), h(T("st_title")), "", CV, "go('staff')"));
   if (ME.help) r3.push(rw(pic("headset"), h(T("sh_support")), "", '<bdi dir="ltr" class="vl2">@' + h(ME.help) + '</bdi>' + CV, "tgLink('https://t.me/" + h(ME.help) + "')"));
-  x += '<div class="h2">' + h(T("mo_app")) + '</div><div class="ls">' + r3.join("") + '</div><div class="ver">WAKHAN GUARD · 35' + (PT.open ? ' · ' + (PT.open / 1000).toFixed(1) + 's' : '') + (PT.srv ? ' · ' + Math.round(PT.srv) + 'ms' : '') + '</div>';
+  x += '<div class="h2">' + h(T("mo_app")) + '</div><div class="ls">' + r3.join("") + '</div><div class="ver">WAKHAN GUARD · 36' + (PT.open ? ' · ' + (PT.open / 1000).toFixed(1) + 's' : '') + (PT.srv ? ' · ' + Math.round(PT.srv) + 'ms' : '') + '</div>';
   $("s-more").innerHTML = x;
 }
 function langSheet() { haptic(); openSheet(T("app_lang"), LANGS.map(l => '<div class="sr pk' + (l[0] === LANG ? " on" : "") + '" role="button" onclick="closeSheet();setLang(\'' + l[0] + '\')"><div class="gt"><b>' + l[1] + '</b></div><span class="ck">' + I("ok") + '</span></div>').join("")); }

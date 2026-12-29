@@ -44,13 +44,13 @@ function tgBack(f) { BKO = f || null; tgApply(); }
 function setBack(on) { BKP = !!on; $("topbtn").classList.toggle("on", BKP && !HASBB); tgApply(); }
 function topBtn() {
   const t = curTab(); haptic();
-  if (t === "pc") { go("me"); return; } if (t === "sub" && SH.ord) { SH.ord = null; drawShop(); return; } if (SSUB) { loadStaff(); return; } if (HTOPIC) { closeTopic(); return; } if (SUB) { closeSub(); return; }
+  if (t === "pc") { go(PCB); return; } if (t === "sub" && SH.ord) { SH.ord = null; drawShop(); return; } if (SSUB) { loadStaff(); return; } if (HTOPIC) { closeTopic(); return; } if (SUB) { closeSub(); return; }
   if (t === "me" || t === "sub" || t === "staff") { go(RET); return; } go("home");
 }
 function pickCid() { if (!CID && ME && ME.groups.length) { const last = LS.get("wk_cid_" + UID0); CID = (ME.groups.find(g => g.id === last) || ME.groups[0]).id; } return CID; }
 function go(tab) {
   if ($("sheet").classList.contains("on")) closeSheet();
-  pickCid(); const was = curTab();
+  pickCid(); const was = curTab(); if (tab === "pc" && was !== "pc") PCB = was;
   if ((tab === "group" || tab === "mem") && !CID) { toast(T("none")); return; }
   if (tab === "staff" && !(ME && ME.staff)) return;
   if (tab !== "sub") $("pbar").classList.remove("on");
@@ -100,10 +100,24 @@ async function loadGroup() {
   if (ps === "stats") { openStats(); return; } if (ps === "backup") { openBackup(); return; } if (ps === "queue") { openQueue(); return; }
   SUB = null; setBack(false); drawRoot();
 }
+/* ---- the three levels: from free to strict (the bot's "calm" is the strictest one) ---- */
+const LVN = {open: "lv_open", normal: "lv_normal", calm: "lv_calm"}, LVO = ["open", "normal", "calm"], lvo = p => p.opts.slice().sort((a, b) => LVO.indexOf(a[0]) - LVO.indexOf(b[0]));
+/* ---- the title stays between Telegram's buttons while the page is scrolled (full screen only) ---- */
+let STKT = 0;
+function stick() { STKT = 0; const e = $("stk"), on = scrollY > 24; if (e._on !== on) { e._on = on; e.classList.toggle("on", on); } if (on) { const t = ($("ttl") || {}).textContent || ""; if (e._t !== t) { e._t = t; e.firstChild.textContent = t; } } }
+addEventListener("scroll", () => { if (!STKT) STKT = requestAnimationFrame(stick); }, {passive: true});
+/* dates as the group reads them: jalali for dari and pashto */
+const JF = (() => { try { return new Intl.DateTimeFormat("en-u-ca-persian-nu-latn", {year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC"}); } catch (e) { return null; } })();
+function jdate(t, short) { const d = new Date(t), g = d.toISOString().slice(0, 10); if (LANG === "en" || !JF) return short ? g.slice(5) : g; const o = {}; JF.formatToParts(d).forEach(p => o[p.type] = p.value); return (short ? "" : o.year + "/") + o.month + "/" + o.day; }
+const jday = s => jdate(s + "T00:00:00Z", true);
+/* the same pictures everywhere, also on the older pages */
+const IPM = {eyeoff: "antiporn", ban: "ban", chat: "chat", credit: "credit", crown: "crown", group: "group", headset: "headset", megaphone: "megaphone", ok: "ok", premium: "premium", search: "search", star: "star", time: "time", shield: "shield", lock: "lock", warn: "warn", help: "help", night: "night", report: "report", lang: "lang", stats: "stats", link: "link", game: "game", bot: "bot", login: "welcome", bell: "bell", key: "key", text: "text", alert: "alert", copy: "copy", settings: "settings", log: "log", note: "note", trash: "trash", mute: "mute", user: "id", id: "id", rules: "rules", calendar: "calendar", captcha: "captcha", photo: "photo", antiporn: "antiporn"};
+const IP = n => { const u = IPM[n] && ART(IPM[n]); return u ? '<img src="' + u + '" alt="" decoding="async" onerror="this.outerHTML=I(\'' + n + '\')">' : I(n); };
+const chatRow = () => rw(pic("chat"), h(T("pf_chats")), "", (ME.unread ? '<span class="bg">' + (ME.unread > 99 ? "99+" : ME.unread) + '</span>' : "") + CV, "go('pc')");
 /* ---- home ---- */
 const QK = [["joins", "q_joins", "welcome", "q_k_joins"], ["reports", "q_reports", "report", "q_k_reports"], ["vision", "q_vision", "antiporn", "q_k_vision"], ["cases", "q_cases", "alert", "q_k_cases"]];
 const lockItem = () => { if (!G) return null; for (const s of G.sections) for (const it of s.items) if (it.t === "L") return it; return null; };
-function levelSeg(cls) { const p = modelOf("preset"); if (!p || !p.opts) return ""; return '<div class="seg" id="k-preset"' + (G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"') + '>' + p.opts.map(o => '<span class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div>'; }
+function levelSeg(cls) { const p = modelOf("preset"); if (!p || !p.opts) return ""; return '<div class="seg" id="k-preset"' + (G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"') + '>' + lvo(p).map(o => '<span class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div>'; }
 function drawHome() {
   const box = $("s-home");
   if (!ME || !ME.groups.length || !G) {
@@ -122,6 +136,7 @@ function drawHome() {
   const L = lockItem(), ln = L ? L.locks.filter(l => l.v !== "free").length : 0, sc = modelOf("sched"), tl = (k, ic, t1, t2, tap) => '<div class="tl2" role="button" onclick="' + tap + '">' + pic(ic) + '<b>' + h(t1) + '</b><small>' + h(t2) + '</small></div>';
   x += '<div class="h2">' + h(T("h_parts")) + '</div><div class="tls">' + tl("p", "shield", T("protect"), T("h_locks_n", {n: ln}), "go('group')") + tl("m", "group", T("t_mem"), g.members ? fmt(g.members) : "", "go('mem')") + tl("g", "game", T("games"), T("h_games_n", {n: GMS.length}), "go('games')") +
     tl("s", "stats", T("stats30"), T("h_stats_s"), "openStats()") + tl("d", "time", T("h_sched"), T("h_sched_n", {n: sc ? sc.rows.length : 0}), "openSection('join',['sched'])") + tl("b", "premium", T("sub"), sub.active && sub.days != null ? T("h_days_n", {n: sub.days}) : T("sub_off"), "shopFor(CID)") + '</div>';
+  x += '<div class="ls">' + chatRow() + '</div>';
   const d7 = g.days || [], mx = Math.max(1, ...d7.map(d => d.removed)), wk = d7.reduce((a, d) => a + d.removed, 0);
   x += '<div class="wk" role="button" onclick="openStats(7)"><div class="n"><b>' + fmt(wk) + '</b><small>' + h(T("h_week")) + '</small></div><div class="bs">' + d7.map(d => '<i style="height:' + Math.max(4, Math.round(44 * d.removed / mx)) + 'px"></i>').join("") + '</div></div>';
   box.innerHTML = x; if (!PT.open) PT.open = performance.now(); fetchAhead();
@@ -133,13 +148,21 @@ function drawProtect() {
   const box = $("s-group"), dis = G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"';
   setHead({t: T("protect"), s: G.title + (G.can_edit ? "" : " · " + T("no_edit"))});
   const p = modelOf("preset"); let x = "";
-  if (p && p.opts) x += '<div class="lv3 c' + p.opts.length + '" id="k-preset"' + dis + '>' + p.opts.map((o, i) => '<div class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" role="button" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)"><u>' + p.opts.map((z, j) => '<i class="' + (j <= i ? "f" : "") + '"></i>').join("") + '</u><b>' + h(o[1]) + '</b></div>').join("") + '</div><div class="note" style="padding:6px 4px 0">' + h(T("p_sub")) + (p.v ? "" : " · " + h(T("custom"))) + '</div>';
+  if (p && p.opts) x += '<div class="lv3 c' + p.opts.length + '" id="k-preset"' + dis + '>' + lvo(p).map((o, i) => '<div class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" role="button" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)"><u>' + p.opts.map((z, j) => '<i class="' + (j <= i ? "f" : "") + '"></i>').join("") + '</u><b>' + h(o[1]) + '</b>' + (LVN[o[0]] ? '<small>' + h(T(LVN[o[0]])) + '</small>' : "") + '</div>').join("") + '</div><div class="note" style="padding:6px 4px 0">' + h(T("p_sub")) + (p.v ? "" : " · " + h(T("custom"))) + '</div>';
   const sh = SHL.map(k => [modelOf(k[0]), k[1]]).filter(k => k[0] && k[0].t === "t");
   if (sh.length) x += '<div class="h2">' + h(T("p_shields")) + '</div><div class="ls">' + sh.map(([it, ic]) => rw(pic(ic), h(it.label), h(it.hint || ""), '<div class="tg ' + (it.v ? "on" : "") + '" id="k-' + it.k + '" onclick="setv(\'' + it.k + '\', this.classList.contains(\'on\') ? 0 : 1, this)"' + dis + '></div>')).join("") + '</div>';
   const L = lockItem();
   if (L) x += '<div class="h2">' + h(T("locks")) + '<i>' + h(T("p_locks_on", {n: L.locks.filter(l => l.v !== "free").length, m: L.locks.length})) + '</i></div><div class="ls" id="lkl">' + L.locks.map(l => rw(lic(l.ic), h(l.label), "", '<span class="pill st-' + l.v + '">' + h((L.states.find(s => s[0] === l.v) || ["", l.v])[1]) + '</span>' + CV, "lockSheet('" + l.k + "')")).join("") + '</div>';
-  x += '<div class="h2">' + h(T("p_all")) + '</div><div class="ls">' + G.sections.filter(s => s.key !== "quick").map(s => rw(pic(SECPIC[s.key] || "settings", s.icon), h(s.title), "", CV, "openSection('" + s.key + "')")).join("") + '</div>';
+  x += '<div class="h2">' + h(T("p_all")) + '</div><div class="ls">' + G.sections.filter(s => s.key !== "quick").map(s => rw(pic(SECPIC[s.key] || "settings", s.icon), h(s.title), "", vl2(secState(s)) + CV, "openSection('" + s.key + "')")).join("") + '</div>';
   box.innerHTML = x;
+}
+function secState(s) {
+  const f = k => s.items.find(i => i.k === k), opt = i => { const o = i && i.opts && i.opts.find(o => String(o[0]) === String(i.v)); return o ? o[1] : ""; };
+  if (s.key === "warn") return T("p_warns", {n: (f("warn_max") || {}).v || 0});
+  if (s.key === "lists") { const n = s.items.reduce((a, i) => a + ((i.rows || []).length), 0); return n ? T("p_people", {n: n}) : T("p_empty"); }
+  if (s.key === "admins") return T("mo_admins_n", {n: (G.safe || 0) + (G.manual || 0)});
+  if (s.key === "lang") return opt(f("lang")); if (s.key === "report") return opt(f("report")); if (s.key === "join") return opt(f("join_mode"));
+  const t = s.items.find(i => i.t === "t"); return t ? T(t.v ? "mo_on" : "mo_off") : "";
 }
 function lockSheet(k) {
   const L = lockItem(), l = L && L.locks.find(z => z.k === k); if (!l) return; if (!G.can_edit) { toast(T("no_edit")); return; } haptic();
@@ -152,7 +175,14 @@ function openSection(key, only) {
   const s = G && G.sections.find(z => z.key === key); if (!s) return; SUB = "sec"; SECK = key; SECF = only || null;
   const its = only ? s.items.filter(it => only.includes(it.k)) : s.items.filter(it => it.t !== "L" && it.k !== "preset");
   subHead(only && its.length ? its[0].label : s.title, G.title + (G.can_edit ? "" : " · " + T("no_edit")));
-  subBox().innerHTML = '<div class="sec card open" id="sec-' + key + '"><div class="bd">' + its.map(item).join("") + '</div></div>' + (HELP_MAP[key] ? '<div class="chips" style="padding:0 2px"><span class="btn3" onclick="openHelp(HELP_MAP[\'' + key + '\'])">' + h(T("p_help")) + '</span></div>' : "");
+  const card = l => '<div class="sec card open"><div class="bd">' + l.map(item).join("") + '</div></div>'; let body;
+  if (key === "join" && !only) {
+    const own = ["sched", "welcome", "welcome_text", "welcome_tools"], parts = [["", []], ["j_tabchi", []], ["j_new", []], ["j_ad", []]];
+    for (const it of its) if (!own.includes(it.k)) parts[/^(tabchi|tb_)/.test(it.k) ? 1 : /^(newbie|nb_)/.test(it.k) ? 2 : it.k === "ad" ? 3 : 0][1].push(it);
+    body = parts.filter(p => p[1].length).map(p => (p[0] ? '<div class="h2">' + h(T(p[0])) + '</div>' : "") + card(p[1])).join("") +
+      '<div class="ls">' + rw(pic("welcome"), h(T("mo_welcome")), "", CV, "openSection('join',['welcome','welcome_text','welcome_tools'])") + rw(pic("time"), h(T("mo_sched")), "", CV, "openSection('join',['sched'])") + '</div>';
+  } else body = card(its);
+  subBox().innerHTML = body + (HELP_MAP[key] ? '<div class="chips" style="padding:0 2px"><span class="btn3" onclick="openHelp(HELP_MAP[\'' + key + '\'])">' + h(T("p_help")) + '</span></div>' : "");
 }
 function openSec(k) { PENDING_SEC = k; if (curTab() === "group") loadGroup(); else go("group"); }
 /* ---- what waits for a decision ---- */
@@ -203,7 +233,7 @@ async function qAll(el) {
   toast(ok === js.length ? T("done") : ok + " / " + js.length); if (SUB === "q") drawQueue();
 }
 /* ---- members ---- */
-let MB = {f: "all", q: "", d: null, rows: [], busy: false, n: 0}, MBT = 0;
+let PCB = "more", MB = {f: "all", q: "", d: null, rows: [], busy: false, n: 0}, MBT = 0;
 function drawMembers() {
   setHead({t: T("t_mem"), s: G.title});
   $("s-mem").innerHTML = '<label class="srch">' + I("search") + '<input id="mbq" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + h(T("m_find")) + '" value="' + h(MB.q) + '" oninput="memType(this.value)"></label><div class="chips sc" id="mbf"></div><div id="mbb">' + (MB.d && MB.cid === CID ? "" : '<div class="note">' + h(T("loading")) + '</div>') + '</div>';
@@ -255,9 +285,9 @@ function drawMember() {
   if (m.joined) about.push(rw(pic("calendar"), h(T("mem_joined")), "", vl2(m.joined, 1)));
   if (m.last) about.push(rw(pic("chat"), h(T("m_last")), "", vl2(m.last, 1)));
   about.push(rw(pic("stats"), h(T("m_m30")), "", vl2(fmt(m.m30), 1)));
-  if (!r) about.push(rw(pic("shield"), h(T("m_state")), "", '<span class="pill ' + (good ? "ok" : m.status === "restricted" ? "w" : "bad") + '">' + h(T("st_" + m.status)) + '</span>'));
+  if (!r && !good) about.push(rw(pic("shield"), h(T("m_state")), "", '<span class="pill ' + (good ? "ok" : m.status === "restricted" ? "w" : "bad") + '">' + h(T("st_" + m.status)) + '</span>'));
   about.push(rw(pic("report"), h(T("m_viol30")), vs ? ["porn", "lock", "word", "flood", "warn", "mute", "ban"].filter(k => v[k]).map(k => h(T("v_" + k)) + " " + v[k]).join(" · ") : "", vl2(fmt(vs), 1) + CV, "openTimeline(" + m.uid + ")"));
-  x += '<div class="h2">' + h(T("m_about")) + '</div><div class="ls">' + about.join("") + '</div>';
+  const aboutHtml = '<div class="h2">' + h(T("m_about")) + '</div><div class="ls">' + about.join("") + '</div>';
   const flags = [], sh = Object.values(m.shield || {}).reduce((a, b) => a + b, 0);
   if (sh) flags.push('<span class="pill w">' + h(T("shield_hits", {n: sh})) + '</span>'); if (m.gban) flags.push('<span class="pill bad">' + h(T("gban_on")) + '</span>');
   if (flags.length) x += '<div class="chips" style="padding:0 2px 8px">' + flags.join("") + '</div>';
@@ -271,7 +301,7 @@ function drawMember() {
     if (c.ban) b.push(banned ? '<span class="bt t" onclick="memAct(this,\'unban\')">' + h(T("act_unban")) + '</span>' : '<span class="bt s" onclick="if(confirm(\'' + h(T("sure")) + '\'))memAct(this,\'ban\')">' + h(T("act_ban")) + '</span>');
     if (b.length) x += '<div class="h2">' + h(T("m_acts")) + '</div><div class="bts' + (b.length === 1 ? " c1" : "") + '">' + b.join("") + '</div><div class="chips" id="mutefor" style="display:none;padding:0 2px 10px"><span class="note" style="padding:4px 0">' + h(T("mute_for")) + ':</span>' + ["1h", "24h", "7d", "0"].map(k => '<span class="chip" onclick="memAct(this,\'mute\',\'' + k + '\')">' + h(T("m_" + k)) + '</span>').join("") + '</div>';
   }
-  $("mbox").innerHTML = x;
+  $("mbox").innerHTML = x + aboutHtml;
 }
 async function memAct(el, action, dur) {
   haptic(); el.classList.add("busy");
@@ -289,8 +319,8 @@ function drawStats(r) {
   let x = '<div class="kp3"><div><b>' + fmt(c.msgs.now) + '</b><small>' + h(L.msgs) + '</small>' + chg(c.msgs) + '</div><div><b>' + fmt(c.joins.now) + '</b><small>' + h(L.joins) + '</small>' + chg(c.joins) + '</div><div><b>' + fmt(c.removed.now) + '</b><small>' + h(L.removed) + '</small>' + chg(c.removed, true) + '</div></div>';
   const mx = Math.max(1, ...r.series.map(d => d.msgs));
   x += '<div class="h2">' + h(L.msgs) + '<div class="chips" style="padding:0">' + [7, 30, 90].map(d => '<span class="chip ' + (ST.days === d ? "on" : "") + '" onclick="openStats(' + d + ')">' + h(T("d" + d)) + '</span>').join("") + '</div></div>';
-  x += '<div class="card" style="padding:10px 14px 6px"><div class="bars2">' + r.series.map(d => '<i style="height:' + Math.max(3, Math.round(84 * d.msgs / mx)) + 'px" title="' + d.day + ': ' + d.msgs + '"' + (d.day === r.best_day ? ' class="hi"' : '') + '></i>').join("") + '</div><div class="axis"><span>' + h(r.series[0].day.slice(5)) + '</span><span>' + h(r.series[r.series.length - 1].day.slice(5)) + '</span></div>' +
-    '<div class="note" style="padding:0 0 6px">' + h(T("vs_prev", {d: r.days})) + ' · ' + h(L.net) + ': <bdi dir="ltr">' + (c.net.now >= 0 ? "+" : "") + c.net.now + '</bdi> · ' + h(L.left) + ': ' + c.left.now + (r.best_day ? ' · ' + h(T("best_day")) + ' <bdi dir="ltr">' + h(r.best_day.slice(5)) + '</bdi>' : '') + '</div></div>';
+  x += '<div class="card" style="padding:10px 14px 6px"><div class="bars2">' + r.series.map(d => '<i style="height:' + Math.max(3, Math.round(84 * d.msgs / mx)) + 'px" title="' + d.day + ': ' + d.msgs + '"' + (d.day === r.best_day ? ' class="hi"' : '') + '></i>').join("") + '</div><div class="axis"><span>' + h(jday(r.series[0].day)) + '</span><span>' + h(jday(r.series[r.series.length - 1].day)) + '</span></div>' +
+    '<div class="note" style="padding:0 0 6px">' + h(T("vs_prev", {d: r.days})) + ' · ' + h(L.net) + ': <bdi dir="ltr">' + (c.net.now >= 0 ? "+" : "") + c.net.now + '</bdi> · ' + h(L.left) + ': ' + c.left.now + (r.best_day ? ' · ' + h(T("best_day")) + ' <bdi dir="ltr">' + h(jday(r.best_day)) + '</bdi>' : '') + '</div></div>';
   const vk = Object.entries(r.viol).sort((a, b) => b[1] - a[1]);
   if (vk.length) { const vm = vk[0][1] || 1; x += '<div class="h2">' + h(T("s_caught")) + '</div><div class="card" style="padding:2px 14px">' + vk.map(([k, n]) => '<div class="mt"><div class="l"><span>' + h(T("v_" + k)) + '</span><b>' + fmt(n) + '</b></div><div class="t"><i style="width:' + Math.max(3, Math.round(100 * n / vm)) + '%"></i></div></div>').join("") + '</div>'; }
   if (r.top.length) x += '<div class="h2">' + h(T("top")) + '</div><div class="ls">' + r.top.map((t, i) => rw('<span class="vl2" style="width:16px;text-align:center">' + (i + 1) + '</span>' + avc(t.name, t.uid), '<span dir="auto">' + h(t.name) + '</span>', "", vl2(fmt(t.n), 1) + CV, "openMember(" + t.uid + ")")).join("") + '</div>';
@@ -302,7 +332,7 @@ function drawStats(r) {
 /* ---- more ---- */
 function drawMore() {
   setHead({t: T("t_more"), s: G ? G.title : T("mo_sub")});
-  let x = '<div class="ls">' + rw(avc(ME.name, ME.uid, ME.pic), '<span dir="auto">' + h(ME.name) + '</span>', h(T("pf_t")), (ME.unread ? '<span class="bg">' + (ME.unread > 99 ? "99+" : ME.unread) + '</span>' : "") + CV, "go('me')") + '</div>';
+  let x = '<div class="ls">' + rw(avc(ME.name, ME.uid, ME.pic), '<span dir="auto">' + h(ME.name) + '</span>', h(T("pf_t")), CV, "go('me')") + chatRow() + '</div>';
   if (G) {
     const sc = modelOf("sched"), rp = modelOf("reply_list"), wl = modelOf("welcome"), sub = G.sub || {}, bad = (G.health && G.health.bad) || 0, has = k => G.sections.some(s => s.key === k), jn = G.sections.find(s => s.key === "join"), lg = G.sections.find(s => s.key === "lang"), r1 = [], r2 = [];
     if (sc) r1.push(rw(pic("time"), h(T("mo_sched")), "", vl2(T("mo_active", {n: sc.rows.length})) + CV, "openSection('join',['sched'])"));
@@ -320,7 +350,7 @@ function drawMore() {
   const r3 = [rw(pic("lang"), h(T("app_lang")), "", vl2((LANGS.find(l => l[0] === LANG) || LANGS[0])[1]) + CV, "langSheet()"), rw(pic("help"), h(T("help")), "", CV, "openHelpHome()")];
   if (ME.staff) r3.push(rw(pic("settings"), h(T("st_title")), "", CV, "go('staff')"));
   if (ME.help) r3.push(rw(pic("headset"), h(T("sh_support")), "", '<bdi dir="ltr" class="vl2">@' + h(ME.help) + '</bdi>' + CV, "tgLink('https://t.me/" + h(ME.help) + "')"));
-  x += '<div class="h2">' + h(T("mo_app")) + '</div><div class="ls">' + r3.join("") + '</div><div class="ver">WAKHAN GUARD · 35' + (PT.open ? ' · ' + (PT.open / 1000).toFixed(1) + 's' : '') + (PT.srv ? ' · ' + Math.round(PT.srv) + 'ms' : '') + '</div>';
+  x += '<div class="h2">' + h(T("mo_app")) + '</div><div class="ls">' + r3.join("") + '</div><div class="ver">WAKHAN GUARD · 36' + (PT.open ? ' · ' + (PT.open / 1000).toFixed(1) + 's' : '') + (PT.srv ? ' · ' + Math.round(PT.srv) + 'ms' : '') + '</div>';
   $("s-more").innerHTML = x;
 }
 function langSheet() { haptic(); openSheet(T("app_lang"), LANGS.map(l => '<div class="sr pk' + (l[0] === LANG ? " on" : "") + '" role="button" onclick="closeSheet();setLang(\'' + l[0] + '\')"><div class="gt"><b>' + l[1] + '</b></div><span class="ck">' + I("ok") + '</span></div>').join("")); }
