@@ -37,6 +37,12 @@ say "host=$(hostname) bot=$(systemctl is-active $SVC) ram_free_mb=$(free -m | aw
 art_ok(){ [ "$(cat "$1/VERSION" 2>/dev/null)" = "$VART" ] && [ "$(sha "$1/SUMS")" = "$ASUMS" ] && (cd "$1" && sha256sum -c --quiet SUMS) >/dev/null 2>&1; }
 done_all=1; for f in $CODE; do [ "$(sha "$APP/$f")" = "${NEW[$f]}" ] || done_all=0; done; art_ok "$APP/wkart" || done_all=0
 if [ $done_all = 1 ]; then
+  live(){ [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$PORT/wk/gs/art/$VART/dragon.webp" 2>/dev/null)" = 200 ]; }      # only the new wmini.py knows the pictures
+  if systemctl is-active --quiet "$SVC" && ! live; then      # the files were put in place but the bot still runs the code of before (the run was cut off before the restart)
+    systemctl restart "$SVC"; for i in $(seq 1 45); do sleep 2; live && break; done
+    if live; then say "${G}MINI34_LIVE${N} the files were already in place; the bot was restarted"; exit 0; fi
+    say "${R}FAIL the files are in place but the bot does not serve them — look at: journalctl -u $SVC -n 30${N}"; exit 1
+  fi
   if systemctl is-active --quiet "$SVC"; then say "${G}MINI34_LIVE already installed${N}"; exit 0; fi
   say "${R}FAIL the files are in place but the bot is not running — look at: journalctl -u $SVC -n 30${N}"; exit 1
 fi
@@ -130,8 +136,10 @@ trap 'restore; systemctl restart "$SVC"; say "${R}INTERRUPTED -> rollback${N} ba
 inst_ok=1
 rm -rf /home/ubuntu/wakhan/.wkart.new34; cp -a "$WORK/art/wkart" "$APP/.wkart.new34" && chown -R --reference="$APP/bot.py" "$APP/.wkart.new34" && chmod -R u=rwX,go=rX "$APP/.wkart.new34" && art_ok "$APP/.wkart.new34" || inst_ok=0
 if [ $inst_ok = 1 ]; then
+  trap '' INT TERM      # the two moves of the folder are not interrupted: it is either still the one of before or noted as new
   if [ -d "$APP/wkart" ]; then mv "$APP/wkart" "$BK/wkart-was" || inst_ok=0; fi
-  [ $inst_ok = 1 ] && mv "$APP/.wkart.new34" "$APP/wkart" && ART_IN=1 || inst_ok=0
+  [ $inst_ok = 1 ] && ART_IN=1 && mv "$APP/.wkart.new34" "$APP/wkart" || inst_ok=0
+  trap 'restore; systemctl restart "$SVC"; say "${R}INTERRUPTED -> rollback${N} backup=$BK"; exit 1' INT TERM
 fi
 for f in $CODE; do [ $inst_ok = 1 ] && { put "$f" || inst_ok=0; }; done
 [ $inst_ok = 1 ] && art_ok "$APP/wkart" || { restore; trap - INT TERM; say "${R}FAIL install; the files of before are back (the bot was not restarted)${N}"; exit 1; }
@@ -220,6 +228,8 @@ else
   while IFS= read -r l; do [ -n "$l" ] && say "  $l"; done < <(grep -E "Error|Traceback|mini: |mini app|games" <<< "$J" | tail -8 | sed -E "$RED" | cut -c1-160)
   systemctl stop "$SVC"; restore; systemctl start "$SVC"; trap - INT TERM; sleep 10
   good=1; for f in $CODE; do [ "$(sha "$APP/$f")" = "$(sha "$BK/$f")" ] || good=0; done
+  [ -e "$BK/wkart-was" ] && good=0; [ -e "$APP/wkart" ] && [ ! -e "$BK/taken-out/wkart" ] && good=0; art_ok "$APP/wkart" && good=0
+  systemctl is-active --quiet "$SVC" || good=0
   if [ $good = 1 ]; then say "rollback=$(systemctl is-active $SVC) (the version before is back)"; else say "${R}ROLLBACK_FAILED backup=$BK${N}"; fi
   exit 1
 fi

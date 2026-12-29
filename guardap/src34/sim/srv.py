@@ -20,7 +20,7 @@ class H(BaseHTTPRequestHandler):
         g = re.fullmatch(r"/wk/gs/art/([a-z0-9]+)/([a-z0-9]+\.webp)", p)
         if g:
             f = A + "/wkart/" + g.group(2)
-            return s.out(200, open(f, "rb").read(), "image/webp") if rev >= 34 and os.path.isfile(f) else s.out(404)
+            return s.out(200, open(f, "rb").read(), "image/webp") if rev >= 34 and os.path.isfile(f) and not os.path.exists(S + "/stale") else s.out(404)
         if not p.startswith("/wk/api/s/"): return s.out(404)
         if not ok: return s.out(401)
         if p == "/wk/api/s/me":
