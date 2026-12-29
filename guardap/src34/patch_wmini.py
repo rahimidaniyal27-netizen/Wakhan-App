@@ -12,7 +12,29 @@ def rep(a, b, s=None):
     t = t.replace(a, b)
     if s is None: src = t
     return t
-rep('MINI_REV = 33\n', 'MINI_REV = 34\n')
+rep('MINI_REV = 33\n', 'MINI_REV = 35\n')
+# the page travels packed (a quarter of the size) and is not sent again while the phone still has the same one
+a = src.index('async def page(req):'); b = src.index('\n\n\n', a)
+src = src[:a] + '''_PAGE = {}
+
+
+async def page(req):
+    try:
+        st = os.stat(HTML)
+        key = (st.st_mtime_ns, st.st_size)
+        if _PAGE.get("key") != key:
+            import gzip
+            import hashlib
+            body = open(HTML, "rb").read()
+            _PAGE.update(key=key, body=body, gz=gzip.compress(body, 9), tag='"%s"' % hashlib.sha256(body).hexdigest()[:20])
+    except Exception:
+        return web.Response(text="not ready", status=503)
+    h = {"Cache-Control": "no-cache, max-age=0", "ETag": _PAGE["tag"], "Vary": "Accept-Encoding"}
+    if _PAGE["tag"].strip('"') in (req.headers.get("If-None-Match") or ""):
+        return web.Response(status=304, headers=h)
+    if "gzip" in (req.headers.get("Accept-Encoding") or "").lower():
+        return web.Response(body=_PAGE["gz"], content_type="text/html", charset="utf-8", headers={**h, "Content-Encoding": "gzip"})
+    return web.Response(body=_PAGE["body"], content_type="text/html", charset="utf-8", headers=h)''' + src[b:]
 rep('GAMES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wkgames")\n', 'GAMES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wkgames")\nART_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wkart")      # the pictures of the page itself (rev 34): beside the games, so an update of the games leaves them alone\n')
 rep('        with open(os.path.join(GAMES_DIR, k, "VERSION")) as f:\n', '        with open(os.path.join(ART_DIR if k == "art" else os.path.join(GAMES_DIR, k), "VERSION")) as f:\n')
 rep('    root = os.path.join(GAMES_DIR, k)\n', '    root = ART_DIR if k == "art" else os.path.join(GAMES_DIR, k)\n')
@@ -225,4 +247,4 @@ a = tr.index('_UI = """\n'); b = tr.index('\n"""', a)
 tr = tr[:b] + '\n' + '\n'.join('%s|%s|%s' % (k, v[1], v[2]) for k, v in NEW.items()) + tr[b:]
 compile(src, 'wmini.py', 'exec'); compile(tr, 'wmini_tr.py', 'exec')
 open(REPO + '/guardap/wmini.py', 'w', encoding='utf-8').write(src); open(REPO + '/guardap/wmini_tr.py', 'w', encoding='utf-8').write(tr)
-print('wmini.py rev 34 written,', len(NEW), 'new texts')
+print('wmini.py rev 35 written,', len(NEW), 'new texts')

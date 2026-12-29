@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 34
+MINI_REV = 35
 import asyncio
 import contextvars
 import html
@@ -440,12 +440,26 @@ def _translate_later(text, lang):
 
 
 # ---------------- pages ----------------
+_PAGE = {}
+
+
 async def page(req):
     try:
-        body = open(HTML, "rb").read()
+        st = os.stat(HTML)
+        key = (st.st_mtime_ns, st.st_size)
+        if _PAGE.get("key") != key:
+            import gzip
+            import hashlib
+            body = open(HTML, "rb").read()
+            _PAGE.update(key=key, body=body, gz=gzip.compress(body, 9), tag='"%s"' % hashlib.sha256(body).hexdigest()[:20])
     except Exception:
         return web.Response(text="not ready", status=503)
-    return web.Response(body=body, content_type="text/html", charset="utf-8", headers={"Cache-Control": "no-store, max-age=0"})
+    h = {"Cache-Control": "no-cache, max-age=0", "ETag": _PAGE["tag"], "Vary": "Accept-Encoding"}
+    if _PAGE["tag"].strip('"') in (req.headers.get("If-None-Match") or ""):
+        return web.Response(status=304, headers=h)
+    if "gzip" in (req.headers.get("Accept-Encoding") or "").lower():
+        return web.Response(body=_PAGE["gz"], content_type="text/html", charset="utf-8", headers={**h, "Content-Encoding": "gzip"})
+    return web.Response(body=_PAGE["body"], content_type="text/html", charset="utf-8", headers=h)
 
 
 def _wants_old(q):

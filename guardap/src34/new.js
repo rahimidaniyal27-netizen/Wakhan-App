@@ -10,6 +10,21 @@ const rw = (lead, t, s, right, tap, cls) => '<div class="rw' + (tap ? "" : " st"
 const avc = (name, uid, p) => '<div class="av a' + (Math.abs(Number(uid) || 0) % 5) + '">' + h(ini(name)) + (p ? '<img src="' + h(p) + '" alt="" decoding="async" onerror="this.remove()">' : "") + '</div>';
 const vl2 = (t, k) => '<span class="vl2' + (k ? " k" : "") + '">' + h(t) + '</span>';
 const terr = r => T("e_" + r.error) === "e_" + r.error ? (r.error || T("fail")) : T("e_" + r.error);
+/* ---- answers are kept: a page seen before (or fetched ahead) stands there at once, the fresh answer follows and is drawn only when it differs. A change of anything empties the store (api) ---- */
+const GT = {}, PT = {open: 0, srv: 0};
+async function swr(url, draw, stay) {
+  const o = SC[url]; if (o) { draw(o.d, true); if (Date.now() - o.t < 10000) return true; }
+  const n = EDITS; let d; try { d = await (SC[url] && SC[url].p || ahead(url)); } catch (e) { if (o) return true; throw e; }
+  if (n !== EDITS) { if (o) return true; d = await ahead(url); }
+  if (stay && !stay()) return false; if (!o || JSON.stringify(o.d) !== JSON.stringify(d)) draw(d, false); return true;
+}
+const FL = {};
+function ahead(url) { if (FL[url]) return FL[url]; const n = EDITS, p = api(url).then(d => { if (n === EDITS && d && !d.error) SC[url] = {t: Date.now(), d: d}; return d; }).finally(() => { if (FL[url] === p) delete FL[url]; }); return FL[url] = p; }
+const gurl = p => "/wk/api/s/g/" + CID + "/" + p, need = d => { if (!d) throw new Error("bad"); return d; };
+let AHT = 0;
+function fetchAhead() {      /* what is opened most, fetched one after the other while nobody waits */
+  clearTimeout(AHT); const cid = CID; AHT = setTimeout(async () => { for (const p of ["members?f=all&off=0", "queue", "stats?days=" + ST.days, "stats?days=7"]) { if (CID !== cid || document.hidden || RM || MAF) return; const u = gurl(p); if (p === "queue" && G && !G.queue_n) continue; if (!SC[u]) try { await ahead(u); } catch (e) { return; } } }, 500);
+}
 /* ---- the red band. Not called "head": Telegram for iPhone puts global variables css, head and style into every page ---- */
 function setHead(o) {
   const g = o.g;
@@ -44,11 +59,11 @@ function go(tab) {
   $("s-" + tab).classList.add("on"); $("t-" + TABOF[tab]).classList.add("on"); meBtn();
   MAIN.forEach(t => { if (t !== tab) $("s-" + t).innerHTML = ""; });      /* one page of the group at a time: no switch stands twice in the document */
   HTOPIC = null; SUB = null; if (tab !== "staff") SSUB = null; setHead({t: ""}); setBack(false);
-  if (MAIN.includes(tab)) { if (!G || G.id !== CID) G = (CID && (GC[CID] || savedGroup(CID))) || null; const old = G; loadGroup(); if (old) freshGroup(CID, old); }
+  if (MAIN.includes(tab)) { if (!G || G.id !== CID) G = (CID && (GC[CID] || savedGroup(CID))) || null; const old = G; loadGroup(); if (old && Date.now() - (GT[CID] || 0) > 15000) freshGroup(CID, old); }
   if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "staff") loadStaff(); if (tab === "me") renderMe(); if (tab === "pc") renderPc();
   window.scrollTo(0, 0);
 }
-function renderHome() { if (curTab() === "home" && !SUB && !HTOPIC) { pickCid(); if (CID && (!G || G.id !== CID)) G = GC[CID] || savedGroup(CID) || null; const old = G; loadGroup(); if (old) freshGroup(CID, old); } }
+function renderHome() { if (curTab() === "home" && !SUB && !HTOPIC) { pickCid(); if (CID && (!G || G.id !== CID)) G = GC[CID] || savedGroup(CID) || null; const old = G; loadGroup(); if (old && Date.now() - (GT[CID] || 0) > 15000) freshGroup(CID, old); } }
 function openGroup(cid) { CID = cid; G = null; SUB = null; LS.set("wk_cid_" + UID0, cid); go(MAIN.includes(curTab()) ? curTab() : "home"); }
 function protPick(id) { closeSheet(); if (id !== CID) { haptic("medium"); openGroup(id); } }
 /* the group shown last is kept on the phone: the home page is there at once, the fresh one follows */
@@ -57,7 +72,7 @@ function savedGroup(cid) { const o = UID0 ? LS.get(GKEY()) : null; return o && o
 function fetchGroup(cid) {
   if (GP[cid]) return GP[cid];
   const pre = window.WK0G && WK0G.cid === cid ? WK0G.p : null; window.WK0G = null;
-  const p = (pre ? pre.then(g => g && g.sections ? g : api("/wk/api/s/g/" + cid)) : api("/wk/api/s/g/" + cid)).then(g => { if (!g || !g.sections) throw new Error("bad"); GC[cid] = g; if (UID0 && cid === CID) LS.set(GKEY(), {lang: LANG, g: g}); return g; }).finally(() => { if (GP[cid] === p) delete GP[cid]; });
+  const p = (pre ? pre.then(g => g && g.sections ? g : api("/wk/api/s/g/" + cid)) : api("/wk/api/s/g/" + cid)).then(g => { if (!g || !g.sections) throw new Error("bad"); GC[cid] = g; GT[cid] = Date.now(); if (UID0 && cid === CID) LS.set(GKEY(), {lang: LANG, g: g}); return g; }).finally(() => { if (GP[cid] === p) delete GP[cid]; });
   return GP[cid] = p;
 }
 async function freshGroup(cid, old) {
@@ -109,7 +124,7 @@ function drawHome() {
     tl("s", "stats", T("stats30"), T("h_stats_s"), "openStats()") + tl("d", "time", T("h_sched"), T("h_sched_n", {n: sc ? sc.rows.length : 0}), "openSection('join',['sched'])") + tl("b", "premium", T("sub"), sub.active && sub.days != null ? T("h_days_n", {n: sub.days}) : T("sub_off"), "shopFor(CID)") + '</div>';
   const d7 = g.days || [], mx = Math.max(1, ...d7.map(d => d.removed)), wk = d7.reduce((a, d) => a + d.removed, 0);
   x += '<div class="wk" role="button" onclick="openStats(7)"><div class="n"><b>' + fmt(wk) + '</b><small>' + h(T("h_week")) + '</small></div><div class="bs">' + d7.map(d => '<i style="height:' + Math.max(4, Math.round(44 * d.removed / mx)) + 'px"></i>').join("") + '</div></div>';
-  box.innerHTML = x;
+  box.innerHTML = x; if (!PT.open) PT.open = performance.now(); fetchAhead();
 }
 /* ---- protection ---- */
 const SHL = [["porn", "antiporn"], ["tabchi", "bot"], ["raid", "shield"], ["captcha", "captcha"], ["night", "night"]];
@@ -147,7 +162,7 @@ async function openQueue(kind) {
   subBox().innerHTML = '<div class="chips sc" id="qchips"></div><div id="qbox"><div class="note">' + h(T("loading")) + '</div></div>';
   await loadQueue();
 }
-async function loadQueue() { try { Q = await api("/wk/api/s/g/" + CID + "/queue"); } catch (e) { toast(T("fail")); return; } if (SUB === "q") drawQueue(); }
+async function loadQueue() { try { await swr(gurl("queue"), d => { Q = need(d); if (SUB === "q") drawQueue(); }, () => SUB === "q"); } catch (e) { toast(T("fail")); } }
 function drawQueue() {
   const ks = QK.map(k => [k[0], k[3], (Q[k[0]] || []).length]).filter(k => k[2]), n = ks.reduce((a, k) => a + k[2], 0);
   $("sub").textContent = (n ? T("q_sub", {n: n}) + " · " : "") + G.title; if (!ks.some(k => k[0] === QF)) QF = ks.length ? ks[0][0] : "";
@@ -195,12 +210,12 @@ function drawMembers() {
   if (MB.d && MB.cid === CID) paintMembers(); memList(true);
 }
 function memType(v) { MB.q = v.trim(); clearTimeout(MBT); MBT = setTimeout(() => memList(true), 320); }
-function memFilter(f) { if (MB.f === f) return; haptic(); MB.f = f; MB.rows = []; paintMembers(); memList(true); }
+function memFilter(f) { if (MB.f === f) return; haptic(); MB.f = f; MB.rows = []; MB.wait = 1; paintMembers(); memList(true); }
 async function memList(reset) {
-  const n = ++MB.n, cid = CID, off = reset ? 0 : MB.rows.length; MB.busy = true;
-  let d; try { d = await api("/wk/api/s/g/" + cid + "/members?f=" + MB.f + "&off=" + off + (MB.q ? "&q=" + encodeURIComponent(MB.q) : "")); if (!d || !d.rows) throw new Error("bad"); } catch (e) { if (n === MB.n) { MB.busy = false; if (curTab() === "mem" && !SUB && !MB.d) $("mbb").innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + '<br><br><span class="btn3" onclick="memList(true)">' + h(T("retry")) + '</span></div>'; else toast(T("fail")); } return; }
-  if (n !== MB.n || cid !== CID) return; MB.busy = false; MB.cid = cid; MB.rows = reset ? d.rows : MB.rows.concat(d.rows); MB.d = d;
-  if (curTab() === "mem" && !SUB) paintMembers();
+  const n = ++MB.n, cid = CID, off = reset ? 0 : MB.rows.length, url = "/wk/api/s/g/" + cid + "/members?f=" + MB.f + "&off=" + off + (MB.q ? "&q=" + encodeURIComponent(MB.q) : ""), same = () => n === MB.n && cid === CID;
+  const show = d => { if (!d || !d.rows) throw new Error("bad"); if (!same()) return; MB.cid = cid; MB.wait = 0; MB.rows = reset ? d.rows : MB.rows.slice(0, off).concat(d.rows); MB.d = d; if (curTab() === "mem" && !SUB) paintMembers(); };
+  try { await swr(url, show, same); }
+  catch (e) { if (!same()) return; MB.wait = 0; if (curTab() === "mem" && !SUB && !MB.d) $("mbb").innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + '<br><br><span class="btn3" onclick="memList(true)">' + h(T("retry")) + '</span></div>'; else toast(T("fail")); }
 }
 const ROLEP = {owner: ["bad", "role_owner"], senior: ["bad", "role_senior"], admin: ["w", "role_admin"]};
 function paintMembers() {
@@ -210,18 +225,23 @@ function paintMembers() {
   let x = "";
   if (MB.f === "all" && !MB.q && d.top && d.top.length) x += '<div class="h2">' + h(T("m_top")) + '</div><div class="tp3">' + d.top.map((t, i) => '<div role="button" onclick="openMember(' + t.uid + ')"><em>' + (i + 1) + '</em>' + avc(t.name, t.uid, t.pic) + '<b dir="auto">' + h(t.name) + '</b><small>' + h(T("m_msgs", {n: fmt(t.n)})) + '</small></div>').join("") + '</div>';
   x += '<div class="h2">' + h(MB.f === "all" ? T("m_recent") : MB.f === "admins" ? T("m_adm") : T("m_warned")) + '</div>';
-  x += MB.rows.length ? '<div class="ls">' + MB.rows.map(m => { const r = ROLEP[m.role]; return rw(avc(m.name, m.uid), '<span dir="auto">' + h(m.name) + '</span>', h(T("m_line", {n: fmt(m.m7), w: m.warns, m: d.warn_max})), (r ? '<span class="pill ' + r[0] + '">' + h(T(r[1])) + '</span>' : m.vip ? '<span class="pill ok">' + h(T("m_vip")) + '</span>' : m.warns ? '<span class="pill w">' + h(T("m_warned")) + '</span>' : "") + CV, "openMember(" + m.uid + ")"); }).join("") + '</div>' : '<div class="emp">' + pic("search") + h(T("pc_nobody")) + '</div>';
-  if (d.more) x += '<div class="bts c1"><span class="bt" onclick="this.classList.add(\'busy\');memList(false)">' + h(T("m_more")) + '</span></div>';
+  x += MB.rows.length ? '<div class="ls">' + MB.rows.map(m => { const r = ROLEP[m.role]; return rw(avc(m.name, m.uid), '<span dir="auto">' + h(m.name) + '</span>', h(T("m_line", {n: fmt(m.m7), w: m.warns, m: d.warn_max})), (r ? '<span class="pill ' + r[0] + '">' + h(T(r[1])) + '</span>' : m.vip ? '<span class="pill ok">' + h(T("m_vip")) + '</span>' : m.warns ? '<span class="pill w">' + h(T("m_warned")) + '</span>' : "") + CV, "openMember(" + m.uid + ")"); }).join("") + '</div>' : MB.wait ? '<div class="note">' + h(T("loading")) + '</div>' : '<div class="emp">' + pic("search") + h(T("pc_nobody")) + '</div>';
+  if (d.more && !MB.wait) x += '<div class="bts c1"><span class="bt" onclick="this.classList.add(\'busy\');memList(false)">' + h(T("m_more")) + '</span></div>';
   $("mbb").innerHTML = x;
 }
 function openMember(uid) {
   SUB = "mem"; subHead(T("m_card"), G.title);
   subBox().innerHTML = '<div id="mbox"><div class="note">' + h(T("loading")) + '</div></div>';
+  const k = (MB.rows || []).find(m => m.uid === uid) || ((MB.d && MB.d.top) || []).find(m => m.uid === uid);
+  if (k && !SC[gurl("member?uid=" + uid)]) $("mbox").innerHTML = '<section class="mcd"><div class="id">' + avc(k.name, uid, k.pic) + '<div class="tx"><b dir="auto">' + h(k.name) + '</b><small><bdi dir="ltr">' + uid + '</bdi></small></div></div><div class="note">' + h(T("loading")) + '</div></section>';
   if (uid) memLoad(uid); else closeSub();
 }
 async function memSearch() {}
 async function memLoad(uid, q) {
-  try { MEM = await api("/wk/api/s/g/" + CID + "/member?" + (uid ? "uid=" + uid : "q=" + encodeURIComponent(q || ""))); } catch (e) { toast(T("fail")); return; }
+  MUID = uid; try { await swr(gurl("member?" + (uid ? "uid=" + uid : "q=" + encodeURIComponent(q || ""))), d => { if (MUID !== uid) return; MEM = need(d); drawMember(); }, () => SUB === "mem" && MUID === uid); } catch (e) { toast(T("fail")); }
+}
+let MUID = 0;
+function drawMember() {
   if (SUB !== "mem" || !$("mbox")) return;
   if (MEM.matches) { $("mbox").innerHTML = MEM.matches.length ? '<div class="ls">' + MEM.matches.map(m => rw(avc(m.name, m.uid), h(m.name), (m.username ? "@" + h(m.username) + " · " : "") + m.uid, CV, "memLoad(" + m.uid + ")")).join("") + '</div>' : '<div class="emp">' + pic("search") + h(T("mem_none")) + '</div>'; return; }
   const m = MEM, r = ROLEP[m.role], good = m.status === "member" || m.status === "administrator" || m.status === "creator", lv = m.lvl || {};
@@ -262,8 +282,9 @@ async function memAct(el, action, dur) {
 async function openStats(days) {
   SUB = "stats"; if (days) ST.days = days; subHead(T("stats30"), G.title);
   subBox().innerHTML = '<div id="stbox"><div class="note">' + h(T("loading")) + '</div></div>';
-  let r; try { r = await api("/wk/api/s/g/" + CID + "/stats?days=" + ST.days); } catch (e) { toast(T("fail")); return; }
-  if (SUB !== "stats" || !$("stbox")) return;
+  const dn = ST.days; try { await swr(gurl("stats?days=" + dn), r => { if (SUB === "stats" && ST.days === dn && $("stbox")) drawStats(need(r)); }, () => SUB === "stats" && ST.days === dn); } catch (e) { toast(T("fail")); }
+}
+function drawStats(r) {
   const L = r.labels, c = r.cmp, chg = (v, bad) => v.pct == null ? '<i class="c-fl">—</i>' : '<i class="' + (v.pct === 0 ? "c-fl" : ((v.pct > 0) !== !!bad ? "c-up" : "c-dn")) + '">' + (v.pct > 0 ? "▲" : v.pct < 0 ? "▼" : "•") + ' ' + Math.abs(v.pct) + '%</i>';
   let x = '<div class="kp3"><div><b>' + fmt(c.msgs.now) + '</b><small>' + h(L.msgs) + '</small>' + chg(c.msgs) + '</div><div><b>' + fmt(c.joins.now) + '</b><small>' + h(L.joins) + '</small>' + chg(c.joins) + '</div><div><b>' + fmt(c.removed.now) + '</b><small>' + h(L.removed) + '</small>' + chg(c.removed, true) + '</div></div>';
   const mx = Math.max(1, ...r.series.map(d => d.msgs));
@@ -277,16 +298,6 @@ async function openStats(days) {
   x += '<div class="h2">' + h(T("hours")) + (r.best_hour != null ? '<i>' + h(T("best_hour")) + ' ' + String(r.best_hour).padStart(2, "0") + ':00</i>' : '') + '</div><div class="card" style="padding:10px 14px 6px"><div class="bars2" style="height:64px">' + r.hours.map((n, i) => '<i style="height:' + Math.max(3, Math.round(54 * n / hx)) + 'px" title="' + i + ':00 · ' + n + '"' + (i === r.best_hour ? ' class="hi"' : '') + '></i>').join("") + '</div><div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>';
   if (!c.msgs.now && !vk.length) x += '<div class="note">' + h(T("no_data")) + '</div>';
   $("stbox").innerHTML = x;
-}
-/* ---- games ---- */
-const GPIC = {mafia: "mafia", court: "cards", ludo: "dice", chess: "pawn", quiz: "help", word: "text"};
-function paintGames() {
-  if (curTab() !== "games") return; const run = [];
-  const one = (o, tap, ic, a, b, name) => { if (o) run.push(rw(pic(ic), h(T(o.started ? a : b)), h((name ? name + " · " : "") + ppl((o.n || 0) + (o.w || 0) || 1)), '<span class="bt s" style="padding:6px 14px">' + h(T("gm_go")) + '</span>', tap + "({c:'" + o.code + "'})")); };
-  one(MRES, "openMafia", "mafia", "gm_mrun", "gm_mwait"); one(FRES, "openFisk", "cards", "gm_frun", "gm_fwait"); one(CRES, "openChess", "pawn", "gm_crun", "gm_cwait"); one(QRES, "openQuiz", "help", "gm_qrun", "gm_qwait"); one(WRES, "openWord", "text", "gm_wrun", "gm_wwait"); one(LRES, "openLudo", "dice", "gm_run", "gm_wait", T("gm_ludo"));
-  paintTo($("s-games"), (run.length ? '<div class="h2" style="margin-top:0">' + h(T("g_now")) + '</div><div class="ls">' + run.join("") + '</div>' : "") +
-    '<div class="tls">' + GMS.map(([k]) => '<div class="tl2" role="button" onclick="openGame(\'' + k + '\')">' + pic(GPIC[k] || "game") + '<b>' + h(T("gm_" + k)) + '</b><small>' + h(T("gp_" + k)) + '</small></div>').join("") + '</div>' +
-    '<div class="ls">' + rw(pic("headset"), h(T("gm_voice")), h(T("gp_voice")), CV, "openGame('voice')") + '</div>');
 }
 /* ---- more ---- */
 function drawMore() {
@@ -309,7 +320,7 @@ function drawMore() {
   const r3 = [rw(pic("lang"), h(T("app_lang")), "", vl2((LANGS.find(l => l[0] === LANG) || LANGS[0])[1]) + CV, "langSheet()"), rw(pic("help"), h(T("help")), "", CV, "openHelpHome()")];
   if (ME.staff) r3.push(rw(pic("settings"), h(T("st_title")), "", CV, "go('staff')"));
   if (ME.help) r3.push(rw(pic("headset"), h(T("sh_support")), "", '<bdi dir="ltr" class="vl2">@' + h(ME.help) + '</bdi>' + CV, "tgLink('https://t.me/" + h(ME.help) + "')"));
-  x += '<div class="h2">' + h(T("mo_app")) + '</div><div class="ls">' + r3.join("") + '</div><div class="ver">WAKHAN GUARD · 34</div>';
+  x += '<div class="h2">' + h(T("mo_app")) + '</div><div class="ls">' + r3.join("") + '</div><div class="ver">WAKHAN GUARD · 35' + (PT.open ? ' · ' + (PT.open / 1000).toFixed(1) + 's' : '') + (PT.srv ? ' · ' + Math.round(PT.srv) + 'ms' : '') + '</div>';
   $("s-more").innerHTML = x;
 }
 function langSheet() { haptic(); openSheet(T("app_lang"), LANGS.map(l => '<div class="sr pk' + (l[0] === LANG ? " on" : "") + '" role="button" onclick="closeSheet();setLang(\'' + l[0] + '\')"><div class="gt"><b>' + l[1] + '</b></div><span class="ck">' + I("ok") + '</span></div>').join("")); }

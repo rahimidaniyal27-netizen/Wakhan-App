@@ -129,7 +129,7 @@ async def flows(pg):
     await ev("setLang('fa')"); await W(600); await ok("back to dari", "LANG==='fa'&&document.documentElement.dir==='rtl'")
     await ev("go('more');openSection('join',['sched'])"); await W(300); await ev("$('sc-text').value='آزمایش';document.querySelector('#s-more .form .btn2').click()"); await W(700)
     await ok("after adding a scheduled message the same small page is back", "curTab()==='more'&&SUB==='sec'&&SECK==='join'&&SECF&&SECF[0]==='sched'&&!!$('sc-text')&&!$('k-captcha')")
-    await ev("go('games')"); await W(300); await ok("games", "document.querySelectorAll('#s-games .tl2').length===6&&$('sub').textContent.length>3")
+    await ev("go('games')"); await W(300); await ok("games", "document.querySelectorAll('#s-games .gx-t').length===6&&$('sub').textContent.length>3")
     await ev("go('home')"); await W(200); await ok("one page of the group in the document", "!$('s-group').innerHTML&&!$('s-mem').innerHTML&&!$('s-more').innerHTML&&!!$('s-home').innerHTML")
     return bad
 async def main(shots):

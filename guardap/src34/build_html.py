@@ -16,6 +16,8 @@ PRE = [('linear-gradient(180deg,#ff6b6b,#8f1e28)', 'linear-gradient(180deg,#E23D
        ('linear-gradient(135deg,#2fbf71,#0f5a35)', 'linear-gradient(135deg,#E4F8F4,#E4F8F4)'), ('linear-gradient(135deg,#f2b134,#7a5210)', 'linear-gradient(135deg,#FFF1CF,#FFF1CF)'), ('linear-gradient(135deg,#ffd166,#9a6700)', 'linear-gradient(135deg,#FFE9A8,#FFE9A8)'),
        ('linear-gradient(180deg,#1b1416,#140f11)', '#fff'), ('linear-gradient(150deg,#cb2c39,#8e1c27)', 'linear-gradient(150deg,#E23D4D,#D42B5C)'), ('linear-gradient(150deg,#ef4351,#a8212e)', 'linear-gradient(150deg,#E23D4D,#D42B5C)'),
        ('radial-gradient(120% 50% at 50% -10%,#3a0f15 0%,#120a0c 45%,#0b0809 100%)', 'none'), ('radial-gradient(130% 55% at 50% -8%,#3a0f15 0%,#130b0d 48%,#0c090a 100%)', '#FFF5F2')]
+GX = [l for l in css.split('\n') if l.startswith('.gx-')]; assert len(GX) >= 8      # the tiles of the games keep their own colours
+for i, l in enumerate(GX): css = css.replace(l, '%%%%%d%%%%' % i)
 for i, (x, y) in enumerate(PRE):
     assert x in css, x
     css = css.replace(x, '@@%d@@' % i)
@@ -41,7 +43,8 @@ def col(m):
     return MAP[k]
 css = re.sub(r'#[0-9a-fA-F]{3,8}\b', col, css)
 for i, (x, y) in enumerate(PRE): css = css.replace('@@%d@@' % i, y)
-assert '@@' not in css
+for i, l in enumerate(GX): css = css.replace('%%%%%d%%%%' % i, l)
+assert '@@' not in css and '%%' not in css
 skin = open(M + 'skin.css', encoding='utf-8').read()
 s = s[:a] + css + skin + s[b:]
 # ---------------- shell ----------------
@@ -81,7 +84,7 @@ def cut(name):
     assert j - i < 60, (name, j - i)
     del lines[i:j]
 for n in ('go', 'tabLabels', 'headHome', 'showStaffTab', 'renderHome', 'fetchGroup', 'openGroup', 'freshGroup', 'subHead', 'closeSub', 'backRow', 'openQueue', 'loadQueue', 'qAct', 'openMember', 'memSearch', 'memLoad', 'memAct',
-          'openStats', 'openSec', 'loadGroup', 'topBtn', 'setBack', 'openTopic', 'closeTopic', 'openHelp', 'tgBack', 'protPick', 'paintGames', 'meBtn', 'langMenu'):
+          'openStats', 'openSec', 'loadGroup', 'topBtn', 'setBack', 'openTopic', 'closeTopic', 'openHelp', 'tgBack', 'protPick', 'meBtn', 'langMenu'):
     cut(n)
 s = '\n'.join(lines)
 rep('let BKF = null;\n', '')
@@ -101,6 +104,9 @@ rep('''  else if (el.classList.contains("stepper")) el.querySelector("b").textCo
 rep('e.classList.toggle("kb", kb); let free = H;', 'e.classList.toggle("kb", kb); let free = H - RPAD();')
 rep('e.classList.toggle("tiny", free < 210);', 'e.classList.toggle("tiny", free < (RPAD() ? 260 : 210));')
 rep('const fieldCap = H => 20 + 24 * Math.max(1, Math.min(4, Math.floor((H * .28 - 20) / 24)));', 'const RPAD = () => { const e = $("fsp"); return (e && e.offsetHeight) || 0; }, fieldCap = H => 20 + 24 * Math.max(1, Math.min(4, Math.floor(((H - RPAD()) * .28 - 20) / 24)));')
+rep('if (body) { EDITS++; for (const k in GP) delete GP[k]; }', 'if (body) { EDITS++; for (const k in GP) delete GP[k]; for (const k in SC) delete SC[k]; }')
+rep('let TOK = null, EDITS = 0;', 'let TOK = null, EDITS = 0; const SC = {};')
+rep('  let r = await ask(TOK ? "wks:" + TOK : INIT);\n  if (r.status === 401 && !TOK && UID0) { const t = LS', '  const t0 = performance.now(); let r = await ask(TOK ? "wks:" + TOK : INIT); if (!body && !stop) PT.srv = PT.srv ? PT.srv * .7 + (performance.now() - t0) * .3 : performance.now() - t0;\n  if (r.status === 401 && !TOK && UID0) { const t = LS')
 # a few colours that the scripts write themselves
 for x, y, n in (('style="width:28px;height:28px;color:#7ee2a8"', 'style="width:28px;height:28px;color:#0B7F73"', None), ('background:#2fbf7122;color:#7ee2a8', 'background:#E4F8F4;color:#0B7F73', None), ('style="background:#ffffff0c;color:var(--mut)"', 'style="background:#F4ECF1;color:var(--mut)"', None)):
     if x in s: s = s.replace(x, y)

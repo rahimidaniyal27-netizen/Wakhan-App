@@ -1,6 +1,6 @@
 
 /* ================= rev 34: the light look (approved 29.12.2026) ================= */
-:root{--px:16px;--bg:#FFF5F2;--card:#fff;--line:#F6E4E1;--red:#D42B5C;--red2:#C02350;--txt:#2B1530;--mut:#77637D;--ok:#1FB5A3;--okt:#0B7F73;--warn:#C98A00;--wat:#8A5600;--soft:#FBF1EE;--sh:0 10px 28px -14px rgba(160,40,70,.35),0 2px 6px -2px rgba(160,40,70,.1);--grad:linear-gradient(160deg,#E23D4D,#D42B5C 60%,#C42263);--fst:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));--fsb:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px))}
+:root{--px:16px;--bg:#FFF5F2;--card:#fff;--line:#F6E4E1;--red:#D42B5C;--red2:#C02350;--txt:#2B1530;--mut:#77637D;--ok:#1FB5A3;--okt:#0B7F73;--warn:#C98A00;--wat:#8A5600;--soft:#FBF1EE;--sh:0 3px 10px -3px rgba(160,40,70,.2);--grad:linear-gradient(160deg,#E23D4D,#D42B5C 60%,#C42263);--fst:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));--fsb:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px))}
 html{background:var(--bg)}
 body{background:var(--bg);color:var(--txt);font-size:13.5px;line-height:1.5;padding-bottom:calc(108px + var(--fsb))}
 body::before{display:none}
@@ -134,8 +134,8 @@ input[type=checkbox]:checked{background:var(--red)!important;border-color:var(--
 .mt .t{height:7px;border-radius:4px;background:#F7E9E6;margin-top:5px;overflow:hidden;display:flex;justify-content:flex-start}.mt .t i{display:block;height:100%;border-radius:4px;background:var(--red)}
 .mt:nth-child(4n+2) .t i{background:#7A56E0}.mt:nth-child(4n+3) .t i{background:var(--warn)}.mt:nth-child(4n+4) .t i{background:#14967F}
 .hb2 small{color:var(--txt)}.hb2 .tr{background:#F7E9E6}.hb2 .tr i{background:linear-gradient(90deg,#D42B5C,#E23D4D)}
-/* ---- games ---- */
-.gx-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding-top:0;margin-bottom:12px}
+/* ---- games: the tiles keep the look they had ---- */
+.gx-t b{color:#fff}.gx-g{padding-top:16px}
 /* ---- old pieces in the new colours ---- */
 .hero{background:var(--grad);border-radius:24px;box-shadow:var(--sh);color:#fff}.hero::after{background:rgba(255,255,255,.1)}.hero .btn{color:var(--red2)}
 .pid .av{background:#fff;color:var(--red2);box-shadow:0 0 0 2.5px rgba(255,255,255,.85)}.pid .gt small{color:rgba(255,255,255,.88)}.prl{background:rgba(255,255,255,.22);color:#fff}.pno{background:rgba(60,10,30,.24);color:#fff}
@@ -181,4 +181,4 @@ input[type=checkbox]:checked{background:var(--red)!important;border-color:var(--
 .pz{padding-top:max(env(safe-area-inset-top,0px),var(--fst))}
 html.inr .toast{top:calc(72px + var(--fst))}
 .gfr u{border-color:rgba(255,255,255,.14);border-top-color:#E23D4D}
-@media (max-width:350px){:root{--px:12px}.top{padding-inline:14px}.tls,.tp3,.gx-g{gap:8px}.hr .ht b{font-size:19px}.drg{width:80px;height:80px}.drg img{width:76px;height:76px}.top h1{font-size:19px}}
+@media (max-width:350px){:root{--px:12px}.top{padding-inline:14px}.tls,.tp3{gap:8px}.hr .ht b{font-size:19px}.drg{width:80px;height:80px}.drg img{width:76px;height:76px}.top h1{font-size:19px}}
