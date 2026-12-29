@@ -47,6 +47,7 @@ async def api_staff_people(req):
         off = max(0, min(100000, int(req.query.get("off") or 0)))
     except Exception:
         off = 0
+    import datetime
     now = int(time.time())
     with B.db() as c:
         tot = c.execute("select count(*), sum(last>=?), sum(first>=?) from wk_people", (now - 86400, now - 86400)).fetchone()
@@ -61,8 +62,10 @@ async def api_staff_people(req):
         rows = [tuple(r) for r in cur]
     out = []
     for i, nm, un, first, last, how in rows[:40]:
-        hm, dd, _iso = _when(0, int(last), now)
-        out.append({"uid": int(i), "name": nm or (("@" + un) if un else str(i)), "username": un or "", "pic": _pic_v(int(i), 300), "when": dd + " " + hm,
+        d = datetime.datetime.utcfromtimestamp(int(last) + 16200)      # Kabul time: the staff page belongs to no group
+        dd = (datetime.datetime.utcfromtimestamp(now + 16200).date() - d.date()).days
+        when = ("امروز" if dd == 0 else "دیروز" if dd == 1 else "%d/%02d/%02d" % _g2j(d.year, d.month, d.day)) + " " + d.strftime("%H:%M")
+        out.append({"uid": int(i), "name": nm or (("@" + un) if un else str(i)), "username": un or "", "pic": _pic_v(int(i), 300), "when": when,
                     "new": int(first) >= now - 86400, "start": how == "start"})
     return J({"total": int(tot[0] or 0), "day": int(tot[1] or 0), "new": int(tot[2] or 0), "rows": out, "more": len(rows) > 40, "off": off})
 
