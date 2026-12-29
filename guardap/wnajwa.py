@@ -8,6 +8,8 @@
   4. Only the receiver can read it (Telegram's small window, up to 190 characters).
      After it is read, a «جواب» button lets them answer the same way.
 Next time you only type @ and pick the bot: your people are already in the list.
+
+Up to three people (rev 28): their ids side by side before or after the text («@a @b @c text»), or «نجوا @a @b @c». The list shows every person once: the one of my last whisper first. «🔥 text» = one-time, «⏳ text» = one hour. najwa.many=1, the people are in najwa_to; each has an own «read», an own reaction, and a one-time whisper burns for each alone.
 """
 import asyncio, hashlib, html, json, os, re, time
 from datetime import datetime, timedelta, timezone
@@ -15,9 +17,9 @@ from datetime import datetime, timedelta, timezone
 import aiohttp
 
 RL = "\u200f"
-NAJWA_REV = 27   # rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
+MAX_TO = 3       # one whisper can go to so many people
+NAJWA_REV = 28   # rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
-PHOTO = {}      # user -> (time, has_photo)
 APP = {}
 _S = {"http": None, "inline": None}
 
@@ -116,7 +118,7 @@ def _tables():
         if "from_user" not in cols:
             c.execute("alter table najwa add column from_user TEXT DEFAULT ''")
         for col, typ in (("mode", "TEXT DEFAULT ''"), ("expire", "INTEGER DEFAULT 0"), ("react", "TEXT DEFAULT ''"),
-                         ("imid", "TEXT DEFAULT ''"), ("by_bot", "INTEGER DEFAULT 0")):
+                         ("imid", "TEXT DEFAULT ''"), ("by_bot", "INTEGER DEFAULT 0"), ("many", "INTEGER DEFAULT 0"), ("to_hint", "INTEGER DEFAULT 0")):
             if col not in cols:
                 c.execute("alter table najwa add column %s %s" % (col, typ))
         c.execute("CREATE TABLE IF NOT EXISTS najwa_nosy(wid TEXT, uid INTEGER, name TEXT, ts INTEGER, PRIMARY KEY(wid, uid))")
@@ -126,6 +128,18 @@ def _tables():
         c.execute("CREATE TABLE IF NOT EXISTS najwa_pend(uid INTEGER PRIMARY KEY, data TEXT, ts INTEGER)")
         c.execute("CREATE TABLE IF NOT EXISTS najwa_zzoffer(cid INTEGER PRIMARY KEY, ts INTEGER)")
         c.execute("DELETE FROM najwa WHERE ts < ? OR (sent=0 AND ts < ?)", (int(time.time()) - 90 * 86400, int(time.time()) - 2 * 86400))
+        c.execute("CREATE TABLE IF NOT EXISTS najwa_to(wid TEXT, n INTEGER, uid INTEGER DEFAULT 0, name TEXT DEFAULT '', username TEXT DEFAULT '',"
+                  " seen_ts INTEGER DEFAULT 0, react TEXT DEFAULT '', PRIMARY KEY(wid, n))")
+        c.execute("CREATE INDEX IF NOT EXISTS najwa_to_uid ON najwa_to(uid)")
+        c.execute("DELETE FROM najwa_to WHERE wid NOT IN (SELECT id FROM najwa)")
+        c.execute("CREATE TABLE IF NOT EXISTS najwa_face(uid INTEGER PRIMARY KEY, ask INTEGER DEFAULT 0, done INTEGER DEFAULT 0, pid INTEGER DEFAULT 0)")
+    try:      # pictures (numbers from 10^15 on) are made again when they are needed
+        for f in os.listdir(APP["updir"]) if APP.get("updir") else ():
+            p = os.path.join(APP["updir"], f)
+            if len(f) > 15 and time.time() - os.path.getmtime(p) > 3 * 86400:
+                os.remove(p)
+    except OSError:
+        pass
 
 
 def _log(t):
@@ -175,6 +189,161 @@ async def zz_api(method, **params):
     return bool(d.get("ok")), d.get("result") if d.get("ok") else d.get("description", "")
 
 
+# ---------------- up to three people ----------------
+def _iso(n):
+    """a name keeps its own writing direction inside a Dari line"""
+    return "\u2068" + str(n) + "\u2069"
+
+
+def _join(names):
+    names = list(names)
+    return names[0] if len(names) == 1 else "، ".join(names[:-1]) + " و " + names[-1] if names else ""
+
+
+def _same(a, b):
+    ua, ub = (a.get("to_user") or "").lower(), (b.get("to_user") or "").lower()
+    return bool((a.get("to") and a.get("to") == b.get("to")) or (ua and ua == ub))
+
+
+def _uniq(people, me=None, keep=False):
+    """without doubles, bots and the sender"""
+    out = []
+    own = {"to": me.id, "to_user": me.username or ""} if me else {}
+    bots = {(APP.get("ME") or {}).get("id"), (APP.get("zz") or {}).get("id"), 777000, 136817688, 1087968824}
+    for p in people:
+        un = (p.get("to_user") or "").lower()
+        if not (p.get("to") or un) or p.get("to") in bots or un.endswith("bot") or (me and _same(p, own)) or any(_same(p, x) for x in out):
+            continue
+        out.append({"to": int(p.get("to") or 0), "to_name": p.get("to_name") or ("@" + p["to_user"] if un else str(p.get("to"))), "to_user": p.get("to_user") or ""})
+        if keep and p.get("face"):
+            out[-1]["face"] = p["face"]
+    return out
+
+
+def _tos(w):
+    """the people of a whisper for several (once read from the table, kept in w)"""
+    if "tos" not in w:
+        with _db() as c:
+            w["tos"] = [dict(r) for r in c.execute("select * from najwa_to where wid=? order by n", (w["id"],))]
+    return w["tos"]
+
+
+def _to_of(w, u):
+    """the row of this reader, or None"""
+    for t in _tos(w):
+        if t["uid"] == u.id if t["uid"] else bool(u.username) and t["username"].lower() == u.username.lower():
+            return t
+    return None
+
+
+def _pend_list(p):
+    """the chosen people of a helper (old helpers hold one person)"""
+    if not p:
+        return []
+    return p["list"] if "list" in p else [{k: p.get(k) for k in ("to", "to_name", "to_user")}]
+
+
+def _pend_people(p, people):
+    """rev 27 and older read the first person only"""
+    f = people[0] if people else {"to": 0, "to_name": "", "to_user": ""}
+    p.update(list=people, to=f["to"], to_name=f["to_name"], to_user=f["to_user"])
+    return p
+
+
+def _fresh(ppl):
+    """today's name and @username of these people, as the guard saw them last"""
+    with _db() as c:
+        for x in ppl:
+            try:
+                if x["to"]:
+                    r = c.execute("select user_id, name, username from wk_seen where user_id=? order by ts desc limit 1", (x["to"],)).fetchone()
+                else:      # only a name for the eye: who may read is still decided by the @username alone
+                    r = c.execute("select user_id, name, username from wk_seen where username=? collate nocase and ts>? order by ts desc limit 1",
+                                  (x["to_user"], int(time.time()) - 7 * 86400)).fetchone()
+            except Exception:
+                r = None
+            if not r:
+                continue
+            x["face"] = r["user_id"]
+            n = re.sub(r"[<>&\u200e\u200f]", "", r["name"] or "").strip()[:30]
+            if n:
+                x["to_name"] = n
+            if x["to"]:
+                x["to_user"] = (r["username"] or "").lstrip("@")
+    return ppl
+
+
+def _recent(uid):
+    """the people of this person, by their own last step (whispered to them or read their whisper), the newest first.
+    An unread whisper stands in the second place. At most one group of several people"""
+    ev, unread = [], []
+    one = lambda i, n, un: [{"to": i or 0, "to_name": n or "", "to_user": un or ""}]
+    with _db() as c:
+        def now_named(i, un, hint):
+            """written to by @name and not read yet: the same person may have another @name today"""
+            if i or not hint:
+                return i, un
+            try:
+                r = c.execute("select username from wk_seen where user_id=? order by ts desc limit 1", (hint,)).fetchone()
+            except Exception:
+                r = None
+            if r is None:
+                return i, un
+            return (0, r["username"].lstrip("@")) if r["username"] else (hint, "")
+        for r in c.execute("select to_id, to_name, to_user, to_hint, max(ts) t from najwa where from_id=? and many=0 and (sent<>0 or seen_ts>0)"
+                           " group by to_id, lower(to_user) order by t desc limit 20", (uid,)):
+            i, un = now_named(r["to_id"], r["to_user"], r["to_hint"])
+            ev.append((r["t"], one(i, r["to_name"], un)))
+        for r in c.execute("select from_id, from_name, from_user, max(s) t, min(s) o, max(ts) ts from (select from_id, from_name, from_user, seen_ts s, ts from najwa"
+                           " where to_id=? and many=0 and (sent<>0 or seen_ts>0) union all select n.from_id, n.from_name, n.from_user, t.seen_ts, n.ts from najwa n"
+                           " join najwa_to t on t.wid=n.id where t.uid=? and (n.sent<>0 or t.seen_ts>0)) group by from_id order by ts desc limit 20", (uid, uid)):
+            if r["o"] == 0 and r["ts"] > time.time() - 7 * 86400:
+                unread.append(one(r["from_id"], r["from_name"], r["from_user"]))
+            if r["t"]:
+                ev.append((r["t"], one(r["from_id"], r["from_name"], r["from_user"])))
+        for r in c.execute("select pid, name, username, ts from najwa_people where uid=? order by ts desc limit 20", (uid,)):
+            ev.append((r["ts"], one(r["pid"], r["name"], r["username"])))
+        for r in c.execute("select n.*, max(case when n.from_id=? then n.ts else t.seen_ts end) step from najwa n join najwa_to t on t.wid=n.id"
+                           " where n.many=1 and n.sent not in (0,-1) and (n.from_id=? or t.uid=?) group by n.id having step>? order by step desc limit 1",
+                           (uid, uid, uid, int(time.time()) - 7 * 86400)):
+            w = dict(r)
+            ppl = [{"to": t["uid"], "to_name": t["name"], "to_user": t["username"]} for t in _tos(w) if t["uid"] != uid]
+            if w["from_id"] != uid:
+                ppl.insert(0, {"to": w["from_id"], "to_name": w["from_name"], "to_user": w.get("from_user") or ""})
+            if len(ppl) > 1:
+                ev.append((w["step"] + 0.5, ppl))
+    out = [p for _, p in sorted(ev, key=lambda e: -e[0])]
+    return out[:1] + unread + out[1:]
+
+
+def helper_view(p, zz):
+    """text and the one button of the private helper"""
+    names = _join(_iso(_h(x["to_name"])) for x in _pend_list(p))
+    text = "%s%s نجوا برای <b>%s</b> جان\n%sدکمه را بزن و متن نجوا را بنویس" % (RL, zz_emoji("sealed", "🔒") if zz else "🔒", names, RL)
+    b = {"text": "✍️ نوشتن نجوا", "switch_inline_query_current_chat": "", "style": "success"}
+    return text, {"inline_keyboard": [[zz_icon(b) if zz else b]]}
+
+
+_ID = r"(?:@[A-Za-z][A-Za-z0-9_]{3,31}(?![A-Za-z0-9_])|\d{%d,15}(?!\d))"
+IDS_FIRST = re.compile(r"^((?:" + _ID % 8 + r"[\s،,]*)+)(?!" + _ID % 8 + r")(?=\S)")
+IDS_LAST = re.compile(r"(?:(?<![A-Za-z0-9_.])(?=@)|(?<![\w.])(?=\d))((?:" + _ID % 7 + r"[\s،,]*)+)$")
+
+
+def split_ids(text):
+    """(text, people) of what stands in the typing field: the ids side by side at the start, else at the end.
+    An id inside the text stays text"""
+    m = IDS_FIRST.search(text)
+    if m:
+        text, ids = text[m.end():].strip(), m.group(1)
+    else:
+        m = IDS_LAST.search(text)
+        if not m:
+            return text, []
+        text, ids = text[:m.start()].strip(" \t\n،,"), m.group(1)
+    return text, [{"to": int(v), "to_name": v, "to_user": ""} if v.isdigit() else {"to": 0, "to_name": v, "to_user": v[1:]}
+                  for v in re.findall(r"@[A-Za-z0-9_]+|\d+", ids)]
+
+
 def _get(wid):
     with _db() as c:
         r = c.execute("select * from najwa where id=?", (wid,)).fetchone()
@@ -216,54 +385,55 @@ def _local_time(g):
 
 
 # ---------------- 1. «نجوا» on someone's message ----------------
-def _target(m):
+def _targets(m):
+    """everybody named by the command: the person replied to, @names, numbers"""
     r, u = m.reply_to_message, m.from_user
+    out, txt = [], m.text or ""
+    raw = txt.encode("utf-16-le")
+    if r and r.from_user and not r.from_user.is_bot:
+        out.append({"to": r.from_user.id, "to_name": _plain(r.from_user), "to_user": r.from_user.username or ""})
     for e in (m.entities or []):
         if e.type == "text_mention" and e.user and not e.user.is_bot:
-            return e.user.id, _plain(e.user), e.user.username or "", r.message_id if r else 0
-        if e.type == "mention":
-            t = (m.text or "")[e.offset:e.offset + e.length]
-            return 0, t, t[1:], r.message_id if r else 0
-    arg = ((m.text or "").split(maxsplit=1)[1:] or [""])[0].strip()
-    if re.fullmatch(r"\d{4,15}", arg):
-        return int(arg), arg, "", r.message_id if r else 0
-    if r and r.from_user and not r.from_user.is_bot and r.from_user.id != u.id:
-        return r.from_user.id, _plain(r.from_user), r.from_user.username or "", r.message_id
-    if r and r.from_user and r.from_user.is_bot:   # «نجوا» on a whisper: answer its sender
+            out.append({"to": e.user.id, "to_name": _plain(e.user), "to_user": e.user.username or ""})
+        elif e.type == "mention":
+            t = raw[e.offset * 2:(e.offset + e.length) * 2].decode("utf-16-le")
+            out.append({"to": 0, "to_name": t, "to_user": t[1:]})
+    out += [{"to": int(t), "to_name": t, "to_user": ""} for t in txt.split()[1:] if re.fullmatch(r"\d{4,15}", t)]
+    if not out and r and r.from_user and r.from_user.is_bot:   # «نجوا» on a whisper: answer its sender
         with _db() as c:
-            w = c.execute("select from_id, from_name, to_id from najwa where cid=? and post_mid=?", (m.chat.id, r.message_id)).fetchone()
+            w = c.execute("select * from najwa where cid=? and post_mid=?", (m.chat.id, r.message_id)).fetchone()
         if w and w["to_id"] == u.id:
-            return w["from_id"], w["from_name"], "", r.message_id
-    return None
+            out.append({"to": w["from_id"], "to_name": w["from_name"], "to_user": ""})
+    return out, r.message_id if r else 0
 
 
 async def start(m, g, old):
     bot, cid, u = m.bot, m.chat.id, m.from_user
-    hit = _target(m)
+    hit, reply_mid = _targets(m)
+    hit = _uniq(hit, u)
     if not hit or not await _inline_on(bot):
         return await old(m, g)
-    to_id, to_name, to_user, reply_mid = hit
-    if to_id == u.id or to_id == APP.get("ME", {}).get("id") or (to_user and to_user.lower() == (u.username or "").lower()):
-        return await old(m, g)
-    if to_id and to_name == str(to_id):
-        try:
-            mem = (await bot.get_chat_member(cid, to_id)).user
-            to_name, to_user = _plain(mem), mem.username or ""
-        except Exception:
-            pass
+    before = _pend_get(u.id)
+    hit = hit[:MAX_TO]
+    for x in hit:
+        if x["to"] and x["to_name"] == str(x["to"]):
+            try:
+                mem = (await bot.get_chat_member(cid, x["to"])).user
+                x.update(to_name=_plain(mem), to_user=mem.username or "")
+            except Exception:
+                pass
+        x["to_name"] = re.sub(r"[<>&]", "", x["to_name"])[:32]
     try:
         await APP["_del"](bot, cid, m.message_id)
     except Exception:
         pass
-    pend = {"to": to_id, "to_name": re.sub(r"[<>&]", "", to_name)[:32], "to_user": to_user, "cid": cid,
-            "reply": reply_mid, "ts": time.time(), "eid": 0, "by": ""}
+    if before:
+        await _drop_helper(bot, u.id, before)
+    pend = _pend_people({"cid": cid, "reply": reply_mid, "ts": time.time(), "eid": 0, "by": ""}, hit)
     _pend_set(u.id, pend)
-    text = "%s🔒 نجوا برای <b>%s</b> جان\n%sدکمه را بزن و متن نجوا را بنویس" % (RL, _h(to_name), RL)
-    textz = "%s%s نجوا برای <b>%s</b> جان\n%sدکمه را بزن و متن نجوا را بنویس" % (RL, zz_emoji("sealed", "🔒"), _h(to_name), RL)
-    kb = {"inline_keyboard": [[{"text": "✍️ نوشتن نجوا", "switch_inline_query_current_chat": "", "style": "success"}]]}
-    kbz = {"inline_keyboard": [[zz_icon(kb["inline_keyboard"][0][0])]]}
     if APP.get("zz"):   # @ZemZemaBot is in this group: its button puts the short name into the typing field
-        ok, res = await zz_api("sendMessage", chat_id=cid, text=textz, parse_mode="HTML", reply_markup=kbz,
+        text, kb = helper_view(pend, True)
+        ok, res = await zz_api("sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
                                ephemeral_message_parameters={"receiver_user_id": u.id})
         if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
             pend.update(eid=res["ephemeral_message_id"], by="zz")
@@ -272,6 +442,7 @@ async def start(m, g, old):
         if ok and isinstance(res, dict) and res.get("message_id"):
             await zz_api("deleteMessage", chat_id=cid, message_id=res["message_id"])
         _log("zz helper %s: %s" % (cid, res if not ok else "no ephemeral id"))
+    text, kb = helper_view(pend, False)
     ok, res = await api(bot, "sendMessage", chat_id=cid, text=text, parse_mode="HTML", reply_markup=kb,
                         ephemeral_message_parameters={"receiver_user_id": u.id})
     if ok and isinstance(res, dict) and res.get("ephemeral_message_id"):
@@ -290,108 +461,228 @@ async def start(m, g, old):
 
 
 # ---------------- 2. typing: cards with name and photo ----------------
-def _people(uid):
-    with _db() as c:
-        mine = [dict(r, why="mine") for r in c.execute(
-            "select pid, name, username, ts from najwa_people where uid=? order by ts desc limit 8", (uid,))]
-        back = [dict(r, why="back") for r in c.execute(
-            "select from_id as pid, from_name as name, max(from_user) as username, max(ts) as ts from najwa"
-            " where to_id=? and sent=1 and ts>? group by from_id order by ts desc limit 4", (uid, int(time.time()) - 7 * 86400))]
-    out, seen = [], set()
-    for p in back[:2] + mine + back[2:]:
-        if p["pid"] and p["pid"] not in seen and p["pid"] != uid:
-            seen.add(p["pid"])
-            out.append({"to": p["pid"], "to_name": p["name"], "to_user": p.get("username") or "", "reply": 0, "cid": 0, "why": p["why"]})
-    return out
-
-
 COLORS = [((255, 132, 94), (212, 82, 70)), ((254, 187, 91), (246, 129, 54)), ((182, 148, 249), (108, 97, 223)),
           ((154, 209, 100), (70, 186, 67)), ((91, 203, 227), (53, 154, 212)), ((92, 175, 250), (64, 138, 207)),
           ((255, 138, 172), (217, 85, 116))]
 
 
+FACE = {}          # uid -> (time, picture number, state)
+
+
 def _letter_avatar(uid, name):
-    """a Telegram-style picture (colour + first letter) for people without a profile photo"""
+    """a calm picture for people without a photo: colour and first letter; a figure when the name has no letter"""
     import io, os, unicodedata
     from PIL import Image, ImageDraw, ImageFont
-    S = 160
+    S = 320
     top, bottom = COLORS[uid % len(COLORS)]
     im = Image.new("RGB", (S, S))
     d = ImageDraw.Draw(im)
     for y in range(S):
         t = y / (S - 1)
         d.line((0, y, S, y), fill=tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)))
-    ch = next((c for c in unicodedata.normalize("NFKC", name or "") if c.isalnum()), "?").upper()
+    ch = next((c for c in unicodedata.normalize("NFKC", name or "") if c.isalpha()), "").upper()
     font = None
     for f in (os.path.join(APP.get("_dir", "."), "wkid_fonts", "Vazirmatn-Bold.ttf"),
               "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
         try:
-            font = ImageFont.truetype(f, 82)
+            font = ImageFont.truetype(f, 150)
             break
         except Exception:
             pass
-    d.text((S / 2, S / 2), ch, font=font or ImageFont.load_default(), fill=(255, 255, 255), anchor="mm")
+    if ch and font:
+        d.text((S / 2, S / 2), ch, font=font, fill=(255, 255, 255), anchor="mm")
+    else:
+        d.ellipse((108, 62, 212, 166), fill=(255, 255, 255))
+        d.ellipse((60, 190, 260, 430), fill=(255, 255, 255))
+    im = im.resize((160, 160), Image.LANCZOS)
     buf = io.BytesIO()
-    im.save(buf, "JPEG", quality=88)
+    im.save(buf, "JPEG", quality=90)
     return buf.getvalue()
 
 
-async def _has_photo(bot, uid, name=""):
-    """True when /wk/up/<uid>.jpg will answer: the real profile photo or a letter picture"""
-    if not uid:
-        return False
-    if APP.get("updir"):
-        return await _zz_photo(bot, uid, name)
-    c = PHOTO.get(uid)
-    if c and time.time() - c[0] < 21600:
-        return c[1]
-    try:
-        has = (await bot.get_user_profile_photos(uid, limit=1)).total_count > 0
-    except Exception:
-        has = False
-    if not has:
+def _num(*key):
+    """the number under which a picture is served; new content, new number"""
+    return 10 ** 15 + int(hashlib.sha1("|".join(map(str, key)).encode()).hexdigest()[:11], 16)
+
+
+def _put(pid, data=None):
+    """write the picture (or keep an existing one alive: the web page serves files of the last day)"""
+    f = os.path.join(APP["updir"], "%d.jpg" % pid)
+    if data is None:
         try:
-            import sys
-            web = sys.modules.get("web")
-            if web is not None and hasattr(web, "UPHOTO"):
-                web.UPHOTO[uid] = (time.time(), _letter_avatar(uid, name))
-                has = True
-        except Exception:
-            has = False
-    if len(PHOTO) > 5000:
-        PHOTO.clear()
-    PHOTO[uid] = (time.time(), has)
-    return has
-
-
-async def _zz_photo(bot, uid, name):
-    """ZemZema: write the picture to data/zz_up/<uid>.jpg (the guard's web page serves it)"""
-    f = os.path.join(APP["updir"], "%d.jpg" % uid)
-    try:
-        if time.time() - os.path.getmtime(f) < 21600:
+            if time.time() - os.path.getmtime(f) > 3600:
+                os.utime(f)
             return True
-    except OSError:
-        pass
-    data = b""
+        except OSError:
+            return False
     try:
-        import io
+        tmp = "%s.%s.tmp" % (f, os.urandom(3).hex())
+        with open(tmp, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, f)
+        return True
+    except OSError:
+        return False
+
+
+async def _photo_of(bot, uid):
+    """(version, size object to download) of someone's current photo as this bot sees it"""
+    try:
         ph = await bot.get_user_profile_photos(uid, limit=1)
         if ph.photos:
             sz = ph.photos[0]
-            buf = io.BytesIO()
-            await bot.download(sz[min(1, len(sz) - 1)].file_id, destination=buf)
-            data = buf.getvalue()
+            z = sz[min(1, len(sz) - 1)]
+            return z.file_unique_id, z.file_id
     except Exception:
-        data = b""
+        pass
     try:
-        if not data:
-            data = _letter_avatar(uid, name)
-        with open(f + ".tmp", "wb") as fh:
-            fh.write(data)
-        os.replace(f + ".tmp", f)
-        return True
+        p = (await bot.get_chat(uid)).photo
+        if p:
+            return p.small_file_unique_id, p.small_file_id
     except Exception:
-        return False
+        pass
+    return "", ""
+
+
+def _ask(uid, name=None):
+    """the whisper bot does not see a photo: the guard, which sits in the groups, looks too (najwa_face)"""
+    with _db() as c:
+        r = c.execute("select pid, done from najwa_face where uid=?", (uid,)).fetchone()
+        if r is None or time.time() - r["done"] > 600:
+            c.execute("insert into najwa_face(uid, ask) values(?,?) on conflict(uid) do update set ask=excluded.ask", (uid, int(time.time())))
+    return r["pid"] if r else 0
+
+
+async def _face(bot, uid, name):
+    """the number of this person's picture: the photo of today, else a letter"""
+    import io
+    k = uid or name
+    c = FACE.get(k)
+    if c and time.time() - c[0] < (120 if c[2] else 15) and _put(c[1]):
+        return c[1]
+    pid, real = 0, False
+    if uid:
+        ver, fid = await _photo_of(bot, uid)
+        if ver:
+            pid = _num("p", uid, ver)
+            if not _put(pid):
+                try:
+                    buf = io.BytesIO()
+                    await bot.download(fid, destination=buf)
+                    pid = pid if buf.getvalue() and _put(pid, buf.getvalue()) else 0
+                except Exception as e:
+                    _log("face: %s" % type(e).__name__)
+                    pid = c[1] if c and c[2] and _put(c[1]) else 0
+        elif APP.get("is_zz"):
+            pid = _ask(uid)
+            pid = pid if pid and _put(pid) else 0
+        real = bool(pid)
+    if not pid:
+        seed = uid or int(hashlib.sha1((name or "?").lower().encode()).hexdigest()[:6], 16)
+        pid = _num("l28", seed, name)
+        if not _put(pid) and not _put(pid, _letter_avatar(seed, (name or "").lstrip("@"))):
+            return 0
+    if len(FACE) > 5000:
+        FACE.clear()
+    FACE[k] = (time.time(), pid, real)
+    return pid
+
+
+async def face_loop(bot):
+    """guard side: fetch the photos the whisper bot could not see, first as the bot, then with the helper account"""
+    import io
+    while True:
+        await asyncio.sleep(1.5)
+        try:
+            with _db() as c:
+                rows = [r["uid"] for r in c.execute("select uid from najwa_face where ask>done limit 5")]
+            for uid in rows:
+                pid = 0
+                ver, fid = await _photo_of(bot, uid)
+                try:
+                    if ver:
+                        pid = _num("p", uid, ver)
+                        if not _put(pid):
+                            buf = io.BytesIO()
+                            await bot.download(fid, destination=buf)
+                            pid = pid if buf.getvalue() and _put(pid, buf.getvalue()) else 0
+                    else:
+                        import wprofile_guard as PG
+                        cl = await asyncio.wait_for(PG.connect(), 15)
+                        with _db() as c:
+                            r = c.execute("select username from wk_seen where user_id=? order by ts desc limit 1", (uid,)).fetchone()
+                        un = r["username"] if r else ""
+                        data = None
+                        if cl:
+                            try:
+                                ent = await asyncio.wait_for(cl.get_entity(uid), 10)
+                            except Exception:
+                                ent = await asyncio.wait_for(cl.get_entity(un), 10) if un else None
+                            if ent is not None and getattr(ent, "id", 0) == uid:
+                                data = await asyncio.wait_for(cl.download_profile_photo(ent, file=bytes, download_big=False), 20)
+                        if data:
+                            pid = _num("p", uid, hashlib.sha1(data).hexdigest())
+                            pid = pid if _put(pid, data) else 0
+                except Exception as e:
+                    _log("face %s" % type(e).__name__)
+                with _db() as c:
+                    c.execute("update najwa_face set pid=?, done=? where uid=?", (pid, int(time.time()) + 1, uid))
+        except Exception as e:
+            _log("face loop: %s" % e)
+
+
+async def _party_photo(bot, tos):
+    """one square picture with the faces of two or three people; returns its number (0: none)"""
+    try:
+        import io
+        ids = await asyncio.gather(*[_face(bot, x.get("face") or x["to"], x["to_name"]) for x in tos[:MAX_TO]])
+        pid = _num("g", *ids)
+        if _put(pid):
+            return pid
+        from PIL import Image, ImageOps
+        ims = [Image.open(os.path.join(APP["updir"], "%d.jpg" % i)).convert("RGB") for i in ids]
+        S, G = 160, 4
+        h = (S - G) // 2
+        boxes = [(h + G, 0, h, S), (0, 0, h, S)] if len(ims) == 2 else [(h + G, 0, h, S), (0, 0, h, h), (0, h + G, h, h)]
+        out = Image.new("RGB", (S, S), (255, 255, 255))
+        for im, (x, y, bw, bh) in zip(ims, boxes):
+            out.paste(ImageOps.fit(im, (bw, bh), Image.LANCZOS), (x, y))
+        buf = io.BytesIO()
+        out.save(buf, "JPEG", quality=90)
+        return pid if _put(pid, buf.getvalue()) else 0
+    except Exception as e:
+        _log("party photo: %s" % type(e).__name__)
+        return 0
+
+
+def _draft(u, tos, text, mode, cid):
+    """the row of a card before it is sent. The same words to the same people get a new number once the earlier whisper is out:
+    otherwise the new one would already count as read, burned or deleted"""
+    now = int(time.time())
+    if len(tos) == 1:
+        seed = "%d|%s|%s|%s" % (u.id, tos[0]["to"], tos[0]["to_user"], text) + ("|" + mode if mode else "")
+    else:
+        seed = "%d|+%s|%s|%s" % (u.id, "+".join(sorted("%s:%s" % (x["to"], x["to_user"].lower()) for x in tos)), text, mode)
+    with _db() as db:
+        for k in range(200):
+            wid = hashlib.sha1((seed + ("|#%d" % k if k else "")).encode()).hexdigest()[:12]
+            r = db.execute("select sent, seen_ts from najwa where id=?", (wid,)).fetchone()
+            if r is None or (r["sent"] == 0 and not r["seen_ts"]
+                             and not db.execute("select 1 from najwa_to where wid=? and seen_ts>0", (wid,)).fetchone()):
+                break
+        many = len(tos) > 1
+        f = {"to": 0, "to_name": _join(x["to_name"] for x in tos), "to_user": ""} if many else tos[0]
+        if r is None:
+            db.execute("insert or ignore into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,to_user,sent,from_user,mode,expire,by_bot,many,to_hint)"
+                       " values(?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?)",
+                       (wid, cid or 0, u.id, _plain(u), f["to"], f["to_name"], text, now, f["to_user"] or "", u.username or "", mode,
+                        now + 3600 if mode == "hour" else 0, (APP.get("ME") or {}).get("id") or 0, int(many), 0 if many or f["to"] else f.get("face") or 0))
+            if many:
+                db.executemany("insert or ignore into najwa_to(wid,n,uid,name,username) values(?,?,?,?,?)",
+                               [(wid, n, x["to"], x["to_name"], x["to_user"]) for n, x in enumerate(tos)])
+        else:
+            db.execute("update najwa set ts=?, expire=? where id=? and sent=0", (now, now + 3600 if mode == "hour" else 0, wid))
+    return wid
 
 
 def _up_url(base, uid):
@@ -415,59 +706,48 @@ async def on_inline(q):
                                InlineQueryResultsButton)
     bot, u = q.bot, q.from_user
     text = (q.query or "").strip()
-    cands = []
-    mt = re.search(r"(?:^|\s)@([A-Za-z]\w{3,31})\s*$", text) or re.search(r"(?:^|\s)(\d{5,15})\s*$", text)
-    if mt:
-        text = text[:mt.start()].strip()
-        v = mt.group(1)
-        cands.append({"to": int(v), "to_name": v, "to_user": "", "why": ""} if v.isdigit()
-                     else {"to": 0, "to_name": "@" + v, "to_user": v, "why": ""})
-    p = _pend_get(u.id)
-    if p:
-        cands.append(dict(p, why="reply"))
-    cands += _people(u.id)
-    uniq, seen = [], set()
-    for c in cands:
-        key = c["to"] or (c["to_user"] or "").lower()
-        if key and key not in seen and c["to"] != u.id:
-            seen.add(key)
-            uniq.append(c)
+    text, typed = split_ids(text)
+    mode = ""
+    mm = re.match(r"(?:(🔥)|(⏳|⌛)\ufe0f?)\s+(?=\S)", text) or re.match(r"(?:(یک[\u200c ]?بار)|((?:1|یک)[\u200c ]?ساعته?))\s*:\s*(?=\S)", text)
+    if mm:           # «🔥 text» burns after reading, «⏳ text» goes after an hour
+        mode, text = "once" if mm.group(1) else "hour", text[mm.end():].strip()
+        if not typed:      # «🔥 @a @b text»
+            text, typed = split_ids(text)
+    typed = _uniq(typed, u)
+    many = len(typed) > MAX_TO
+    pend = _pend_get(u.id)
+    helper = _uniq(_pend_list(pend), u)
+    uniq = []        # every person and every group once; named in the text, chosen in the helper, then the last ones
+    for ppl in [typed, helper] + _recent(u.id):
+        ppl = _uniq(_fresh(_uniq(ppl, u)), u, keep=True)[:MAX_TO]
+        if ppl and not any(len(ppl) == len(x) and all(any(_same(i, j) for j in x) for i in ppl) for x in uniq):
+            uniq.append(ppl)
     uniq = uniq[:8]
-    if not text or len(text) > MAX_LEN or not uniq:
-        if not text:
-            msg = "✍️ متن نجوا را بنویس"
+    if many or not text or len(text) > MAX_LEN or not uniq:
+        if many:
+            msg = "⚠️ یک نجوا برای حداکثر %d نفر" % MAX_TO
+        elif not text:
+            msg = "متن نجوا را بنویس"
         elif len(text) > MAX_LEN:
-            msg = "⚠️ %d از %d حرف — کوتاه‌ترش کن" % (len(text), MAX_LEN)
+            msg = "%d حرف زیاد است؛ کوتاه‌ترش کن" % (len(text) - MAX_LEN)
         else:
-            msg = "✍️ روی پیامش «نجوا» بزن یا آخر متن @یوزرنیم بنویس"
+            msg = "آیدی گیرنده را هم بنویس؛ تا %d آیدی کنار هم" % MAX_TO
         return await q.answer([], cache_time=0, is_personal=True,
                               button=InlineQueryResultsButton(text=msg, start_parameter="najwa_help"))
     base = (APP.get("WEBAPP_URL") or "https://sub.kabulcafe.uk/wk/").rstrip("/") + "/"
-    photos = await asyncio.gather(*[_has_photo(bot, c["to"], c["to_name"]) for c in uniq])
-    me_name = _plain(u)
-    why_text = {"reply": "همان کسی که رویش «نجوا» زدی", "back": "برایت نجوا داده بود", "mine": "نجوای قبلی تو"}
+    photos = await asyncio.gather(*[_party_photo(bot, p) if len(p) > 1 else _face(bot, p[0].get("face") or p[0]["to"], p[0]["to_name"]) for p in uniq])
     res = []
-    variants = []
-    for i, (c, has) in enumerate(zip(uniq, photos)):
-        variants.append((c, has, ""))
-        if i == 0:     # the first person also gets the one-time and the one-hour whisper
-            variants += [(c, has, "once"), (c, has, "hour")]
-    for c, has, mode in variants:
-        seed = "%d|%s|%s|%s" % (u.id, c["to"], c["to_user"], text) + ("|" + mode if mode else "")
-        wid = hashlib.sha1(seed.encode()).hexdigest()[:12]
-        with _db() as db:
-            db.execute("insert or ignore into najwa(id,cid,from_id,from_name,to_id,to_name,text,ts,to_user,sent,from_user,mode,expire,by_bot)"
-                       " values(?,?,?,?,?,?,?,?,?,0,?,?,?,?)",
-                       (wid, c.get("cid") or 0, u.id, me_name, c["to"], c["to_name"], text, int(time.time()), c["to_user"] or "",
-                        u.username or "", mode, int(time.time()) + 3600 if mode == "hour" else 0, (APP.get("ME") or {}).get("id") or 0))
-        w0 = {"id": wid, "to_id": c["to"], "to_name": c["to_name"], "to_user": c["to_user"], "from_id": u.id, "mode": mode, "seen_ts": 0}
-        why = why_text.get(c.get("why"), "")
-        title = {"": "🔒 نجوا برای %s", "once": "🔥 یک‌بار خواندنی برای %s", "hour": "⏳ نجوای 1 ساعته برای %s"}[mode] % c["to_name"]
-        desc = {"": "%s%d از %d حرف" % ((why + " • ") if why else "", len(text), MAX_LEN),
-                "once": "بعد از خواندن می‌سوزد • %d حرف" % len(text), "hour": "یک ساعت بعد خودش پاک می‌شود • %d حرف" % len(text)}[mode]
+    for ppl, ph in zip(uniq, photos):
+        n = len(ppl)
+        wid = _draft(u, ppl, text, mode, (pend or {}).get("cid") if helper and ppl[0]["to"] == helper[0]["to"] else 0)
+        w0 = {"id": wid, "to_id": ppl[0]["to"], "to_name": ppl[0]["to_name"], "to_user": ppl[0]["to_user"], "from_id": u.id, "mode": mode, "seen_ts": 0}
+        if n > 1:
+            w0.update(many=1, tos=[{"uid": x["to"], "name": x["to_name"], "username": x["to_user"], "seen_ts": 0, "react": ""} for x in ppl])
+        desc = {"": RL + "%d نفر" % n if n > 1 else "@" + ppl[0]["to_user"] if ppl[0]["to_user"] and not ppl[0]["to_name"].startswith("@") else None,
+                "once": "یک‌بار خواندنی", "hour": RL + "1 ساعت بعد پاک می‌شود"}[mode]
         res.append(InlineQueryResultArticle(
-            id=wid, title=title, description=desc,
-            thumbnail_url=_up_url(base, c["to"]) if has else None,
+            id=wid, title=_join(_iso(x["to_name"][:16] if n > 1 else x["to_name"]) for x in ppl), description=desc,
+            thumbnail_url=_up_url(base, ph) if ph else None,
             input_message_content=InputTextMessageContent(message_text=render(w0), parse_mode="HTML"),
             reply_markup=KM.model_validate(kb_whisper(wid, read=False))))
     try:
@@ -493,6 +773,13 @@ def _remember(uid, pid, name, username):
                   " (select pid from najwa_people where uid=? order by ts desc limit 20)", (uid, uid))
 
 
+def _remember_all(uid, w):
+    if not w.get("many"):
+        return _remember(uid, w["to_id"], w["to_name"], w["to_user"])
+    for t in reversed(_tos(w)):
+        _remember(uid, t["uid"], t["name"], t["username"])
+
+
 async def on_sent(m):
     """a whisper sent via the bot: put it under the right message and remember the person"""
     bot, cid, u = m.bot, m.chat.id, m.from_user
@@ -513,7 +800,7 @@ async def on_sent(m):
     post_mid = m.message_id   # stays the sender's own message ("name via @bot"); it tags the receiver
     with _db() as c:
         c.execute("update najwa set sent=1, cid=?, post_mid=?, ts=? where id=?", (cid, post_mid, int(time.time()), wid))
-    _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
+    _remember_all(u.id, w)
     await _drop_helper(bot, u.id, p)
 
 
@@ -689,12 +976,12 @@ async def on_chosen(r):
     if not w or w["from_id"] != u.id:
         return
     with _db() as c:
-        c.execute("update najwa set sent=1 where id=? and sent=0", (wid,))
+        c.execute("update najwa set sent=1, ts=? where id=? and sent=0", (int(time.time()), wid))
         if r.inline_message_id:
             c.execute("update najwa set imid=? where id=?", (r.inline_message_id, wid))
         if w.get("mode") == "hour":
             c.execute("update najwa set expire=? where id=?", (int(time.time()) + 3600, wid))
-    _remember(u.id, w["to_id"], w["to_name"], w["to_user"])
+    _remember_all(u.id, w)
     p = _pend_get(u.id)
     if p and p.get("by") == "zz":   # our own helper: remove it; the guard's helper is left for the guard to remove
         await _drop_helper(r.bot, u.id, _pend_pop(u.id))
@@ -714,6 +1001,49 @@ def _sw(text, style):
 REACTS = ["❤️", "😂", "😮", "😢", "👍"]
 
 
+def kb_party(w):
+    """several people: «خواندن نجوا» stays on top until everybody has read it"""
+    tos = _tos(w)
+    n = sum(1 for t in tos if t["seen_ts"])
+    if w.get("expired") or (w.get("mode") == "once" and n == len(tos)):
+        return kb_whisper(w["id"], True, burned=True)
+    if n == 0 or w.get("mode") == "once":
+        return kb_whisper(w["id"], False)
+    kb = kb_whisper(w["id"], True)["inline_keyboard"]
+    if n == len(tos):
+        return {"inline_keyboard": kb}
+    return {"inline_keyboard": [kb_whisper(w["id"], False)["inline_keyboard"][0], kb[0], kb[1][:2]]}
+
+
+def render_party(w):
+    tos, mode, fid = _tos(w), w.get("mode") or "", w.get("from_id", 0)
+    n, k = len(tos), sum(1 for t in tos if t["seen_ts"])
+    icon = {"once": ("once", "🔥"), "hour": ("timer", "⏳")}.get(mode) or (("opened", "🔓") if k == n else ("sealed", "🔒"))
+    lines = ["%s%s نجوا برای %s جان" % (RL, _zzt(icon[0], icon[1], fid), _join(_iso(_who(t["uid"], t["name"], t["username"])) for t in tos))]
+    who = _join(_iso(_h(t["name"])) for t in tos if t["seen_ts"])
+    if w.get("expired"):
+        lines.append("%s⏳ وقت این نجوا تمام شد و پاک شد" % RL)
+        return "\n".join(lines)
+    if mode == "once":
+        if k == 0:
+            lines.append("%s🔥 یک‌بار خواندنی — هر کس فقط یک بار می‌خواند" % RL)
+        elif k < n:
+            lines.append("%s🔥 %s %s سوخت (%d از %d نفر)" % (RL, who, "خواند و برایش" if k == 1 else "خواندند و برایشان", k, n))
+        else:
+            lines.append("%s🔥 هر %d نفر خواندند و سوخت — دیگر کسی نمی‌تواند بخواند" % (RL, n))
+        return "\n".join(lines)
+    if k == n:
+        lines.append("%s%s هر %d نفر خواندند" % (RL, _zzt("check", "✓", fid), n))
+    elif k:
+        lines.append("%s%s %s %s (%d از %d نفر)" % (RL, _zzt("check", "✓", fid), who, "خواند" if k == 1 else "خواندند", k, n))
+    elif mode == "hour":
+        lines.append("%s⏳ یک ساعت بعد خودش پاک می‌شود" % RL)
+    re_ = ["%s %s" % (_iso(_h(t["name"])), t["react"]) for t in tos if t["react"]]
+    if re_:
+        lines.append("%sواکنش‌ها: %s" % (RL, " · ".join(re_)))
+    return "\n".join(lines)
+
+
 def kb_whisper(wid, read, mode="", burned=False):
     """before it is read: only «خواندن نجوا»; after: reactions (receiver only) + delete · answer · read; burned: only answer"""
     if burned:
@@ -731,6 +1061,8 @@ def _nosy(wid):
 
 def render(w):
     """the whisper message as everyone sees it (every line ends with Dari words: iOS aligns it right)"""
+    if w.get("many"):
+        return render_party(w)
     mode, fid = w.get("mode") or "", w.get("from_id", 0)
     icon = {"once": ("once", "🔥"), "hour": ("timer", "⏳")}.get(mode) or (("opened", "🔓") if w.get("seen_ts") else ("sealed", "🔒"))
     lines = ["%s%s نجوا برای %s جان" % (RL, _zzt(icon[0], icon[1], fid), _who(w["to_id"], w["to_name"], w.get("to_user")))]
@@ -754,7 +1086,11 @@ def render(w):
 async def _redraw(q, w):
     from aiogram.types import InlineKeyboardMarkup as KM
     burned = bool(w.get("expired")) or ((w.get("mode") == "once") and bool(w.get("seen_ts")))
-    kb = KM.model_validate(kb_whisper(w["id"], bool(w.get("seen_ts")), w.get("mode") or "", burned))
+    if w.get("many"):
+        w.pop("tos", None)      # two of them may read in the same moment: always the newest state
+        kb = KM.model_validate(kb_party(w))
+    else:
+        kb = KM.model_validate(kb_whisper(w["id"], bool(w.get("seen_ts")), w.get("mode") or "", burned))
     for attempt in (0, 1):
         try:
             if q.inline_message_id:
@@ -776,29 +1112,105 @@ def _nosy_tail(wid, room):
     if not nosy:
         return ""
     names = "، ".join(nosy[:3]) + (" و %d نفر دیگر" % (len(nosy) - 3) if len(nosy) > 3 else "")
-    for t in ("\n🕵️ فضول‌ها: " + names, "\n🕵️ %d نفر فضولی کردند" % len(nosy)):
+    for t in ("\n\nفضول‌ها: " + names, "\n\n%d نفر فضولی کردند" % len(nosy)):
         if len(t) <= room:
             return t
     return ""
 
 
-def _ago(ts):
-    """how long ago, in plain words (the popup cannot show each viewer's own clock)"""
-    d = max(0, int(time.time()) - int(ts))
-    if d < 60:
-        return "همین حالا"
-    if d < 3600:
-        return "%d دقیقه پیش" % (d // 60)
-    if d < 86400:
-        return "%d ساعت پیش" % (d // 3600)
-    return "%d روز پیش" % (d // 86400)
-
-
-def _alert(head, text, tail=""):
+def _alert(text, tail=""):
     """Telegram's window holds 200 characters"""
-    room = 200 - len(head) - len(tail)
+    room = 200 - len(tail)
     body = text if len(text) <= room else text[:max(0, room - 1)] + "…"
-    return head + body + tail
+    return body + tail
+
+
+async def _delete(q, w):
+    bot, wid = q.bot, w["id"]
+    if q.from_user.id != w["from_id"]:
+        return await q.answer("🗑 فقط فرستنده می‌تواند این نجوا را پاک کند", show_alert=True)
+    with _db() as c:
+        c.execute("update najwa set text='', sent=-1 where id=?", (wid,))
+        c.execute("delete from najwa_nosy where wid=?", (wid,))
+    await q.answer("🗑 نجوا پاک شد")
+    ok = False
+    if w["cid"] and w["post_mid"]:
+        try:
+            ok = await bot.delete_message(w["cid"], w["post_mid"])
+        except Exception:
+            ok = False
+    if not ok:
+        try:
+            txt = "%s🗑 این نجوا را فرستنده پاک کرد" % RL
+            if q.inline_message_id:
+                await bot.edit_message_text(txt, inline_message_id=q.inline_message_id, reply_markup=None)
+            elif q.message:
+                await bot.edit_message_text(txt, chat_id=q.message.chat.id, message_id=q.message.message_id, reply_markup=None)
+        except Exception:
+            pass
+
+
+async def on_party(q, w, act, ridx):
+    """taps on a whisper for several people: everybody has an own state"""
+    u, wid, mode = q.from_user, w["id"], w.get("mode") or ""
+    if act == "x":
+        return await _delete(q, w)
+    if mode == "hour" and w.get("expire") and time.time() > w["expire"]:
+        await _expire(q.bot, w, q)
+        return await q.answer("⏳ وقت این نجوا تمام شد", show_alert=True)
+    me, tos = _to_of(w, u), _tos(w)
+    if act == "r":
+        if not me:
+            return await q.answer("💬 فقط گیرنده‌های نجوا می‌توانند واکنش بدهند", show_alert=True)
+        if not me["seen_ts"]:
+            return await q.answer("💬 اول نجوا را بخوان، بعد واکنش بده", show_alert=True)
+        if mode == "once":
+            return await q.answer()
+        e = REACTS[ridx % len(REACTS)]
+        new = "" if me["react"] == e else e
+        with _db() as c:
+            c.execute("update najwa_to set react=? where wid=? and n=?", (new, wid, me["n"]))
+        await q.answer("واکنش تو: " + e if new else "واکنش برداشته شد")
+        return await _redraw(q, w)
+    if me:
+        now, name = int(time.time()), me["name"]
+        if name.startswith("@") or name.isdigit():
+            name = _plain(u)
+        with _db() as c:      # the first tap counts, also when two come at once
+            first = c.execute("update najwa_to set seen_ts=?, uid=?, name=?, username=? where wid=? and n=? and seen_ts=0",
+                              (now, u.id, name, u.username or me["username"], wid, me["n"])).rowcount == 1
+        if mode == "once" and not first:
+            return await q.answer("🔥 این نجوا را یک بار خواندی و برایت سوخت", show_alert=True)
+        try:
+            if mode == "once":
+                await q.answer(_alert(w["text"], "\n\nفقط همین یک بار دیده می‌شود"), show_alert=True)
+            else:
+                await q.answer(_alert(w["text"], _nosy_tail(wid, 200 - len(w["text"]))), show_alert=True)
+        except Exception:
+            if first:         # Telegram did not show it: it does not count as read
+                with _db() as c:
+                    c.execute("update najwa_to set seen_ts=0 where wid=? and n=?", (wid, me["n"]))
+            raise
+        if first:
+            with _db() as c:
+                if not c.execute("select 1 from najwa_to where wid=? and seen_ts=0", (wid,)).fetchone():
+                    if mode == "once":
+                        c.execute("update najwa set seen_ts=?, text='', sent=-2 where id=?", (now, wid))
+                        c.execute("delete from najwa_nosy where wid=?", (wid,))
+                    else:
+                        c.execute("update najwa set seen_ts=? where id=?", (now, wid))
+            _remember(w["from_id"], u.id, name, u.username)
+            await _redraw(q, w)
+        return
+    if u.id == w["from_id"]:
+        return await q.answer(_alert(w["text"], "" if mode == "once" else _nosy_tail(wid, 200 - len(w["text"]))), show_alert=True)
+    tail = "\n\n🕵️ فرستنده و گیرنده‌ها می‌فهمند که فضولی کردی"
+    msg = "🙈 فضولی نکو! این نجوا مال %s است" % _join(_iso(t["name"][:20]) for t in tos) + tail
+    if len(msg.encode("utf-16-le")) // 2 > 195:
+        msg = "🙈 فضولی نکو! این نجوا مال %d نفر دیگر است" % len(tos) + tail
+    await q.answer(msg, show_alert=True)
+    with _db() as c:
+        c.execute("insert or ignore into najwa_nosy(wid,uid,name,ts) values(?,?,?,?)", (wid, u.id, _plain(u), int(time.time())))
 
 
 async def on_callback(q):
@@ -814,6 +1226,8 @@ async def on_callback(q):
         return await q.answer("⏳ وقت این نجوا تمام شد", show_alert=True)
     if not w or w.get("text") is None or w.get("sent") == -1:
         return await q.answer("⌛ این نجوا دیگر نیست", show_alert=True)
+    if w.get("many"):
+        return await on_party(q, w, act, ridx)
     is_from, is_to = u.id == w["from_id"], _is_receiver(w, u)
     if w.get("mode") == "hour" and w.get("expire") and time.time() > w["expire"]:
         await _expire(bot, w, q)
@@ -828,39 +1242,17 @@ async def on_callback(q):
         await q.answer(("واکنش برداشته شد" if not w["react"] else "واکنش تو: " + e))
         return await _redraw(q, w)
     if act == "x":   # delete: only the sender
-        if not is_from:
-            return await q.answer("🗑 فقط فرستنده می‌تواند این نجوا را پاک کند", show_alert=True)
-        with _db() as c:
-            c.execute("update najwa set text='', sent=-1 where id=?", (wid,))
-            c.execute("delete from najwa_nosy where wid=?", (wid,))
-        await q.answer("🗑 نجوا پاک شد")
-        ok = False
-        if w["cid"] and w["post_mid"]:
-            try:
-                ok = await bot.delete_message(w["cid"], w["post_mid"])
-            except Exception:
-                ok = False
-        if not ok:
-            try:
-                txt = "%s🗑 این نجوا را فرستنده پاک کرد" % RL
-                if q.inline_message_id:
-                    await bot.edit_message_text(txt, inline_message_id=q.inline_message_id, reply_markup=None)
-                elif q.message:
-                    await bot.edit_message_text(txt, chat_id=q.message.chat.id, message_id=q.message.message_id, reply_markup=None)
-            except Exception:
-                pass
-        return
+        return await _delete(q, w)
     # act == "w": read
     if is_to:
         if w.get("mode") == "once":
-            await q.answer(_alert("🔥 ", w["text"], "\n\n🔥 همین یک بار — بعد از بستن می‌سوزد"), show_alert=True)
+            await q.answer(_alert(w["text"], "\n\nفقط همین یک بار دیده می‌شود"), show_alert=True)
             w["seen_ts"], w["to_id"] = int(time.time()), u.id
             with _db() as c:
                 c.execute("update najwa set seen_ts=?, to_id=?, text='', sent=-2 where id=?", (w["seen_ts"], u.id, wid))
                 c.execute("delete from najwa_nosy where wid=?", (wid,))
             return await _redraw(q, w)
-        tail = _nosy_tail(wid, 200 - 3 - len(w["text"]) - 1)
-        await q.answer(_alert("🤫 ", w["text"], ("\n" + tail) if tail else ""), show_alert=True)
+        await q.answer(_alert(w["text"], _nosy_tail(wid, 200 - len(w["text"]))), show_alert=True)
         if not w["seen_ts"]:
             w["seen_ts"], w["to_id"], w["to_user"] = int(time.time()), u.id, u.username or w.get("to_user") or ""
             with _db() as c:
@@ -868,12 +1260,8 @@ async def on_callback(q):
             _remember(w["from_id"], u.id, w["to_name"] if w["to_name"] and not w["to_name"].startswith("@") else _plain(u), u.username)
             await _redraw(q, w)
         return
-    if is_from and w.get("mode") == "once":
-        return await q.answer(_alert("🔥 ", w["text"], "\n\n🔥 هنوز خوانده نشده؛ بعد از خواندن می‌سوزد"), show_alert=True)
     if is_from:   # the sender can read their own whisper again
-        state = ("\n\n✅ %s خوانده شد" % _ago(w["seen_ts"])) if w["seen_ts"] else ""
-        state += _nosy_tail(wid, max(40, 200 - 3 - len(w["text"]) - len(state)))
-        return await q.answer(_alert("🤫 ", w["text"], state), show_alert=True)
+        return await q.answer(_alert(w["text"], "" if w.get("mode") == "once" else _nosy_tail(wid, 200 - len(w["text"]))), show_alert=True)
     # nosy: tell them off and add them to the list everyone sees
     await q.answer("🙈 فضولی نکو! این نجوا مال %s است\n\n🕵️ فرستنده و گیرنده می‌فهمند که فضولی کردی" % w["to_name"], show_alert=True)
     with _db() as c:
@@ -889,7 +1277,7 @@ async def _expire(bot, w, q=None):
     if q is not None:
         return await _redraw(q, w)
     from aiogram.types import InlineKeyboardMarkup as KM
-    kb = KM.model_validate(kb_whisper(w["id"], True, "hour", True))
+    kb = KM.model_validate(kb_whisper(w["id"], True, "hour", True))      # the same for one and for several people
     try:
         if w.get("imid"):
             await bot.edit_message_text(render(w), inline_message_id=w["imid"], parse_mode="HTML", reply_markup=kb)
@@ -924,10 +1312,16 @@ def install(dp, app):
     from aiogram import Router
     APP.update(app)
     APP["_dir"] = os.path.dirname(os.path.abspath(app.get("__file__", "bot.py")))
+    APP["updir"] = os.path.join(APP["_dir"], "data", "zz_up")
+    try:
+        os.makedirs(APP["updir"], exist_ok=True)
+    except OSError:
+        pass
     _tables()
     if app.get("BOT") is not None and not _S.get("expiry"):
         try:
             _S["expiry"] = asyncio.get_running_loop().create_task(expiry_loop(app["BOT"]))
+            _S["faces"] = asyncio.get_running_loop().create_task(face_loop(app["BOT"]))
         except Exception:
             pass
     try:
@@ -986,7 +1380,7 @@ def install(dp, app):
                 app["log"].warning("najwa sent: %s", e)
             return None
         q = getattr(event, "callback_query", None)
-        if q is not None and (q.data or "")[:5] in ("nj:~w", "nj:~x"):
+        if q is not None and (q.data or "").startswith("nj:~"):
             try:
                 await on_callback(q)
             except Exception:
