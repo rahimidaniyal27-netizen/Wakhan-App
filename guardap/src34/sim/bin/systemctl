@@ -1,0 +1,11 @@
+#!/bin/sh
+S=/home/claude/new36/m34/sim
+echo "systemctl $*" >> $S/calls.log
+case "$1" in
+  is-active) if [ -e $S/down ]; then [ "$2" = "--quiet" ] || echo inactive; exit 3; fi; [ "$2" = "--quiet" ] || echo active; exit 0;;
+  stop) : > $S/journal.txt;;
+  start|restart)
+    rev=$(sed -n 's/^MINI_REV = //p' $S/app/wmini.py); art=$(cat $S/app/wkart/VERSION 2>/dev/null)
+    { [ -e $S/nostart ] && [ "$rev" = 34 ] && echo "Traceback (most recent call last):" || echo "INFO Run polling for bot"; echo "INFO mini app rev $rev at /wk/s"; echo "INFO games ready: ${art:+art=$art }chess=c1 fisk=f1 ludo=l1 ui=u1"; } > $S/journal.txt;;
+esac
+exit 0
