@@ -18,7 +18,7 @@ import aiohttp
 
 RL = "\u200f"
 MAX_TO = 3       # one whisper can go to so many people
-NAJWA_REV = 29   # rev 29: no reactions; rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 30   # rev 30: «@name، شما یک نجوا از طرف … دریافت کردید»; rev 29: no reactions; rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 APP = {}
 _S = {"http": None, "inline": None}
@@ -740,7 +740,7 @@ async def on_inline(q):
     for ppl, ph in zip(uniq, photos):
         n = len(ppl)
         wid = _draft(u, ppl, text, mode, (pend or {}).get("cid") if helper and ppl[0]["to"] == helper[0]["to"] else 0)
-        w0 = {"id": wid, "to_id": ppl[0]["to"], "to_name": ppl[0]["to_name"], "to_user": ppl[0]["to_user"], "from_id": u.id, "mode": mode, "seen_ts": 0}
+        w0 = {"id": wid, "to_id": ppl[0]["to"], "to_name": ppl[0]["to_name"], "to_user": ppl[0]["to_user"], "from_id": u.id, "from_name": _plain(u), "mode": mode, "seen_ts": 0}
         if n > 1:
             w0.update(many=1, tos=[{"uid": x["to"], "name": x["to_name"], "username": x["to_user"], "seen_ts": 0, "react": ""} for x in ppl])
         desc = {"": RL + "%d نفر" % n if n > 1 else "@" + ppl[0]["to_user"] if ppl[0]["to_user"] and not ppl[0]["to_name"].startswith("@") else None,
@@ -1012,11 +1012,15 @@ def kb_party(w):
     return {"inline_keyboard": [kb_whisper(w["id"], False)["inline_keyboard"][0], kb[0][:2]]}
 
 
+def _first_line(w, whom):
+    """the receiver stands first: the tag notifies them, and everybody sees who «شما» is"""
+    return "%s💬 %s، شما یک نجوا از طرف <b>%s</b> دریافت کردید" % (RL, whom, _iso(_h(w.get("from_name") or "یک دوست")))
+
+
 def render_party(w):
     tos, mode, fid = _tos(w), w.get("mode") or "", w.get("from_id", 0)
     n, k = len(tos), sum(1 for t in tos if t["seen_ts"])
-    icon = {"once": ("once", "🔥"), "hour": ("timer", "⏳")}.get(mode) or (("opened", "🔓") if k == n else ("sealed", "🔒"))
-    lines = ["%s%s نجوا برای %s جان" % (RL, _zzt(icon[0], icon[1], fid), _join(_iso(_who(t["uid"], t["name"], t["username"])) for t in tos))]
+    lines = [_first_line(w, _join(_iso(_who(t["uid"], t["name"], t["username"])) for t in tos))]
     who = _join(_iso(_h(t["name"])) for t in tos if t["seen_ts"])
     if w.get("expired"):
         lines.append("%s⏳ وقت این نجوا تمام شد و پاک شد" % RL)
@@ -1057,8 +1061,7 @@ def render(w):
     if w.get("many"):
         return render_party(w)
     mode, fid = w.get("mode") or "", w.get("from_id", 0)
-    icon = {"once": ("once", "🔥"), "hour": ("timer", "⏳")}.get(mode) or (("opened", "🔓") if w.get("seen_ts") else ("sealed", "🔒"))
-    lines = ["%s%s نجوا برای %s جان" % (RL, _zzt(icon[0], icon[1], fid), _who(w["to_id"], w["to_name"], w.get("to_user")))]
+    lines = [_first_line(w, _iso(_who(w["to_id"], w["to_name"], w.get("to_user"))))]
     if w.get("expired"):
         lines.append("%s⏳ وقت این نجوا تمام شد و پاک شد" % RL)
     elif mode == "once" and w.get("seen_ts"):
