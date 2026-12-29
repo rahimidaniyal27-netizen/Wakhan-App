@@ -40,7 +40,7 @@ HELP = ("{rl}{e_z} <b>زمزمه</b> — نجوای مخفی در هر گروپ\
         "{rl}<b>روش 1:</b> در هر گروپ بنویس <code>@{me}</code> بعد <code>@یوزرنیم</code> یا آیدی عددی طرف، و متن نجوا.\n"
         "{rl}<b>روش 2:</b> در گروپ‌هایی که @{guard} دارند: روی پیام کسی ریپلای بزن و بنویس «نجوا».\n"
         "{rl}👥 <b>تا 3 نفر:</b> 2 یا 3 آیدی را کنار هم بنویس: <code>@{me} @نفر1 @نفر2 @نفر3 متن</code>\n"
-        "{rl}💡 آدم‌هایی که قبلاً برایشان نجوا دادی، دفعهٔ بعد خودشان در فهرست می‌آیند.\n\n"
+        "{rl}💡 آدم‌هایی که قبلاً برایشان نجوا دادی، دفعهٔ بعد خودشان در فهرست می‌آیند. برای حذف کسی، «فهرست نجوای من» را بزن.\n\n"
         "{rl}{e_s} فقط گیرنده متن را می‌بیند.\n"
         "{rl}{e_o} وقتی خواند، زیر نجوا «خوانده شد» می‌آید.\n"
         "{rl}{e_n} اگر کسی فضولی کند، فقط تو و گیرنده می‌فهمید.\n"
@@ -91,9 +91,13 @@ async def main():
 
     @r.message(CommandStart(), F.chat.type == "private")
     async def _start(m):
+        if (m.text or "").split(maxsplit=1)[1:] == ["edit"]:      # from the line above the list: «حذف کسی از فهرست نجوا»
+            text, kb = N.edit_view(m.from_user)
+            return await m.answer(text, parse_mode="HTML", reply_markup=KM.model_validate(kb))
         kb = KM.model_validate({"inline_keyboard": [
             [N.zz_icon({"text": "✍️ امتحان کن", "switch_inline_query_chosen_chat": {
                 "query": "", "allow_group_chats": True, "allow_user_chats": True}, "style": "success"})],
+            [{"text": "فهرست نجوای من", "callback_data": "nj:~l", "style": "primary"}],
             [N.zz_icon({"text": "📥 افزودن به گروپ", "url": "https://t.me/%s?startgroup=zz" % me.username, "style": "primary"}),
              {"text": "🛡 ربات محافظ", "url": "https://t.me/%s" % GUARD}]]})
         txt = HELP.format(rl=N.RL, me=me.username, guard=GUARD, e_z=N.zz_emoji("zemzema", "🤫"), e_s=N.zz_emoji("sealed", "🔒"),

@@ -18,7 +18,7 @@ import aiohttp
 
 RL = "\u200f"
 MAX_TO = 3       # one whisper can go to so many people
-NAJWA_REV = 31   # rev 31: «شما @name، یک نجوا از طرف … دریافت کردید 💬»; rev 29: no reactions; rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
+NAJWA_REV = 32   # rev 32: people can be taken out of the own list; rev 31: «شما @name، یک نجوا از طرف … دریافت کردید 💬»; rev 29: no reactions; rev 28: one whisper for up to three people; rev 27: one-time / one-hour whispers, reactions; whispers stay the sender's own message ("name via @bot")
 MAX_LEN = 190
 APP = {}
 _S = {"http": None, "inline": None}
@@ -132,6 +132,7 @@ def _tables():
                   " seen_ts INTEGER DEFAULT 0, react TEXT DEFAULT '', PRIMARY KEY(wid, n))")
         c.execute("CREATE INDEX IF NOT EXISTS najwa_to_uid ON najwa_to(uid)")
         c.execute("DELETE FROM najwa_to WHERE wid NOT IN (SELECT id FROM najwa)")
+        c.execute("CREATE TABLE IF NOT EXISTS najwa_hide(uid INTEGER, k TEXT, ts INTEGER, PRIMARY KEY(uid, k))")
         c.execute("CREATE TABLE IF NOT EXISTS najwa_face(uid INTEGER PRIMARY KEY, ask INTEGER DEFAULT 0, done INTEGER DEFAULT 0, pid INTEGER DEFAULT 0)")
     try:      # pictures (numbers from 10^15 on) are made again when they are needed
         for f in os.listdir(APP["updir"]) if APP.get("updir") else ():
@@ -273,7 +274,24 @@ def _fresh(ppl):
     return ppl
 
 
-def _recent(uid):
+def _keys(ppl):
+    """under which names a person (or a group of people) is taken out of the list"""
+    if len(ppl) > 1:
+        return ["+" + "+".join(sorted(str(x["to"] or x["to_user"].lower()) for x in ppl))]
+    x = ppl[0]
+    return ([str(x["to"])] if x["to"] else []) + (["@" + x["to_user"].lower()] if x["to_user"] else [])
+
+
+def _hide(uid, ppl, on=True):
+    with _db() as c:
+        for k in _keys(ppl):
+            if on:
+                c.execute("insert or replace into najwa_hide(uid,k,ts) values(?,?,?)", (uid, k, int(time.time())))
+            else:
+                c.execute("delete from najwa_hide where uid=? and k=?", (uid, k))
+
+
+def _recent(uid, uname=""):
     """the people of this person, by their own last step (whispered to them or read their whisper), the newest first.
     An unread whisper stands in the second place. At most one group of several people"""
     ev, unread = [], []
@@ -295,10 +313,11 @@ def _recent(uid):
             i, un = now_named(r["to_id"], r["to_user"], r["to_hint"])
             ev.append((r["t"], one(i, r["to_name"], un)))
         for r in c.execute("select from_id, from_name, from_user, max(s) t, min(s) o, max(ts) ts from (select from_id, from_name, from_user, seen_ts s, ts from najwa"
-                           " where to_id=? and many=0 and (sent<>0 or seen_ts>0) union all select n.from_id, n.from_name, n.from_user, t.seen_ts, n.ts from najwa n"
-                           " join najwa_to t on t.wid=n.id where t.uid=? and (n.sent<>0 or t.seen_ts>0)) group by from_id order by ts desc limit 20", (uid, uid)):
+                           " where (to_id=? or (to_id=0 and to_user<>'' and lower(to_user)=?)) and from_id<>? and many=0 and (sent<>0 or seen_ts>0) union all select n.from_id, n.from_name, n.from_user, t.seen_ts, n.ts from najwa n"
+                           " join najwa_to t on t.wid=n.id where (t.uid=? or (t.uid=0 and t.username<>'' and lower(t.username)=?)) and (n.sent<>0 or t.seen_ts>0)) group by from_id order by ts desc limit 20",
+                           (uid, uname.lower(), uid, uid, uname.lower())):
             if r["o"] == 0 and r["ts"] > time.time() - 7 * 86400:
-                unread.append(one(r["from_id"], r["from_name"], r["from_user"]))
+                unread.append((r["ts"], one(r["from_id"], r["from_name"], r["from_user"])))
             if r["t"]:
                 ev.append((r["t"], one(r["from_id"], r["from_name"], r["from_user"])))
         for r in c.execute("select pid, name, username, ts from najwa_people where uid=? order by ts desc limit 20", (uid,)):
@@ -312,8 +331,85 @@ def _recent(uid):
                 ppl.insert(0, {"to": w["from_id"], "to_name": w["from_name"], "to_user": w.get("from_user") or ""})
             if len(ppl) > 1:
                 ev.append((w["step"] + 0.5, ppl))
+    with _db() as c:
+        hid = {r["k"]: r["ts"] for r in c.execute("select k, ts from najwa_hide where uid=?", (uid,))}
+    if hid:      # taken out: gone until the next whisper between the two; a group goes with each of its people
+        gone = lambda t, ppl: any(hid.get(k, -1) >= int(t) for k in _keys(ppl) + [k for x in ppl for k in _keys([x])])
+        ev = [(t, p) for t, p in ev if not gone(t, p)]
+        unread = [(t, p) for t, p in unread if not gone(t, p)]
     out = [p for _, p in sorted(ev, key=lambda e: -e[0])]
-    return out[:1] + unread + out[1:]
+    return out[:1] + [p for _, p in unread] + out[1:]
+
+
+def _cards(u, first=()):
+    """the list of this person: everybody and every group once"""
+    uniq = []
+    for ppl in list(first) + _recent(u.id, u.username or ""):
+        ppl = _uniq(_fresh(_uniq(ppl, u)), u, keep=True)[:MAX_TO]
+        if ppl and not any(len(ppl) == len(x) and all(any(_same(i, j) for j in x) for i in ppl) for x in uniq):
+            uniq.append(ppl)
+    return uniq
+
+
+# ---------------- «فهرست نجوای من»: in the private chat with the whisper bot ----------------
+def _eid(ppl):
+    return hashlib.sha1(_keys(ppl)[0].encode()).hexdigest()[:12]
+
+
+def _title(ppl):
+    return _join(_iso(x["to_name"][:16] if len(ppl) > 1 else x["to_name"]) for x in ppl)
+
+
+LAST_OUT = {}     # uid -> the one taken out last
+
+
+def edit_view(u, done=""):
+    """text and buttons of the own list: a tap on a name takes it out"""
+    cards = _cards(u)[:20]
+    text = "%s<b>فهرست نجوای من</b>\n%s%s" % (RL, RL, "روی هر نام بزن تا از فهرست حذف شود." if cards else "فهرستت خالی است.")
+    if done:
+        text += "\n\n%s%s" % (RL, done)
+    rows, row = [], []
+    for ppl in cards:
+        b = {"text": "✕ " + _title(ppl), "callback_data": "nj:~e" + _eid(ppl), "style": "primary"}
+        if len(ppl) > 1:
+            rows.append([b])
+            continue
+        row.append(b)
+        if len(row) == 2:
+            rows.append(row[::-1]); row = []
+    if row:
+        rows.append(row)
+    if done and LAST_OUT.get(u.id):
+        rows.append([{"text": "↩️ برگرداندن", "callback_data": "nj:~z", "style": "success"}])
+    rows.append([{"text": "برگشت و نوشتن نجوا", "switch_inline_query": "", "style": "success"}])
+    return text, {"inline_keyboard": rows}
+
+
+async def on_edit(q):
+    """l = show the list, e = take one out, z = bring the last one back"""
+    from aiogram.types import InlineKeyboardMarkup as KM
+    u, act, done = q.from_user, q.data[4], ""
+    if act == "e":
+        hit = next((p for p in _cards(u)[:20] if _eid(p) == q.data[5:]), None)
+        if hit:
+            _hide(u.id, hit)
+            LAST_OUT[u.id] = hit
+            done = "✓ <b>%s</b> از فهرست حذف شد" % _h(_title(hit))
+    elif act == "z":
+        hit = LAST_OUT.pop(u.id, None)
+        if hit:
+            _hide(u.id, hit, False)
+            done = "<b>%s</b> برگشت" % _h(_title(hit))
+    await q.answer()
+    if not q.message:
+        return
+    text, kb = edit_view(u, done)
+    try:
+        await q.bot.edit_message_text(text, chat_id=q.message.chat.id, message_id=q.message.message_id, parse_mode="HTML", reply_markup=KM.model_validate(kb))
+    except Exception as e:
+        if "not modified" not in str(e):
+            _log("list edit: %s" % type(e).__name__)
 
 
 def helper_view(p, zz):
@@ -717,12 +813,10 @@ async def on_inline(q):
     many = len(typed) > MAX_TO
     pend = _pend_get(u.id)
     helper = _uniq(_pend_list(pend), u)
-    uniq = []        # every person and every group once; named in the text, chosen in the helper, then the last ones
-    for ppl in [typed, helper] + _recent(u.id):
-        ppl = _uniq(_fresh(_uniq(ppl, u)), u, keep=True)[:MAX_TO]
-        if ppl and not any(len(ppl) == len(x) and all(any(_same(i, j) for j in x) for i in ppl) for x in uniq):
-            uniq.append(ppl)
+    uniq = _cards(u, [typed, helper])        # named in the text, chosen in the helper, then the last ones
     uniq = uniq[:8]
+    if not many and not text and not typed and not helper and uniq and APP.get("is_zz"):      # nothing written yet: the way to the own list
+        return await q.answer([], cache_time=0, is_personal=True, button=InlineQueryResultsButton(text="✕ حذف کسی از فهرست نجوا", start_parameter="edit"))
     if many or not text or len(text) > MAX_LEN or not uniq:
         if many:
             msg = "⚠️ یک نجوا برای حداکثر %d نفر" % MAX_TO
@@ -763,12 +857,12 @@ async def on_inline(q):
 
 
 # ---------------- 3. the whisper lands in the group ----------------
-def _remember(uid, pid, name, username):
+def _remember(uid, pid, name, username, ts=0):
     if not pid:
         return
     with _db() as c:
         c.execute("insert or replace into najwa_people(uid,pid,name,username,ts) values(?,?,?,?,?)",
-                  (uid, pid, name, username or "", int(time.time())))
+                  (uid, pid, name, username or "", int(ts or time.time())))
         c.execute("delete from najwa_people where uid=? and pid not in"
                   " (select pid from najwa_people where uid=? order by ts desc limit 20)", (uid, uid))
 
@@ -1181,7 +1275,7 @@ async def on_party(q, w, act):
                         c.execute("delete from najwa_nosy where wid=?", (wid,))
                     else:
                         c.execute("update najwa set seen_ts=? where id=?", (now, wid))
-            _remember(w["from_id"], u.id, name, u.username)
+            _remember(w["from_id"], u.id, name, u.username, w["ts"])
             await _redraw(q, w)
         return
     if u.id == w["from_id"]:
@@ -1198,6 +1292,8 @@ async def on_party(q, w, act):
 async def on_callback(q):
     bot, u = q.bot, q.from_user
     act, wid = q.data[4], q.data[5:]
+    if act in ("l", "e", "z"):
+        return await on_edit(q)
     if act == "r":
         wid = q.data[6:]
     w = _get(wid)
@@ -1232,7 +1328,7 @@ async def on_callback(q):
             w["seen_ts"], w["to_id"], w["to_user"] = int(time.time()), u.id, u.username or w.get("to_user") or ""
             with _db() as c:
                 c.execute("update najwa set seen_ts=?, to_id=?, to_user=? where id=?", (w["seen_ts"], u.id, w["to_user"], wid))
-            _remember(w["from_id"], u.id, w["to_name"] if w["to_name"] and not w["to_name"].startswith("@") else _plain(u), u.username)
+            _remember(w["from_id"], u.id, w["to_name"] if w["to_name"] and not w["to_name"].startswith("@") else _plain(u), u.username, w["ts"])
             await _redraw(q, w)
         return
     if is_from:   # the sender can read their own whisper again
