@@ -466,10 +466,36 @@ input[type=checkbox]:checked{background:var(--red)!important;border-color:var(--
 html.inr .toast{top:calc(72px + var(--fst))}
 .gfr u{border-color:rgba(255,255,255,.14);border-top-color:#E23D4D}
 @media (max-width:350px){:root{--px:12px}.top{padding-inline:14px}.tls,.tp3{gap:8px}.hr .ht b{font-size:19px}.drg{width:80px;height:80px}.drg img{width:76px;height:76px}.top h1{font-size:19px}}
+/* ---- rev 37: the list of groups, the pages of a group in the red band, live lists ---- */
+.gnav{display:none;gap:3px;padding:4px;border-radius:16px;background:rgba(60,10,30,.24);margin-top:10px}.gnav.on{display:flex}
+.gnav span{flex:1;min-width:0;text-align:center;font-weight:700;font-size:12.5px;line-height:34px;height:34px;border-radius:12px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.gnav span.on{background:#fff;color:var(--red2)}
+.hgs[role=button] .av{border-radius:50%}.hgs .av img{border-radius:inherit}
+.wt{position:relative;background:#fff;border-radius:22px;box-shadow:var(--sh);padding:10px;margin-bottom:10px}
+.wt .wh{display:flex;justify-content:space-between;align-items:center;padding:0 6px 8px}.wt .wh b{font-size:14.5px}.wt .wh small{color:var(--mut);font-size:11.5px}
+.wt .wc{display:flex;gap:7px}.wt .wc div{flex:1;min-width:0;border-radius:16px;padding:8px 4px 7px;text-align:center;cursor:pointer}.wt .wc div:active{opacity:.65}
+.wt .wc b{display:block;font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums}.wt .wc small{display:block;font-weight:700;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wt .wc .ok{background:#E4F8F4;color:var(--okt)}.wt .wc .w{background:#FFF1CF;color:var(--wat)}.wt .wc .bad{background:#FFE6E3;color:var(--red2)}.wt .wc .z{opacity:.5;pointer-events:none}
+.wt .calm{min-height:44px;padding:0 6px}
+.gc{display:flex;align-items:center;gap:8px;background:#fff;border-radius:20px;box-shadow:var(--sh);padding:9px 11px;margin-bottom:9px}
+.gc .gm{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}.gc .gm:active{opacity:.65}.gc .av{width:44px;height:44px;font-size:17px;flex:none}
+.gc .tx{flex:1;min-width:0}.gc .tx b{display:block;font-size:14.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc .tx small{display:flex;align-items:center;gap:6px;margin-top:2px;min-width:0}.gc .tx small i{font-style:normal;color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gc .pill{flex:none}
+.qb{width:38px;height:38px;flex:none;border-radius:13px;background:#FBEDEA;color:#5E4B64;display:grid;place-items:center;cursor:pointer}.qb:active{opacity:.65}.qb svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.addg{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:16px;border:1.5px dashed #E3A9B4;color:var(--red2);font-weight:700;font-size:13.5px;cursor:pointer;margin-bottom:12px}.addg:active{opacity:.65}.addg svg{width:18px;height:18px}
+.tl2.qt{border:2px solid transparent;padding:7px 4px 6px}.tl2.qt.on{border-color:var(--ok)}.tl2.qt.on small{color:var(--okt);font-weight:700}
+.h2 i.lv{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;background:#E4F8F4;color:var(--okt);font-weight:700;font-size:11.5px}.h2 i.lv u{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:lvp 1.6s ease-in-out infinite}
+@keyframes lvp{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.h2 i.lv u{animation:none}}
+.bt.sm{flex:none;padding:6px 13px;font-size:12.5px;border-radius:12px}
+.ls.sw .rw{min-height:46px;padding:5px 2px}.ls .rw .tg{flex:none}
+.rw .av img,.mcd .av img,.tp3 .av img,.qc .av img{border-radius:inherit}
+.stp2{display:flex;gap:12px;padding:8px 0}.stp2 em{width:28px;height:28px;flex:none;border-radius:50%;background:#FFE6E3;color:var(--red2);font-style:normal;font-weight:700;font-size:14px;display:grid;place-items:center}.stp2 b{display:block;font-size:13.5px;line-height:1.5}.stp2 small{display:block;color:var(--mut);font-size:12px;line-height:1.6}
+.sheet .sr .av{width:38px;height:38px;font-size:15px;flex:none}.sheet .ls{box-shadow:none;margin-bottom:10px}
 </style></head><body>
-<div class="top" id="top"><div class="hrow"><div class="hd2" id="hd2"><div class="htx"><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><span id="hpill"></span><div class="meb" id="meb"></div><div class="lg" id="lg"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" role="button" aria-label="back" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div></div></div></div>
+<div class="top" id="top"><div class="hrow"><div class="hd2" id="hd2"><div class="htx"><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><span id="hpill"></span><div class="meb" id="meb"></div><div class="lg" id="lg"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" role="button" aria-label="back" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div></div></div><div class="gnav" id="gnav" role="tablist"></div></div>
 <div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
+<div class="scr" id="s-gsum"></div>
 <div class="scr" id="s-group"></div>
+<div class="scr" id="s-adm"></div>
 <div class="scr" id="s-mem"></div>
 <div class="scr" id="s-more"></div>
 <div class="scr" id="s-staff"></div>
@@ -480,11 +506,11 @@ html.inr .toast{top:calc(72px + var(--fst))}
 <i id="fsp"></i><div id="stk"><b></b></div><div class="room" id="room"></div><div class="pcov" id="pcov"></div><input type="file" id="pfile" accept="image/*" style="display:none">
 <div class="dock"><div class="pbar" id="pbar"></div>
 <div class="tab" role="tablist">
- <div id="t-home" class="on" role="tab" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 00-1-1h-4a1 1 0 00-1 1v8"/><path d="M3 10a2 2 0 01.7-1.5l7-6a2 2 0 012.6 0l7 6A2 2 0 0121 10v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span>خانه</span></div>
- <div id="t-group" role="tab" onclick="go('group')"><svg class="i" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 01-.6 0C7.500 20.500 4 18 4 13V6a1 1 0 011-1c2 0 4.500-1.200 6.200-2.700a1.200 1.200 0 011.600 0C14.500 3.800 17 5 19 5a1 1 0 011 1z"/></svg><span>محافظت</span></div>
- <div id="t-mem" role="tab" onclick="go('mem')"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.900M16 3.100a4 4 0 010 7.800"/></svg><span>اعضا</span></div>
+ <div id="t-home" class="on" role="tab" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.900M16 3.100a4 4 0 010 7.800"/></svg><span>گروپ‌ها</span></div>
+ <div id="t-pc" role="tab" onclick="go('pc')"><svg class="i" viewBox="0 0 24 24"><path d="M7.900 20A9 9 0 104 16.100L2 22z"/></svg><span>چت‌ها</span></div>
  <div id="t-games" role="tab" onclick="go('games')"><svg class="i" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.300 5H6.700a4 4 0 00-4 3.600C2.600 9.400 2 14.500 2 16a3 3 0 003 3c1 0 1.500-.5 2-1l1.400-1.400a2 2 0 011.400-.6h4.400a2 2 0 011.400.6L17 18c.5.5 1 1 2 1a3 3 0 003-3c0-1.500-.6-6.600-.7-7.300A4 4 0 0017.300 5z"/></svg><span>بازی</span></div>
- <div id="t-more" role="tab" onclick="go('more')"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.500"/><rect x="14" y="3" width="7" height="7" rx="1.500"/><rect x="14" y="14" width="7" height="7" rx="1.500"/><rect x="3" y="14" width="7" height="7" rx="1.500"/></svg><span>بیشتر</span></div>
+ <div id="t-staff" role="tab" style="display:none" onclick="go('staff')"><svg class="i" viewBox="0 0 24 24"><path d="M20 13c0 5-3.500 7.500-7.700 9a1 1 0 01-.6 0C7.500 20.500 4 18 4 13V6a1 1 0 011-1c2 0 4.500-1.200 6.200-2.700a1.200 1.200 0 011.600 0C14.500 3.800 17 5 19 5a1 1 0 011 1z"/><path d="M9 12l2 2 4-4"/></svg><span>ستاد</span></div>
+ <div id="t-me" role="tab" onclick="go('me')"><svg class="i" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 00-4-4H9a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>من</span></div>
 </div>
 </div>
 <div class="shade" id="shade" onclick="closeSheet()"></div><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
@@ -548,7 +574,7 @@ async function api(path, body, stop) {
   return r.json();
 }
 function T(k, kw) { let s = (UI && UI[k]) || k; if (kw) for (const x in kw) s = s.replace("{" + x + "}", kw[x]); return s; }
-const MEV = 34;      /* the shape of the saved first screen: a newer page never draws an older one */
+const MEV = 37;      /* the shape of the saved first screen: a newer page never draws an older one */
 async function loadMe() {
   const K = "wk_me_" + UID0, old = UID0 ? LS.get(K) : null; let shown = false;
   if (old && old.v === MEV && old.me && startParam() === "") { ME = old.me; UI = ME.ui; LANG = ME.lang || "fa"; langUi(); renderHome(); go("home"); shown = true; }
@@ -1170,7 +1196,7 @@ function actHtml(a) {
 async function loadAct(id) { try { const a = await api("/wk/api/s/profile/" + id); PA[id] = a; if (curTab() === "me" && PG === id && $("pact")) $("pact").innerHTML = actHtml(a); } catch (e) { if ($("pact") && PG === id) $("pact").innerHTML = '<div class="note">' + h(T("err")) + '</div>'; } }
 function pickMe() { groupSheet([["", PF.groups.map(g => Object.assign({}, g, {line: pfLine(g)}))]], PG, "mePick"); }
 function mePick(id) { haptic("medium"); PG = id; LS.set("wk_pg_" + UID0, id); closeSheet(); drawMe(); }
-async function openGuide() { go("home"); if (await ensureHelp()) { const e = $("help-card"); if (e) e.scrollIntoView({block: "start"}); } }
+async function openGuide() { openHelpHome(); }
 /* ---- private chats: the list, and one open chat that lies over the whole page ---- */
 Object.assign(ICONS, {keyb: '<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6.500 10h.01M10.200 10h.01M13.800 10h.01M17.500 10h.01M8 14.300h8"/>', redo: '<path d="M19.500 12a7.500 7.500 0 11-2.300-5.400M19.500 4v4h-4"/>'});
 let PL = null, RM = null, PSTART = "", PLT = 0, SKEW = 0, KB = 0;
@@ -1603,7 +1629,8 @@ function startTab() {
   return q.get("p") === "staff" && ME.staff ? "staff" : q.get("p") === "plan" ? "sub" : q.get("p") === "me" ? "me" : q.get("p") === "games" || q.get("p") === "arena" ? "games" : "home";
 }
 /* ================= rev 34: the light look. Home, protection, members and "more" are pages of ONE group (the one in the red band of the home page). ================= */
-const MAIN = ["home", "group", "mem", "more"], TABOF = {home: "home", group: "group", mem: "mem", games: "games", more: "more", sub: "more", staff: "more", me: "more", pc: "more"};
+const MAIN = ["gsum", "group", "adm", "mem", "more"], TABOF = {home: "home", gsum: "home", group: "home", adm: "home", mem: "home", more: "home", sub: "home", games: "games", staff: "staff", me: "me", pc: "pc"};
+const GNV = [["gsum", "g_sum"], ["group", "protect"], ["adm", "g_adm"], ["mem", "t_mem"], ["more", "t_more"]];
 const fmt = n => Number(n || 0).toLocaleString("en-US");
 const CV = '<svg class="i cv" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>';
 const ART = n => { const v = GV("art"); return v === "0" ? "" : "/wk/gs/art/" + v + "/" + n + ".webp"; };
@@ -1631,15 +1658,21 @@ function fetchAhead() {      /* what is opened most, fetched one after the other
 }
 /* ---- the red band. Not called "head": Telegram for iPhone puts global variables css, head and style into every page ---- */
 function setHead(o) {
-  const g = o.g;
-  $("hd2").innerHTML = g ? '<div class="hgs" role="button" onclick="pickProt()">' + av(g) + '<div class="htx"><h1 id="ttl"><span dir="auto">' + h(g.title) + '</span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></h1><small id="sub">' + h(o.s || "") + '</small></div></div>'
-    : '<div class="htx"><h1 id="ttl">' + h(o.t || "") + '</h1><small id="sub">' + h(o.s || "") + '</small></div>';
+  const g = o.g, tx = '<div class="htx"><h1 id="ttl">' + (g ? '<span dir="auto">' + h(g.title) + '</span>' : h(o.t || "")) + '</h1><small id="sub">' + h(o.s || "") + '</small></div>';
+  $("hd2").innerHTML = g ? '<div class="hgs">' + av(g) + tx + '</div>' : o.me && ME ? '<div class="hgs" role="button" onclick="go(\'me\')">' + avc(ME.name, ME.uid, ME.pic) + tx + '</div>' : tx;
   $("hpill").innerHTML = o.pill || "";
+  const n = $("gnav"), t = curTab(); n.classList.toggle("on", !!o.nav); n.innerHTML = o.nav ? GNV.map(k => '<span role="tab" class="' + (k[0] === t ? "on" : "") + '" onclick="go(\'' + k[0] + '\')">' + h(T(k[1])) + '</span>').join("") : "";
+}
+/* the head of every page of a group: its picture and name, how long the plan lasts, and its five pages */
+function gHead() {
+  const g = G, sub = g.sub || {};
+  setHead({g: g, nav: 1, s: (g.members ? T("h_members", {n: fmt(g.members)}) + " · " : "") + T("role_" + g.role) + (g.can_edit ? "" : " · " + T("no_edit")),
+    pill: '<span class="hp" role="button" onclick="shopFor(CID)"><i class="' + (sub.active ? "ok" : "") + '"></i>' + h(sub.active ? (sub.days != null ? T("h_days_n", {n: sub.days}) : T("sub")) : T(sub.wait ? "sub_wait" : "sub_off")) + '</span>'});
 }
 function headHome() {}
-function showStaffTab() {}
-function meBtn() { const e = $("t-more"); if (e && ME) e.classList.toggle("unr", !!ME.unread); }
-function tabLabels() { const m = {home: T("home"), group: T("protect"), mem: T("t_mem"), games: T("games"), more: T("t_more")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
+function showStaffTab() { $("t-staff").style.display = ME && ME.staff ? "" : "none"; }
+function meBtn() { const e = $("t-pc"); if (e && ME) e.classList.toggle("unr", !!ME.unread); }
+function tabLabels() { const m = {home: T("t_groups"), pc: T("t_chats"), games: T("games"), staff: T("t_staff"), me: T("t_me")}; for (const k in m) $("t-" + k).querySelector("span").textContent = m[k]; }
 /* ---- Telegram's own back button stands where its cross was; a sheet, a chat or a game borrows it and gives it back ---- */
 let BKF = null, BKO = null, BKP = false, RET = "more", SY = 0;
 const HASBB = !!(TG && TG.BackButton && INIT) && (!TG.isVersionAtLeast || TG.isVersionAtLeast("6.1"));
@@ -1649,27 +1682,33 @@ function setBack(on) { BKP = !!on; $("topbtn").classList.toggle("on", BKP && !HA
 function topBtn() {
   const t = curTab(); haptic();
   if (t === "pc") { go(PCB); return; } if (t === "sub" && SH.ord) { SH.ord = null; drawShop(); return; } if (SSUB) { loadStaff(); return; } if (HTOPIC) { closeTopic(); return; } if (SUB) { closeSub(); return; }
-  if (t === "me" || t === "sub" || t === "staff") { go(RET); return; } go("home");
+  if (t === "sub") { go(CID && MAIN.includes(RET) ? RET : "home"); return; } go("home");
 }
-function pickCid() { if (!CID && ME && ME.groups.length) { const last = LS.get("wk_cid_" + UID0); CID = (ME.groups.find(g => g.id === last) || ME.groups[0]).id; } return CID; }
+function pickCid() { return CID; }
 function go(tab) {
   if ($("sheet").classList.contains("on")) closeSheet();
-  pickCid(); const was = curTab(); if (tab === "pc" && was !== "pc") PCB = was;
-  if ((tab === "group" || tab === "mem") && !CID) { toast(T("none")); return; }
+  const was = curTab(); if (tab === "pc" && was !== "pc") PCB = was;
+  if (MAIN.includes(tab) && !CID) tab = "home";
   if (tab === "staff" && !(ME && ME.staff)) return;
   if (tab !== "sub") $("pbar").classList.remove("on");
-  if (!MAIN.includes(tab) && tab !== "games" && (MAIN.includes(was) || was === "games")) RET = was;
+  if (tab === "sub" && was !== "sub") RET = MAIN.includes(was) ? was : "home";
   document.querySelectorAll(".scr").forEach(e => e.classList.remove("on")); document.querySelectorAll(".tab div").forEach(e => e.classList.remove("on"));
-  $("s-" + tab).classList.add("on"); $("t-" + TABOF[tab]).classList.add("on"); meBtn();
-  MAIN.forEach(t => { if (t !== tab) $("s-" + t).innerHTML = ""; });      /* one page of the group at a time: no switch stands twice in the document */
-  HTOPIC = null; SUB = null; if (tab !== "staff") SSUB = null; setHead({t: ""}); setBack(false);
+  $("s-" + tab).classList.add("on"); $("t-" + TABOF[tab]).classList.add("on"); meBtn(); if (ME) showStaffTab();
+  MAIN.concat("home").forEach(t => { if (t !== tab) $("s-" + t).innerHTML = ""; });      /* one page at a time: no switch stands twice in the document */
+  HTOPIC = null; SUB = null; if (tab !== "staff") SSUB = null; setHead({t: ""}); setBack(MAIN.includes(tab));
   if (MAIN.includes(tab)) { if (!G || G.id !== CID) G = (CID && (GC[CID] || savedGroup(CID))) || null; const old = G; loadGroup(); if (old && Date.now() - (GT[CID] || 0) > 15000) freshGroup(CID, old); }
+  if (tab === "home") drawGroups();
   if (tab === "sub") renderSub(); if (tab === "games") renderGames(); if (tab === "staff") loadStaff(); if (tab === "me") renderMe(); if (tab === "pc") renderPc();
   window.scrollTo(0, 0);
 }
-function renderHome() { if (curTab() === "home" && !SUB && !HTOPIC) { pickCid(); if (CID && (!G || G.id !== CID)) G = GC[CID] || savedGroup(CID) || null; const old = G; loadGroup(); if (old && Date.now() - (GT[CID] || 0) > 15000) freshGroup(CID, old); } }
-function openGroup(cid) { CID = cid; G = null; SUB = null; LS.set("wk_cid_" + UID0, cid); go(MAIN.includes(curTab()) ? curTab() : "home"); }
-function protPick(id) { closeSheet(); if (id !== CID) { haptic("medium"); openGroup(id); } }
+function renderHome() { if (curTab() === "home" && !SUB && !HTOPIC) drawGroups(); }
+/* a group whose plan has ended opens on its renewal page; "force" (all settings) goes inside all the same */
+function openGroup(cid, force) {
+  const m = ME.groups.find(g => g.id === cid); closeSheet(); CID = cid; G = null; SUB = null; LS.set("wk_cid_" + UID0, cid);
+  if (m && m.sub && !m.sub.active && !force && ["owner", "developer", "assistant"].includes(m.role)) { shopFor(cid); return; }
+  go("gsum");
+}
+function protPick(id) { closeSheet(); if (id !== CID) { haptic("medium"); openGroup(id, true); } }
 /* the group shown last is kept on the phone: the home page is there at once, the fresh one follows */
 const GKEY = () => "wk_g34_" + UID0;
 function savedGroup(cid) { const o = UID0 ? LS.get(GKEY()) : null; return o && o.g && o.g.id === cid && o.lang === LANG ? o.g : null; }
@@ -1682,27 +1721,27 @@ function fetchGroup(cid) {
 async function freshGroup(cid, old) {
   const n = EDITS; let g; try { g = await fetchGroup(cid); } catch (e) { return; }
   if (CID !== cid || G !== old || n !== EDITS || JSON.stringify(g) === JSON.stringify(old)) return;
-  G = g; const a = document.activeElement; if (!MAIN.includes(curTab()) || curTab() === "mem" || SUB || HTOPIC || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
+  G = g; const a = document.activeElement; if (!MAIN.includes(curTab()) || curTab() === "mem" || curTab() === "adm" || $("sheet").classList.contains("on") || SUB || HTOPIC || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
   const y = scrollY; drawRoot(); scrollTo(0, y);
 }
-const subBox = () => $("s-" + (MAIN.includes(curTab()) ? curTab() : "group"));
+const subBox = () => $("s-" + (MAIN.includes(curTab()) || curTab() === "me" ? curTab() : "gsum"));
 function subHead(title, sub) { if (!BKP) SY = scrollY; setHead({t: title, s: sub || ""}); setBack(true); window.scrollTo(0, 0); }
-function closeSub() { SUB = null; SECK = null; setBack(false); drawRoot(); window.scrollTo(0, SY); }
+function closeSub() { SUB = null; SECK = null; setBack(MAIN.includes(curTab())); drawRoot(); window.scrollTo(0, SY); }
 function backRow() { return ""; }
-function drawRoot() { const t = curTab(); if (t === "home") drawHome(); else if (t === "group") drawProtect(); else if (t === "mem") drawMembers(); else if (t === "more") drawMore(); }
+function drawRoot() { const t = curTab(); if (t === "home") drawGroups(); else if (t === "me") renderMe(); else if (!G) return; else if (t === "gsum") drawSummary(); else if (t === "group") drawProtect(); else if (t === "adm") drawAdmins(); else if (t === "mem") drawMembers(); else if (t === "more") drawMore(); }
 async function loadGroup() {
   const tab = curTab(); if (!MAIN.includes(tab)) return; const box = $("s-" + tab);
-  if (!CID) { G = null; SUB = null; setBack(false); drawRoot(); return; }
+  if (!CID) { go("home"); return; }
   if (!G || G.id !== CID) {
-    setHead({t: tab === "home" ? T("app_name") : T({group: "protect", mem: "t_mem", more: "t_more"}[tab])}); box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; const want = CID;
+    setHead({t: ((ME && ME.groups.find(z => z.id === CID)) || {}).title || T("app_name")}); box.innerHTML = '<div class="center">' + h(T("loading")) + '</div>'; const want = CID;
     try { const g = await fetchGroup(want); if (want !== CID) return; G = g; }
     catch (e) { if (want !== CID) return; box.innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + ' <br><br><span class="btn3" onclick="G=null;loadGroup()">' + h(T("retry")) + '</span></div>'; return; }
     if (curTab() !== tab) return;
   }
   const want = PENDING_SEC; PENDING_SEC = null; const ps = PENDING_SUB; PENDING_SUB = null;
   if (want && want !== "quick" && G.sections.some(s => s.key === want)) { openSection(want, want === SECK ? SECF : null); return; }
-  if (ps === "stats") { openStats(); return; } if (ps === "backup") { openBackup(); return; } if (ps === "queue") { openQueue(); return; }
-  SUB = null; setBack(false); drawRoot();
+  if (ps === "stats") { openStats(); return; } if (ps === "backup") { openBackup(); return; } if (ps === "queue") { const k = PQK; PQK = ""; openQueue(k); return; }
+  SUB = null; setBack(true); drawRoot();
 }
 /* ---- the three levels: from free to strict (the bot's "calm" is the strictest one) ---- */
 const LVN = {open: "lv_open", normal: "lv_normal", calm: "lv_calm"}, LVO = ["open", "normal", "calm"], lvo = p => p.opts.slice().sort((a, b) => LVO.indexOf(a[0]) - LVO.indexOf(b[0]));
@@ -1722,27 +1761,28 @@ const chatRow = () => rw(pic("chat"), h(T("pf_chats")), "", (ME.unread ? '<span 
 const QK = [["joins", "q_joins", "welcome", "q_k_joins"], ["reports", "q_reports", "report", "q_k_reports"], ["vision", "q_vision", "antiporn", "q_k_vision"], ["cases", "q_cases", "alert", "q_k_cases"]];
 const lockItem = () => { if (!G) return null; for (const s of G.sections) for (const it of s.items) if (it.t === "L") return it; return null; };
 function levelSeg(cls) { const p = modelOf("preset"); if (!p || !p.opts) return ""; return '<div class="seg" id="k-preset"' + (G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"') + '>' + lvo(p).map(o => '<span class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)">' + h(o[1]) + '</span>').join("") + '</div>'; }
-function drawHome() {
-  const box = $("s-home");
-  if (!ME || !ME.groups.length || !G) {
-    setHead({t: T("app_name"), s: ME ? T("hello", {n: ME.name, g: 0}) : ""});
-    box.innerHTML = '<div class="hr"><div class="hx"><div class="ht"><b style="margin-top:0">' + h(T("my_groups")) + '</b><p>' + h(T("none")) + '</p></div><div class="drg">' + pic("dragon0", "shield") + '</div></div><div class="bts c1" style="margin:12px 0 0"><span class="bt s" onclick="addGroup()">' + h(T("sh_new")) + '</span></div></div>'; return;
-  }
-  const g = G, t = g.today, q = g.queue || {}, sub = g.sub || {}, bad = (g.health && g.health.bad) || 0, caught = (t.removed || 0) + (t.tabchi || 0);
-  setHead({g: g, s: (g.members ? T("h_members", {n: fmt(g.members)}) + " · " : "") + T("role_" + g.role),
-        pill: '<span class="hp" role="button" onclick="shopFor(CID)"><i class="' + (sub.active ? "ok" : "") + '"></i>' + h(sub.active ? (sub.days != null ? T("h_sub_d", {n: sub.days}) : T("sub")) : T(sub.wait ? "sub_wait" : "sub_off")) + '</span>'});
+let PQK = "";
+const qOn = k => { const m = modelOf(k); return !!m && (k.startsWith("locks.") ? m.v !== "free" : !!m.v); };
+async function quickT(k, el, tile) {
+  const m = modelOf(k); if (!m) return; if (!G.can_edit) { toast(T("no_edit")); return; } const on = qOn(k); el.classList.toggle("on", !on);
+  await setv(k, k.startsWith("locks.") ? (on ? "free" : "delete") : (on ? 0 : 1), null); el.classList.toggle("on", qOn(k));
+  if (tile) { const sm = el.querySelector("small"); if (sm) sm.textContent = T(qOn(k) ? "mo_on" : "mo_off"); }
+}
+const QKS = [["raid", "shield"], ["night", "night"], ["locks.link", "link"]];
+function drawSummary() {
+  const box = $("s-gsum"), g = G, t = g.today, q = g.queue || {}, sub = g.sub || {}, bad = (g.health && g.health.bad) || 0, caught = (t.removed || 0) + (t.tabchi || 0);
+  gHead();
   const state = !sub.active ? ["b", "sub_off", "h_off"] : bad ? ["w", "h_care", "h_check"] : ["", "h_awake", "h_safe"];
   let x = '<section class="hr"><div class="hx"><div class="ht"><span class="stt ' + state[0] + '"><i></i>' + h(T(state[1])) + '</span><b>' + h(T(state[2])) + '</b><p>' + h(T("h_today", {n: fmt(caught)})) + '</p></div><div class="drg">' + (ART("dragon") ? '<img src="' + ART("dragon") + '" alt="" decoding="async" onerror="artBad(this,\'shield\')">' : pic("dragon", "shield")) + '</div></div>' +
     '<div class="lvs"><small>' + h(T("h_level")) + '</small>' + levelSeg() + '</div></section>';
+  const qk = QKS.filter(k => modelOf(k[0]));
+  if (qk.length) x += '<div class="h2">' + h(T("g_quick")) + '</div><div class="tls">' + qk.map(k => '<div class="tl2 qt' + (qOn(k[0]) ? " on" : "") + '" role="button" onclick="quickT(\'' + k[0] + '\',this,1)">' + pic(k[1]) + '<b>' + h(modelOf(k[0]).label) + '</b><small>' + h(T(qOn(k[0]) ? "mo_on" : "mo_off")) + '</small></div>').join("") + '</div>';
   const rows = QK.filter(k => q[k[0]]).map(k => rw(pic(k[2]), h(T(k[1])), h(T("h_wait_n", {n: q[k[0]]})), '<span class="bg">' + q[k[0]] + '</span>' + CV, "openQueue('" + k[0] + "')"));
   if (bad) rows.push(rw(pic("alert"), h(T("health")), h(T("health_bad", {n: bad})), '<span class="bg">' + bad + '</span>' + CV, "openHealth()"));
   x += '<div class="h2">' + h(T("h_wait")) + '</div><div class="ls">' + (rows.length ? rows.join("") : '<div class="calm">' + pic("ok", "ok", "s") + h(T("h_none_wait")) + '</div>') + '</div>';
-  const L = lockItem(), ln = L ? L.locks.filter(l => l.v !== "free").length : 0, sc = modelOf("sched"), tl = (k, ic, t1, t2, tap) => '<div class="tl2" role="button" onclick="' + tap + '">' + pic(ic) + '<b>' + h(t1) + '</b><small>' + h(t2) + '</small></div>';
-  x += '<div class="h2">' + h(T("h_parts")) + '</div><div class="tls">' + tl("p", "shield", T("protect"), T("h_locks_n", {n: ln}), "go('group')") + tl("m", "group", T("t_mem"), g.members ? fmt(g.members) : "", "go('mem')") + tl("g", "game", T("games"), T("h_games_n", {n: GMS.length}), "go('games')") +
-    tl("s", "stats", T("stats30"), T("h_stats_s"), "openStats()") + tl("d", "time", T("h_sched"), T("h_sched_n", {n: sc ? sc.rows.length : 0}), "openSection('join',['sched'])") + tl("b", "premium", T("sub"), sub.active && sub.days != null ? T("h_days_n", {n: sub.days}) : T("sub_off"), "shopFor(CID)") + '</div>';
-  x += '<div class="ls">' + chatRow() + '</div>';
   const d7 = g.days || [], mx = Math.max(1, ...d7.map(d => d.removed)), wk = d7.reduce((a, d) => a + d.removed, 0);
   x += '<div class="wk" role="button" onclick="openStats(7)"><div class="n"><b>' + fmt(wk) + '</b><small>' + h(T("h_week")) + '</small></div><div class="bs">' + d7.map(d => '<i style="height:' + Math.max(4, Math.round(44 * d.removed / mx)) + 'px"></i>').join("") + '</div></div>';
+  x += '<div class="ls">' + rw(pic("stats"), h(T("stats30")), h(T("stats_hint")), CV, "openStats()") + rw(pic("log"), h(T("timeline")), h(T("timeline_hint")), CV, "openTimeline()") + '</div>';
   box.innerHTML = x; if (!PT.open) PT.open = performance.now(); fetchAhead();
 }
 /* ---- protection ---- */
@@ -1750,7 +1790,7 @@ const SHL = [["porn", "antiporn"], ["tabchi", "bot"], ["raid", "shield"], ["capt
 const SECPIC = {porn: "antiporn", hyper: "photo", admins: "crown", join: "welcome", spam: "spam", warn: "warn", modes: "night", xp: "game", replies: "chat", lists: "ban", report: "report", lang: "lang"};
 function drawProtect() {
   const box = $("s-group"), dis = G.can_edit ? "" : ' style="pointer-events:none;opacity:.7"';
-  setHead({t: T("protect"), s: G.title + (G.can_edit ? "" : " · " + T("no_edit"))});
+  gHead();
   const p = modelOf("preset"); let x = "";
   if (p && p.opts) x += '<div class="lv3 c' + p.opts.length + '" id="k-preset"' + dis + '>' + lvo(p).map((o, i) => '<div class="' + (String(o[0]) === String(p.v) ? "on" : "") + '" role="button" onclick="setv(\'preset\', \'' + o[0] + '\', this.parentNode)"><u>' + p.opts.map((z, j) => '<i class="' + (j <= i ? "f" : "") + '"></i>').join("") + '</u><b>' + h(o[1]) + '</b>' + (LVN[o[0]] ? '<small>' + h(T(LVN[o[0]])) + '</small>' : "") + '</div>').join("") + '</div><div class="note" style="padding:6px 4px 0">' + h(T("p_sub")) + (p.v ? "" : " · " + h(T("custom"))) + '</div>';
   const sh = SHL.map(k => [modelOf(k[0]), k[1]]).filter(k => k[0] && k[0].t === "t");
@@ -1806,7 +1846,7 @@ function drawQueue() {
   let x = "";
   if (QF === "joins") {
     const can = Q.joins.filter(j => j.can);
-    for (const j of Q.joins) x += '<div class="qc" id="qj-' + j.uid + '"><div class="r1">' + avc(j.name, j.uid) + '<div class="tx"><b dir="auto">' + h(j.name) + '</b><small>' + (j.username ? '<bdi dir="ltr">@' + h(j.username) + '</bdi>' : h(T("no_user"))) + ' · ' + when(j) + (j.bio ? '<br>' + h(j.bio) : "") + '</small></div></div>' +
+    for (const j of Q.joins) x += '<div class="qc" id="qj-' + j.uid + '"><div class="r1">' + avc(j.name, j.uid, j.pic) + '<div class="tx"><b dir="auto">' + h(j.name) + '</b><small>' + (j.username ? '<bdi dir="ltr">@' + h(j.username) + '</bdi>' : h(T("no_user"))) + ' · ' + when(j) + (j.bio ? '<br>' + h(j.bio) : "") + '</small></div></div>' +
       (j.can ? '<div class="bts r">' + bt("s w2", T("approve"), {kind: "join", uid: j.uid, action: "approve"}, "qj-" + j.uid) + bt("", T("decline"), {kind: "join", uid: j.uid, action: "decline"}, "qj-" + j.uid) + bt("", T("decline_ban"), {kind: "join", uid: j.uid, action: "ban"}, "qj-" + j.uid, 1) + '</div>' : "") + '</div>';
     if (can.length > 1) x += '<div class="bts c1"><span class="bt t" onclick="qAll(this)">' + h(T("q_all", {n: can.length})) + '</span></div>';
   }
@@ -1839,7 +1879,7 @@ async function qAll(el) {
 /* ---- members ---- */
 let PCB = "more", MB = {f: "all", q: "", d: null, rows: [], busy: false, n: 0}, MBT = 0;
 function drawMembers() {
-  setHead({t: T("t_mem"), s: G.title});
+  gHead();
   $("s-mem").innerHTML = '<label class="srch">' + I("search") + '<input id="mbq" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + h(T("m_find")) + '" value="' + h(MB.q) + '" oninput="memType(this.value)"></label><div class="chips sc" id="mbf"></div><div id="mbb">' + (MB.d && MB.cid === CID ? "" : '<div class="note">' + h(T("loading")) + '</div>') + '</div>';
   if (MB.d && MB.cid === CID) paintMembers(); memList(true);
 }
@@ -1854,12 +1894,11 @@ async function memList(reset) {
 const ROLEP = {owner: ["bad", "role_owner"], senior: ["bad", "role_senior"], admin: ["w", "role_admin"]};
 function paintMembers() {
   const d = MB.d; if (!d || !$("mbb")) return;
-  $("sub").textContent = (d.count ? T("m_sub", {n: fmt(d.count), a: d.admins}) + " · " : "") + G.title;
   $("mbf").innerHTML = [["all", T("m_all")], ["admins", T("m_adm") + (d.admins ? " · " + d.admins : "")], ["warned", T("m_warned") + (d.warned ? " · " + d.warned : "")]].map(c => '<span class="chip ' + (MB.f === c[0] ? "on" : "") + '" onclick="memFilter(\'' + c[0] + '\')">' + h(c[1]) + '</span>').join("");
   let x = "";
   if (MB.f === "all" && !MB.q && d.top && d.top.length) x += '<div class="h2">' + h(T("m_top")) + '</div><div class="tp3">' + d.top.map((t, i) => '<div role="button" onclick="openMember(' + t.uid + ')"><em>' + (i + 1) + '</em>' + avc(t.name, t.uid, t.pic) + '<b dir="auto">' + h(t.name) + '</b><small>' + h(T("m_msgs", {n: fmt(t.n)})) + '</small></div>').join("") + '</div>';
   x += '<div class="h2">' + h(MB.f === "all" ? T("m_recent") : MB.f === "admins" ? T("m_adm") : T("m_warned")) + '</div>';
-  x += MB.rows.length ? '<div class="ls">' + MB.rows.map(m => { const r = ROLEP[m.role]; return rw(avc(m.name, m.uid), '<span dir="auto">' + h(m.name) + '</span>', h(T("m_line", {n: fmt(m.m7), w: m.warns, m: d.warn_max})), (r ? '<span class="pill ' + r[0] + '">' + h(T(r[1])) + '</span>' : m.vip ? '<span class="pill ok">' + h(T("m_vip")) + '</span>' : m.warns ? '<span class="pill w">' + h(T("m_warned")) + '</span>' : "") + CV, "openMember(" + m.uid + ")"); }).join("") + '</div>' : MB.wait ? '<div class="note">' + h(T("loading")) + '</div>' : '<div class="emp">' + pic("search") + h(T("pc_nobody")) + '</div>';
+  x += MB.rows.length ? '<div class="ls">' + MB.rows.map(m => { const r = ROLEP[m.role]; return rw(avc(m.name, m.uid, m.pic), '<span dir="auto">' + h(m.name) + '</span>', h(T("m_line", {n: fmt(m.m7), w: m.warns, m: d.warn_max})), (r ? '<span class="pill ' + r[0] + '">' + h(T(r[1])) + '</span>' : m.vip ? '<span class="pill ok">' + h(T("m_vip")) + '</span>' : m.warns ? '<span class="pill w">' + h(T("m_warned")) + '</span>' : "") + CV, "openMember(" + m.uid + ")"); }).join("") + '</div>' : MB.wait ? '<div class="note">' + h(T("loading")) + '</div>' : '<div class="emp">' + pic("search") + h(T("pc_nobody")) + '</div>';
   if (d.more && !MB.wait) x += '<div class="bts c1"><span class="bt" onclick="this.classList.add(\'busy\');memList(false)">' + h(T("m_more")) + '</span></div>';
   $("mbb").innerHTML = x;
 }
@@ -1935,27 +1974,18 @@ function drawStats(r) {
 }
 /* ---- more ---- */
 function drawMore() {
-  setHead({t: T("t_more"), s: G ? G.title : T("mo_sub")});
-  let x = '<div class="ls">' + rw(avc(ME.name, ME.uid, ME.pic), '<span dir="auto">' + h(ME.name) + '</span>', h(T("pf_t")), CV, "go('me')") + chatRow() + '</div>';
-  if (G) {
-    const sc = modelOf("sched"), rp = modelOf("reply_list"), wl = modelOf("welcome"), sub = G.sub || {}, bad = (G.health && G.health.bad) || 0, has = k => G.sections.some(s => s.key === k), jn = G.sections.find(s => s.key === "join"), lg = G.sections.find(s => s.key === "lang"), r1 = [], r2 = [];
-    if (sc) r1.push(rw(pic("time"), h(T("mo_sched")), "", vl2(T("mo_active", {n: sc.rows.length})) + CV, "openSection('join',['sched'])"));
-    if (rp) r1.push(rw(pic("chat"), h(T("mo_replies")), "", vl2(T("mo_replies_n", {n: rp.rows.length})) + CV, "openSection('replies')"));
-    if (wl) r1.push(rw(pic("welcome"), h(T("mo_welcome")), "", vl2(T(wl.v ? "mo_on" : "mo_off")) + CV, "openSection('join',['welcome','welcome_text','welcome_tools'])"));
-    r1.push(rw(pic("log"), h(T("timeline")), h(T("timeline_hint")), CV, "openTimeline()")); r1.push(rw(pic("stats"), h(T("stats30")), h(T("stats_hint")), CV, "openStats()"));
-    x += '<div class="ls">' + r1.join("") + '</div><div class="h2">' + h(T("mo_manage")) + '</div>';
-    if (has("admins")) r2.push(rw(pic("crown"), h(T("mo_admins")), "", vl2(T("mo_admins_n", {n: (G.safe || 0) + (G.manual || 0)})) + CV, "openSection('admins')"));
-    r2.push(rw(pic("copy"), h(T("backup")), "", CV, "openBackup()"));
-    if (G.health) r2.push(rw(pic(bad ? "alert" : "ok"), h(T("health")), "", (bad ? '<span class="bg">' + bad + '</span>' : vl2(T("ok"))) + CV, "openHealth()"));
-    if (lg) r2.push(rw(pic("lang"), h(lg.title), "", CV, "openSection('lang')"));
-    r2.push(rw(pic("premium"), h(T("sub")), "", vl2(sub.active && sub.days != null ? T("h_days_n", {n: sub.days}) : T(sub.wait ? "sub_wait" : "sub_off")) + CV, "shopFor(CID)"));
-    x += '<div class="ls">' + r2.join("") + '</div>';
-  }
-  const r3 = [rw(pic("lang"), h(T("app_lang")), "", vl2((LANGS.find(l => l[0] === LANG) || LANGS[0])[1]) + CV, "langSheet()"), rw(pic("help"), h(T("help")), "", CV, "openHelpHome()")];
-  if (ME.staff) r3.push(rw(pic("settings"), h(T("st_title")), "", CV, "go('staff')"));
-  if (ME.help) r3.push(rw(pic("headset"), h(T("sh_support")), "", '<bdi dir="ltr" class="vl2">@' + h(ME.help) + '</bdi>' + CV, "tgLink('https://t.me/" + h(ME.help) + "')"));
-  x += '<div class="h2">' + h(T("mo_app")) + '</div><div class="ls">' + r3.join("") + '</div><div class="ver">WAKHAN GUARD · 36' + (PT.open ? ' · ' + (PT.open / 1000).toFixed(1) + 's' : '') + (PT.srv ? ' · ' + Math.round(PT.srv) + 'ms' : '') + '</div>';
-  $("s-more").innerHTML = x;
+  gHead();
+  const sc = modelOf("sched"), rp = modelOf("reply_list"), wl = modelOf("welcome"), sub = G.sub || {}, bad = (G.health && G.health.bad) || 0, has = k => G.sections.some(s => s.key === k), lg = G.sections.find(s => s.key === "lang"), r1 = [], r2 = [];
+  if (wl) r1.push(rw(pic("welcome"), h(T("mo_welcome")), "", vl2(T(wl.v ? "mo_on" : "mo_off")) + CV, "openSection('join',['welcome','welcome_text','welcome_tools'])"));
+  if (sc) r1.push(rw(pic("time"), h(T("mo_sched")), "", vl2(T("mo_active", {n: sc.rows.length})) + CV, "openSection('join',['sched'])"));
+  if (rp) r1.push(rw(pic("chat"), h(T("mo_replies")), "", vl2(T("mo_replies_n", {n: rp.rows.length})) + CV, "openSection('replies')"));
+  if (has("xp")) r1.push(rw(pic("game"), h(G.sections.find(s => s.key === "xp").title), "", CV, "openSection('xp')"));
+  r2.push(rw(pic("copy"), h(T("backup")), "", CV, "openBackup()"));
+  if (G.health) r2.push(rw(pic(bad ? "alert" : "ok"), h(T("health")), "", (bad ? '<span class="bg">' + bad + '</span>' : vl2(T("ok"))) + CV, "openHealth()"));
+  if (has("report")) r2.push(rw(pic("report"), h(G.sections.find(s => s.key === "report").title), "", CV, "openSection('report')"));
+  if (lg) r2.push(rw(pic("lang"), h(lg.title), "", CV, "openSection('lang')"));
+  $("s-more").innerHTML = '<div class="ls">' + rw(pic("premium"), h(T("sub")), h(sub.active && sub.until ? T("sub_until") + " " + sub.until : ""), vl2(sub.active && sub.days != null ? T("h_days_n", {n: sub.days}) : T(sub.wait ? "sub_wait" : "sub_off")) + CV, "shopFor(CID)") + '</div>' +
+    (r1.length ? '<div class="h2">' + h(T("mo_tools")) + '</div><div class="ls">' + r1.join("") + '</div>' : "") + '<div class="h2">' + h(T("mo_manage")) + '</div><div class="ls">' + r2.join("") + '</div>';
 }
 function langSheet() { haptic(); openSheet(T("app_lang"), LANGS.map(l => '<div class="sr pk' + (l[0] === LANG ? " on" : "") + '" role="button" onclick="closeSheet();setLang(\'' + l[0] + '\')"><div class="gt"><b>' + l[1] + '</b></div><span class="ck">' + I("ok") + '</span></div>').join("")); }
 /* ---- help: a page under "more"; a part of the settings can send here and gets the reader back ---- */
@@ -1973,9 +2003,127 @@ function openTopic(key) {
   subBox().innerHTML = x; window.scrollTo(0, 0);
 }
 function closeTopic() { HTOPIC = null; if (SUB === "help") { openHelpHome(); return; } const f = HFROM; HFROM = null; if (f && G) openSection(f[0], f[1]); else closeSub(); }
-async function openHelp(sec) { if (!await ensureHelp()) { toast(T("fail")); return; } if (!HELP.topics.some(t => t.key === sec)) return; if (!MAIN.includes(curTab())) go("more"); if (!SUB) SUB = "help"; openTopic(sec); }
+async function openHelp(sec) { if (!await ensureHelp()) { toast(T("fail")); return; } if (!HELP.topics.some(t => t.key === sec)) return; if (!MAIN.includes(curTab()) && curTab() !== "me") go("me"); if (!SUB) SUB = "help"; openTopic(sec); }
 /* a fault never leaves an empty page behind: it says so and offers to load again */
 function pageFault(m) { const e = document.querySelector(".scr.on"); if (!e || (e.textContent || "").trim().length > 3) return; e.innerHTML = '<div class="center"><div>خطا در باز شدن صفحه</div><small dir="ltr" style="display:block;margin-top:4px">' + h(String(m || "").slice(0, 120)) + '</small><span class="btn2" style="margin-top:12px" onclick="location.reload()">دوباره</span></div>'; }
 addEventListener("error", e => setTimeout(() => pageFault(e.message), 50)); addEventListener("unhandledrejection", e => setTimeout(() => pageFault(e.reason && e.reason.message), 50));
+/* ================= rev 37: the first page is the list of my groups; a group is a space of its own; what is on the screen is read again by itself ================= */
+const DOTS = '<svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>';
+let GQ = "";
+function drawGroups() {
+  const box = $("s-home"); if (!ME) return; showStaffTab();
+  const gs = ME.groups, t = ME.today || {};
+  setHead({me: 1, t: T("hello_n", {n: ME.name}), s: gs.length ? T("h_today", {n: fmt((t.removed || 0) + (t.tabchi || 0))}) : T("app_name")});
+  if (!gs.length) { box.innerHTML = '<div class="hr"><div class="hx"><div class="ht"><b style="margin-top:0">' + h(T("my_groups")) + '</b><p>' + h(T("none")) + '</p></div><div class="drg">' + pic("dragon0", "shield") + '</div></div><div class="bts" style="margin:12px 0 0"><span class="bt s" onclick="addGroup()">' + h(T("sh_new")) + '</span><span class="bt" onclick="go(\'sub\')">' + h(T("sub")) + '</span></div></div>'; return; }
+  const sum = {joins: 0, reports: 0, vision: 0}; gs.forEach(g => { const q = g.queue || {}; sum.joins += q.joins || 0; sum.reports += q.reports || 0; sum.vision += (q.vision || 0) + (q.cases || 0); });
+  const had = $("gq") && document.activeElement === $("gq");
+  let x = '<section class="wt"><div class="wh"><b>' + h(T("h_wait")) + '</b><small>' + h(T("w_all")) + '</small></div>' + (sum.joins + sum.reports + sum.vision ? '<div class="wc">' + [["joins", "q_k_joins", "ok"], ["reports", "q_k_reports", "w"], ["vision", "w_susp", "bad"]].map(k => '<div class="' + k[2] + (sum[k[0]] ? "" : " z") + '" role="button" onclick="waitOpen(\'' + k[0] + '\')"><b>' + sum[k[0]] + '</b><small>' + h(T(k[1])) + '</small></div>').join("") + '</div>' : '<div class="calm">' + pic("ok", "ok", "s") + h(T("h_none_wait")) + '</div>') + '</section>';
+  x += '<label class="srch">' + I("search") + '<input id="gq" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + h(T("g_find")) + '" value="' + h(GQ) + '" oninput="GQ=this.value;paintGroups()"></label>';
+  x += '<div class="h2">' + h(T("my_groups")) + '<i>' + gs.length + '</i></div><div id="gls"></div><div class="addg" role="button" onclick="addGroup()">' + I("plus") + h(T("sh_new")) + '</div>';
+  box.innerHTML = x; paintGroups(); if (had) { const e = $("gq"); e.focus(); e.setSelectionRange(GQ.length, GQ.length); }
+  if (!PT.open) PT.open = performance.now();
+}
+const gWait = g => { const q = g.queue || {}; return (q.joins || 0) + (q.reports || 0) + (q.vision || 0) + (q.cases || 0); };
+function paintGroups() {
+  const q = GQ.trim().toLowerCase(), gs = ME.groups.filter(g => !q || String(g.title).toLowerCase().includes(q));
+  $("gls").innerHTML = gs.length ? gs.map(g => { const n = gWait(g), st = !g.sub.active ? ["w", T(g.sub.wait ? "sub_wait" : "sub_off")] : n ? ["bad", T("w_n", {n: n})] : g.health === "rights" ? ["w", T("h_care")] : ["ok", T("w_safe")];
+    return '<div class="gc"><div class="gm" role="button" onclick="haptic();openGroup(' + g.id + ')">' + av(g) + '<div class="tx"><b dir="auto">' + h(g.title) + '</b><small><span class="pill ' + st[0] + '">' + h(st[1]) + '</span>' + (g.members ? '<i>' + h(T("h_members", {n: fmt(g.members)})) + '</i>' : "") + '</small></div></div><span class="qb" role="button" aria-label="' + h(T("g_quick")) + '" onclick="quickSheet(' + g.id + ')">' + DOTS + '</span></div>'; }).join("") : '<div class="emp">' + pic("search") + h(T("pc_nobody")) + '</div>';
+}
+/* a number of the card "waiting for you": one group has such things -> straight into it; several -> which one? */
+function waitOpen(kind) {
+  const n = g => { const q = g.queue || {}; return kind === "vision" ? (q.vision || 0) + (q.cases || 0) : q[kind] || 0; }, gs = ME.groups.filter(g => n(g)); if (!gs.length) return; haptic();
+  if (gs.length === 1) { jumpQueue(gs[0].id, kind); return; }
+  openSheet(T("h_wait"), gs.map(g => '<div class="sr" role="button" onclick="jumpQueue(' + g.id + ',\'' + kind + '\')">' + av(g) + '<div class="gt"><b dir="auto">' + h(g.title) + '</b></div><span class="bg">' + n(g) + '</span></div>').join(""));
+}
+function jumpQueue(cid, kind) { const g = ME.groups.find(z => z.id === cid), q = (g && g.queue) || {}; closeSheet(); CID = cid; G = null; LS.set("wk_cid_" + UID0, cid); PENDING_SUB = "queue"; PQK = kind === "vision" && !q.vision ? "cases" : kind; go("gsum"); }
+/* the three dots of a group: what is switched most, without going inside */
+async function quickSheet(cid) {
+  const m = ME.groups.find(g => g.id === cid); if (!m) return; haptic(); openSheet(m.title, '<div class="note">' + h(T("loading")) + '</div>');
+  let g; try { g = await fetchGroup(cid); } catch (e) { closeSheet(); toast(T("fail")); return; }
+  if (!$("sheet").classList.contains("on") || curTab() !== "home") return; CID = cid; G = g;
+  const rows = QKS.filter(k => modelOf(k[0])).map(k => { const it = modelOf(k[0]); return rw(pic(k[1]), h(it.label), h(it.hint || ""), '<div class="tg ' + (qOn(k[0]) ? "on" : "") + '" onclick="quickT(\'' + k[0] + '\',this)"' + (g.can_edit ? "" : ' style="pointer-events:none;opacity:.6"') + '></div>'); });
+  $("sheet").querySelector(".bd").innerHTML = '<div class="ls">' + rows.join("") + '</div><div class="bts' + (m.sub.active ? " c1" : "") + '">' + (m.sub.active ? "" : '<span class="bt" onclick="closeSheet();shopFor(' + cid + ')">' + h(T("q_renew")) + '</span>') + '<span class="bt s" onclick="openGroup(' + cid + ',true)">' + h(T("q_all_set")) + '</span></div>';
+}
+/* ---- the admins of this group: read again every 5 seconds ---- */
+let AD = null, ADU = 0;
+function drawAdmins() { gHead(); if (AD && AD.cid === CID) paintAdmins(); else $("s-adm").innerHTML = '<div class="note">' + h(T("loading")) + '</div>'; admLoad(); }
+async function admLoad(quiet) {
+  const cid = CID; let d; try { d = await api(gurl("admins")); } catch (e) { if (!quiet && curTab() === "adm" && !(AD && AD.cid === cid)) $("s-adm").innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + '<br><br><span class="btn3" onclick="admLoad()">' + h(T("retry")) + '</span></div>'; return; }
+  if (cid !== CID || !d || !d.admins) return; d.cid = cid; const same = AD && JSON.stringify(AD) === JSON.stringify(d); AD = d; if (same || curTab() !== "adm") return;
+  if (!SUB) { const y = scrollY; paintAdmins(); scrollTo(0, y); } else if (SUB === "adm1" && !document.querySelector("#s-adm .busy")) paintAdmin();
+}
+const APILL = a => a.owner ? ["st-ban", "role_owner"] : a.senior ? ["st-mute", "role_senior"] : a.safe ? ["ok", "safe_l"] : ["w", "manual_l"];
+function aDid(a) { if (a.owner) return T("a_all_r"); const d = a.did || {}, p = [], b = (d.ban || 0) + (d.kick || 0); if (b) p.push(T("a_ban_n", {n: b})); if (d.mute) p.push(T("a_mute_n", {n: d.mute})); return p.length ? T("a_today", {t: p.join(LANG === "en" ? ", " : "، ")}) : a.title || T("a_idle"); }
+function paintAdmins() {
+  const L = AD.admins, man = L.filter(a => !a.owner && !a.safe).length; let x = "";
+  if (man) x += '<div class="ls">' + rw(pic("shield"), h(T("a_manual_n", {n: man})), h(T("a_manual_s")), '<span class="bt s sm">' + h(T("a_make_safe")) + '</span>', "openSafe()") + '</div>';
+  x += '<div class="h2">' + h(T("a_count", {n: L.length})) + '<i class="lv"><u></u>' + h(T("a_live")) + '</i></div><div class="ls">' + L.map(a => { const p = APILL(a); return rw(avc(a.name, a.id, a.pic), '<span dir="auto">' + h(a.name) + '</span>', h(aDid(a)), '<span class="pill ' + p[0] + '">' + h(T(p[1])) + '</span>' + CV, "openAdmin(" + a.id + ")"); }).join("") + '</div>';
+  if (G.sections.some(s => s.key === "admins")) x += '<div class="ls">' + rw(pic("alert"), h(T("a_rules")), h(T("a_rules_s")), CV, "openSection('admins',['abm','abm_soft','abm_hard','lock_info'])") + '</div>';
+  $("s-adm").innerHTML = x;
+}
+function openAdmin(id) { haptic(); SUB = "adm1"; ADU = id; subHead(T("a_rights"), G.title); paintAdmin(); }
+function paintAdmin() {
+  const a = AD && AD.admins.find(z => z.id === ADU); if (!a) { closeSub(); return; } const p = APILL(a), off = ' style="opacity:.45;pointer-events:none"';
+  let x = '<section class="mcd"><div class="id">' + avc(a.name, a.id, a.pic) + '<div class="tx"><b dir="auto">' + h(a.name) + '</b><small>' + (a.username ? '<bdi dir="ltr">@' + h(a.username) + '</bdi>' : '<bdi dir="ltr">' + a.id + '</bdi>') + (a.title ? ' · ' + h(a.title) : "") + '</small></div><div class="pls"><span class="pill ' + p[0] + '">' + h(T(p[1])) + '</span></div></div></section>';
+  if (a.owner) { $("s-adm").innerHTML = x + '<div class="note">' + h(T("a_owner_all")) + '</div>'; return; }
+  const tgc = k => AD.can_grant && a.safe && AD.bot.can_promote_members && (!k[2] || AD.is_owner);
+  x += '<div class="h2">' + h(T("a_in_tg")) + '<i>' + h(T(a.safe ? "a_tg_now" : "manual_l")) + '</i></div><div class="ls sw">' + AD.tgr.map(k => rw("", h(k[1]), tgc(k) && !AD.bot[k[0]] && !a.tg[k[0]] ? h(T("a_bot_lacks")) : "", '<div class="tg ' + (a.tg[k[0]] ? "on" : "") + '"' + (tgc(k) && (AD.bot[k[0]] || a.tg[k[0]]) ? ' onclick="admTg(' + a.id + ',\'' + k[0] + '\',this)"' : off) + '></div>')).join("") + '</div>';
+  if (!a.safe) x += '<div class="ls">' + rw(pic("shield"), h(T("a_manual_1")), h(T("a_manual_s")), '<span class="bt s sm">' + h(T("a_make_safe")) + '</span>', "openSafe()") + '</div>';
+  const bc = AD.can_grant && (!a.senior || AD.is_owner);
+  x += '<div class="h2">' + h(T("a_in_bot")) + '</div><div class="ls sw">' + RIGHTS.map(r => rw("", h(T("r_" + r[0])), "", '<div class="tg ' + (a.rights.includes(r[0]) ? "on" : "") + '"' + (bc ? ' onclick="adm(' + a.id + ',\'right\',\'' + r[0] + '\',this)"' : off) + '></div>')).join("") +
+    rw("", h(T("senior_l")), h(T("a_senior_s")), '<div class="tg ' + (a.senior ? "on" : "") + '"' + (AD.is_owner ? ' onclick="adm(' + a.id + ',\'senior\',null,this)"' : off) + '></div>') + '</div>';
+  x += '<div class="bts' + (a.safe && AD.is_owner ? "" : " c1") + '"><span class="bt p" onclick="openTimeline(' + a.id + ')">' + h(T("a_his")) + '</span>' + (a.safe && AD.is_owner ? '<span class="bt s" onclick="if(confirm(\'' + h(T("demote_q")) + '\'))adm(' + a.id + ',\'demote\',null,this)">' + h(T("demote")) + '</span>' : "") + '</div>';
+  $("s-adm").innerHTML = x;
+}
+async function admTg(uid, k, el) {
+  haptic(); el.classList.add("busy"); const on = el.classList.contains("on");
+  try { const r = await api(gurl("admin"), {uid: uid, action: "tg", right: k, value: on ? 0 : 1}); if (r.ok) { el.classList.toggle("on", !!r.v); const a = AD && AD.admins.find(z => z.id === uid); if (a) a.tg[k] = !!r.v; toast(T("saved")); } else toast(terr(r)); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+function openSafe() {
+  haptic(); SUB = "safe"; subHead(T("a_safe_t"), G.title); const man = (AD ? AD.admins : []).filter(a => !a.owner && !a.safe), stp = (n, a, b) => '<div class="stp2"><em>' + n + '</em><div><b>' + h(T(a)) + '</b><small>' + h(T(b)) + '</small></div></div>';
+  $("s-adm").innerHTML = '<section class="mcd">' + stp(1, "a_s1", "a_s1s") + stp(2, "a_s2", "a_s2s") + stp(3, "a_s3", "a_s3s") + '</section>' + (man.length ? '<div class="h2">' + h(T("a_manual_list")) + '</div><div class="ls">' + man.map(a => rw(avc(a.name, a.id, a.pic), '<span dir="auto">' + h(a.name) + '</span>', h(a.title || ""), '<span class="pill w">' + h(T("manual_l")) + '</span>')).join("") + '</div>' : '<div class="emp">' + pic("ok") + h(T("a_all_safe")) + '</div>');
+}
+/* ---- staff: everybody who started the bot or opened the app ---- */
+let PP = {d: null, q: "", rows: []}, PPT = 0;
+const loadStaff0 = loadStaff;
+loadStaff = async function () { await loadStaff0(); if (curTab() === "staff" && !SSUB && !$("pprow")) $("s-staff").insertAdjacentHTML("afterbegin", '<div class="ls" id="pprow">' + rw(pic("group"), h(T("pp_t")), h(T("pp_s")), (PP.d ? vl2(fmt(PP.d.total)) : "") + CV, "openPeople()") + '</div>'); };
+function openPeople() {
+  haptic(); SSUB = "people"; setBack(true); $("ttl").textContent = T("pp_t"); $("sub").textContent = T("pp_s");
+  $("s-staff").innerHTML = '<label class="srch">' + I("search") + '<input id="ppq" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + h(T("m_find")) + '" value="' + h(PP.q) + '" oninput="pplType(this.value)"></label><div class="kp3" id="ppk"></div><div id="ppb"><div class="note">' + h(T("loading")) + '</div></div>';
+  if (PP.d) paintPeople(); pplLoad(); window.scrollTo(0, 0);
+}
+function pplType(v) { PP.q = v.trim(); clearTimeout(PPT); PPT = setTimeout(() => pplLoad(), 320); }
+async function pplLoad(more) {
+  const q = PP.q, off = more ? PP.rows.length : 0; let d; try { d = await api("/wk/api/s/staff/people?off=" + off + (q ? "&q=" + encodeURIComponent(q) : "")); } catch (e) { return; }
+  if (!d || !d.rows || q !== PP.q || SSUB !== "people") return; const rows = more ? PP.rows.concat(d.rows) : d.rows, same = PP.d && JSON.stringify([PP.d.total, PP.d.day, PP.d.new, PP.rows]) === JSON.stringify([d.total, d.day, d.new, rows]);
+  PP.d = d; PP.rows = rows; if (!same && $("ppb")) { const y = scrollY; paintPeople(); scrollTo(0, y); }
+}
+function paintPeople() {
+  const d = PP.d; $("ppk").innerHTML = '<div><b>' + fmt(d.total) + '</b><small>' + h(T("pp_total")) + '</small></div><div><b>' + fmt(d.day) + '</b><small>' + h(T("pp_day")) + '</small></div><div><b>' + fmt(d.new) + '</b><small>' + h(T("pp_new")) + '</small></div>';
+  $("ppb").innerHTML = (PP.rows.length ? '<div class="ls">' + PP.rows.map(p => rw(avc(p.name, p.uid, p.pic), '<span dir="auto">' + h(p.name) + '</span>', (p.username ? '<bdi dir="ltr">@' + h(p.username) + '</bdi> · ' : "") + h(p.when), (p.new ? '<span class="pill ok">' + h(T("pp_new1")) + '</span>' : "") + '<span class="pill' + (p.start ? "" : " w") + '">' + h(T(p.start ? "pp_start" : "pp_app")) + '</span>', p.username ? "tgLink('https://t.me/" + h(p.username) + "')" : "")).join("") + '</div>' : '<div class="emp">' + pic("search") + h(T("pc_nobody")) + '</div>') +
+    (d.more ? '<div class="bts c1"><span class="bt" onclick="this.classList.add(\'busy\');pplLoad(true)">' + h(T("m_more")) + '</span></div>' : "");
+}
+/* ---- my own page: the language of the app sits here now ---- */
+const drawMe0 = drawMe;
+drawMe = function () { drawMe0(); const v = document.querySelector("#s-me .ver"), x = '<div class="ls">' + rw(pic("lang"), h(T("app_lang")), "", vl2((LANGS.find(l => l[0] === LANG) || LANGS[0])[1]) + CV, "langSheet()") + '</div>'; if (v) v.insertAdjacentHTML("beforebegin", x); else $("s-me").insertAdjacentHTML("beforeend", x); };
+/* ---- what is on the screen is read again by itself: lists that move every 5 seconds, the rest every 10. Never while somebody types, a sheet is open or a switch is on its way ---- */
+let LVB = false, LVC = 0;
+async function liveTick() {
+  const a = document.activeElement;
+  if (LVB || document.hidden || !ME || RM || MAF || $("sheet").classList.contains("on") || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) || document.querySelector(".busy")) return;
+  LVB = true; LVC++; const t = curTab(), n = EDITS;
+  try {
+    if (t === "adm" && (!SUB || SUB === "adm1")) await admLoad(true);
+    else if (t === "staff" && SSUB === "people") { if (PP.rows.length <= 40) await pplLoad(); }
+    else if (SUB === "q") { const cid = CID, d = await api(gurl("queue")); if (SUB === "q" && cid === CID && n === EDITS && d && !d.error && JSON.stringify(d) !== JSON.stringify(Q)) { Q = d; const y = scrollY; drawQueue(); scrollTo(0, y); } }
+    else if (LVC % 2) {}
+    else if (t === "home" && !SUB && !HTOPIC) { const m = await api("/wk/api/s/me"); if (m && m.groups && n === EDITS && curTab() === "home") { delete m.tok; const same = JSON.stringify([m.groups, m.unread, m.today, m.pic, m.name]) === JSON.stringify([ME.groups, ME.unread, ME.today, ME.pic, ME.name]); m.ui = ME.ui; m.lang = ME.lang; ME = m; if (UID0) LS.set("wk_me_" + UID0, {v: MEV, me: ME}); if (!same) { const y = scrollY; drawGroups(); meBtn(); scrollTo(0, y); } } }
+    else if (MAIN.includes(t) && t !== "mem" && t !== "adm" && !SUB && !HTOPIC && G) await freshGroup(CID, G);
+    else if (t === "mem" && !SUB && !MB.q && MB.rows.length <= 30 && scrollY < 200) { const cid = CID, u = "/wk/api/s/g/" + cid + "/members?f=" + MB.f + "&off=0", d = await api(u); if (d && d.rows && cid === CID && curTab() === "mem" && !SUB && !MB.q && n === EDITS && JSON.stringify(d) !== JSON.stringify(MB.d)) { SC[u] = {t: Date.now(), d: d}; MB.d = d; MB.rows = d.rows; paintMembers(); } }
+  } catch (e) {}
+  LVB = false;
+}
+setInterval(liveTick, 5000);
 loadMe();
 </script></body></html>

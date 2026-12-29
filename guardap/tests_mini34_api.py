@@ -2,7 +2,7 @@
 the bot itself is replaced by stand-ins. python3 tests_mini34_api.py"""
 import ast, asyncio, json, os, re, sqlite3, sys, time, types
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = open(HERE + "/wmini.py", encoding="utf-8").read(); T = ast.parse(SRC)
-WANT = ("_queue_counts", "_queue_n", "_member_count", "_is_vip", "_adm_roles", "_warn_map", "api_members")
+WANT = ("_queue_counts", "_queue_n", "_member_count", "_is_vip", "_adm_roles", "_warn_map", "api_members", "_pic_v")
 code = "\n\n".join(ast.get_source_segment(SRC, n) for n in T.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in WANT)
 assert all(("def %s(" % w) in code for w in WANT), "a function is missing"
 DB = sqlite3.connect(":memory:"); DB.row_factory = sqlite3.Row
@@ -34,7 +34,7 @@ P = types.SimpleNamespace(_ADMS={}, APP={"group": lambda cid: {"s": {"seniors": 
 wex = types.ModuleType("wexceptions"); wex.special = lambda cid, uid: uid == 1002; sys.modules["wexceptions"] = wex
 wst = types.ModuleType("wstats"); wst.flush = lambda: None; sys.modules["wstats"] = wst
 wlg = types.ModuleType("wlog"); wlg._name = lambda cid, uid: "log name"; sys.modules["wlog"] = wlg
-ns = dict(_MCNT={}, time=time, json=json, asyncio=asyncio, re=re, B=types.SimpleNamespace(db=lambda: Ctx()), P=P, _bot=lambda: Bot(), _log=lambda m: None, _fresh_admins=_fresh_admins, _gather=_gather, _user=_user, _group=_group, _user_pic=lambda u: "/wk/mp/%d/x" % u, J=lambda d, status=200: d)
+ns = dict(_UPIC={}, _spawn=lambda k, c: c.close(), _pic_fetch=None, _MCNT={}, time=time, json=json, asyncio=asyncio, re=re, B=types.SimpleNamespace(db=lambda: Ctx()), P=P, _bot=lambda: Bot(), _log=lambda m: None, _fresh_admins=_fresh_admins, _gather=_gather, _user=_user, _group=_group, _user_pic=lambda u: "/wk/mp/%d/x" % u, J=lambda d, status=200: d)
 exec(compile(code, "wmini34", "exec"), ns)
 bad = []
 def ok(name, cond):

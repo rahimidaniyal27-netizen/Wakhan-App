@@ -605,6 +605,63 @@ p_empty|تش|Empty
 j_tabchi|د تبچي ضد|Anti-spam-account
 j_new|نوی غړی|New members
 j_ad|د ګروپ اعلان|Group ad
+t_groups|ګروپونه|Groups
+t_chats|چټونه|Chats
+t_staff|ستاد|Staff
+t_me|زه|Me
+g_sum|لنډیز|Summary
+g_adm|اډمینان|Admins
+g_quick|بیړنی کار|Quick actions
+g_find|د ګروپ لټون|Find a group
+hello_n|سلام {n}|Hello {n}
+w_all|په ټولو ګروپونو کې|In all groups
+w_susp|شکمن|Suspicious
+w_safe|خوندي|Safe
+w_n|{n} په تمه|{n} waiting
+q_all_set|ټول تنظیمات|All settings
+q_renew|د ګډون نوي کول|Renew plan
+mo_tools|د ګروپ وسایل|Group tools
+a_manual_n|{n} لاسي اډمینان لرې|{n} hand-made admins
+a_manual_1|دا اډمین لاسي دی|This admin is hand-made
+a_manual_s|بوټ یې نه شي لرې کولی|The bot cannot remove them
+a_make_safe|خوندي یې کړه|Make safe
+a_count|{n} اډمینان|{n} admins
+a_live|ژوندی|Live
+a_all_r|ټول واکونه|All rights
+a_idle|نن یې څه نه دي کړي|Nothing today
+a_today|نن: {t}|Today: {t}
+a_ban_n|{n} بن|{n} bans
+a_mute_n|{n} چوپتیا|{n} mutes
+a_rules|کوم کار اډمین لرې کوي|What removes an admin
+a_rules_s|د خبرداري او لرې کولو حد|Warning and removal limits
+a_rights|واکونه|Rights
+a_in_tg|په ټلیګرام کې|In Telegram
+a_in_bot|په بوټ کې|In the bot
+a_tg_now|سمدستي ثبتېږي|Saved at once
+a_bot_lacks|بوټ پخپله دا واک نه لري|The bot itself lacks this right
+a_his|د هغه کارونه|His actions
+a_senior_s|ټول واکونه، پرته له مالک|Every right except the owner's
+a_owner_all|د ګروپ مالک ټول واکونه لري او نه بدلېږي.|The owner has every right; it cannot be changed.
+a_safe_t|خوندي اډمین|Safe admin
+a_s1|په ټلیګرام کې یې له اډمینۍ لرې کړه|Remove him as admin in Telegram
+a_s1s|د ګروپ مدیران ← نوم ← لرې کول|Administrators → his name → dismiss
+a_s2|بوټ په ګروپ کې پوښتنه کوي|The bot asks in the group
+a_s2s|د «خوندي اډمین» تڼۍ کېکاږه|Tap “make safe admin”
+a_s3|بشپړ|Done
+a_s3s|له دې وروسته که خیانت وکړي، بوټ یې پخپله لرې کوي|From now on the bot removes him if he betrays
+a_manual_list|لاسي اډمینان|Hand-made admins
+a_all_safe|ټول اډمینان خوندي دي|Every admin is safe
+pp_t|د بوټ کاروونکي|People of the bot
+pp_s|هر چا چې بوټ پیل یا اپ خلاص کړی|Everyone who started the bot or opened the app
+pp_total|ټول|All
+pp_day|نن فعال|Active today
+pp_new|نن نوي|New today
+pp_new1|نوی|New
+pp_start|پیل|Started
+pp_app|مینی اپ|App
+e_bot_lacks|بوټ پخپله دا واک نه لري|The bot itself lacks this right
+e_bot_no_promote|بوټ د «اډمین زیاتولو» واک نه لري|The bot may not add admins
+e_tg_refused|ټلیګرام ونه منله|Telegram refused
 """
 
 _LAB = """

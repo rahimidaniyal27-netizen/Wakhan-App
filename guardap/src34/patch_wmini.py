@@ -12,7 +12,7 @@ def rep(a, b, s=None):
     t = t.replace(a, b)
     if s is None: src = t
     return t
-rep('MINI_REV = 33\n', 'MINI_REV = 36\n')
+rep('MINI_REV = 33\n', 'MINI_REV = 37\n')
 # the page travels packed (a quarter of the size) and is not sent again while the phone still has the same one
 a = src.index('async def page(req):'); b = src.index('\n\n\n', a)
 src = src[:a] + '''_PAGE = {}
@@ -231,6 +231,21 @@ rep('''"viol": cats_, "can": {k: (v and not protected) for k, v in can.items()},
     '''"viol": cats_, "can": {k: (v and not protected) for k, v in can.items()}, "protected": protected, "last": last, "lvl": lvl, "vip": _is_vip(cid, uid), "pic": _user_pic(uid),''')
 rep('"gv": GAMES_V,', '"gv": GAMES_V, "help": getattr(B, "OWNER_USER", "") or "",')
 rep('    app.router.add_get("/wk/api/s/g/{cid}/member", api_member)\n', '    app.router.add_get("/wk/api/s/g/{cid}/member", api_member)\n    app.router.add_get("/wk/api/s/g/{cid}/members", api_members)\n')
+# ---- rev 37: groups first; live admins; the people of the bot for the staff; pictures in the lists
+S37 = {}
+for part in open('/home/claude/new36/m34/srv37.py', encoding='utf-8').read().split('#@@ ')[1:]:
+    k, body = part.split('\n', 1); S37[k] = body
+rep('def _tables():\n    with B.db() as c:\n', S37['people'])
+rep('async def _menu_for_chat(bot, chat_id):\n', S37['start'])
+rep('        asyncio.get_running_loop().create_task(_menu_for_chat(bot, chat_id))\n', '        asyncio.get_running_loop().create_task(_menu_for_chat(bot, chat_id))\n        _spawn(("st", chat_id), _start_seen(bot, chat_id))\n')
+rep('    uid = u["id"]\n    gs = []\n    sub_of = W["sub_of"]\n', '    uid = u["id"]\n    _seen_person(uid, ((u.get("first_name") or "") + " " + (u.get("last_name") or "")).strip(), u.get("username") or "", "app")\n    gs = []\n    sub_of = W["sub_of"]\n')
+rep('"role": role, "lang": g["lang"], "photo": _photo_url(cid)})\n', '"role": role, "lang": g["lang"], "photo": _photo_url(cid), "queue": _queue_counts(cid) if len(gs) < 40 else {}, "members": (_MCNT.get(cid) or (0, 0))[1]})\n'
+    '        if len(gs) <= 20 and not (_MCNT.get(cid) or (0, 0))[0] > time.time():\n            _spawn(("mc", cid), _member_count(cid))            # the number of members is there at the next look; nobody waits for it\n')
+rep('# ---------------- api: admins (rights / senior / demote) ----------------\n', S37['admins'])
+rep('    if act == "senior":\n', S37['tg'])
+rep('    app.router.add_post("/wk/api/s/g/{cid}/admin", api_admin)\n', '    app.router.add_post("/wk/api/s/g/{cid}/admin", api_admin)\n    app.router.add_get("/wk/api/s/g/{cid}/admins", api_admins)\n    app.router.add_get("/wk/api/s/staff/people", api_staff_people)\n')
+rep('"role": roles[i][0] if i in roles else "member", "vip": _is_vip(cid, i)} for i, nm, un, _ts in rows]', '"role": roles[i][0] if i in roles else "member", "vip": _is_vip(cid, i), "pic": _pic_v(i)} for i, nm, un, _ts in rows]')
+rep('joins.append({"uid": r["user_id"], "name": info["name"],', 'joins.append({"pic": _pic_v(r["user_id"]), "uid": r["user_id"], "name": info["name"],')
 # ---- new interface texts: fa in wmini.UI, ps / en in wmini_tr._UI
 NEW = json.load(open('/home/claude/new36/m34/texts.json', encoding='utf-8'))      # {key: [fa, ps, en]}
 old_ui = None

@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 36
+MINI_REV = 37
 import asyncio
 import contextvars
 import html
@@ -256,8 +256,30 @@ _APP_LANG = contextvars.ContextVar("wk_app_lang", default=None)      # the langu
 _PREF = {}
 
 
+def _seen_person(uid, name="", username="", how="app"):
+    """everybody who started the bot or opened the app, for the staff page «کاربران ربات»; written at most once a minute per person"""
+    now = time.time()
+    if now - _SEENP.get(uid, 0) < 60:
+        return
+    if len(_SEENP) > 5000:
+        _SEENP.clear()
+    _SEENP[uid] = now
+    try:
+        with B.db() as c:
+            c.execute("insert into wk_people(user_id, name, username, first, last, how) values(?,?,?,?,?,?) on conflict(user_id) do update set "
+                      "name=case when excluded.name!='' then excluded.name else name end, username=case when excluded.name!='' then excluded.username else username end, "
+                      "last=excluded.last, how=case when how='start' or excluded.how='start' then 'start' else 'app' end",
+                      (int(uid), re.sub(r"[<>&]", "", name or "")[:60], (username or "")[:40], int(now), int(now), how))
+    except Exception as e:
+        _log("people: %s" % type(e).__name__)
+
+
+_SEENP = {}
+
+
 def _tables():
     with B.db() as c:
+        c.execute("create table if not exists wk_people(user_id integer primary key, name text default '', username text default '', first integer, last integer, how text default 'app')")
         c.execute("create table if not exists wk_applang(user_id integer primary key, lang text)")
 
 
@@ -744,6 +766,7 @@ async def _warm(cids, old_ok=0):
 async def api_me(req):
     u = await _user(req)
     uid = u["id"]
+    _seen_person(uid, ((u.get("first_name") or "") + " " + (u.get("last_name") or "")).strip(), u.get("username") or "", "app")
     gs = []
     sub_of = W["sub_of"]
     staff = await _is_staff(uid)
@@ -777,7 +800,9 @@ async def api_me(req):
         elif not _bot_ok(cid) or manual:
             health = "rights"
         gs.append({"id": cid, "title": g["title"] or str(cid), "sub": sub, "porn": bool(_porn_on(g)), "manual": manual, "safe": safe, "health": health,
-                   "role": role, "lang": g["lang"], "photo": _photo_url(cid)})
+                   "role": role, "lang": g["lang"], "photo": _photo_url(cid), "queue": _queue_counts(cid) if len(gs) < 40 else {}, "members": (_MCNT.get(cid) or (0, 0))[1]})
+        if len(gs) <= 20 and not (_MCNT.get(cid) or (0, 0))[0] > time.time():
+            _spawn(("mc", cid), _member_count(cid))            # the number of members is there at the next look; nobody waits for it
         if len(gs) >= 60:
             break
     gs.sort(key=lambda x: (x["health"] == "renew", x["title"]))
@@ -1516,7 +1541,7 @@ async def api_group(req):
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"t_mem": "اعضا", "t_more": "بیشتر", "h_members": "{n} عضو", "h_sub_d": "اشتراک: {n} روز", "h_awake": "محافظ بیدار است", "h_care": "نیاز به توجه", "h_safe": "گروپ امن است", "h_check": "چند چیز را ببین", "h_off": "محافظت خاموش است", "h_today": "امروز {n} پیام مزاحم گرفته شد", "h_level": "سطح محافظت", "h_wait": "منتظر تصمیم تو", "h_wait_n": "{n} مورد منتظر است", "h_none_wait": "چیزی منتظر تو نیست", "h_parts": "بخش‌ها", "h_locks_n": "{n} قفل بسته", "h_games_n": "{n} بازی", "h_stats_s": "7 و 30 روز", "h_sched": "زمان‌بندی", "h_sched_n": "{n} پیام", "h_days_n": "{n} روز", "h_week": "مزاحم در 7 روز", "p_sub": "یک سطح را بردار، یا هر قفل را جدا تنظیم کن", "p_shields": "سپرها", "p_locks_on": "{n} از {m} بسته", "p_all": "تنظیم‌های دیگر", "p_help": "راهنمای این بخش", "q_sub": "{n} مورد", "q_all": "پذیرفتن هر {n} نفر", "m_find": "جستجوی نام یا آیدی", "m_sub": "{n} نفر · {a} مدیر", "m_all": "همه", "m_adm": "مدیران", "m_warned": "اخطاردار", "m_top": "فعال‌ترین‌های هفته", "m_msgs": "{n} پیام", "m_recent": "تازه‌ترین فعالیت", "m_line": "{n} پیام در 7 روز · اخطار {w} از {m}", "m_more": "بیشتر نشان بده", "m_vip": "ویژه", "m_card": "کارت عضو", "m_m7": "پیام 7 روز", "m_about": "دربارهٔ این عضو", "m_last": "آخرین پیام", "m_m30": "پیام در 30 روز", "m_viol30": "تخلف در 30 روز", "m_acts": "کار با این عضو", "m_next": "تا «{t}»", "m_left": "{n} امتیاز مانده", "m_state": "وضعیت", "s_caught": "چه چیزی گرفته شد", "g_sub": "با اعضای گروپ بازی کن", "g_now": "همین حالا", "mo_sub": "ابزارها و تنظیم‌های دیگر", "mo_sched": "پیام زمان‌دار", "mo_active": "{n} فعال", "mo_replies": "پاسخ خودکار", "mo_replies_n": "{n} پاسخ", "mo_welcome": "خوش‌آمدگویی", "mo_on": "روشن", "mo_off": "خاموش", "mo_manage": "مدیریت", "mo_admins": "ستاد مدیران", "mo_admins_n": "{n} مدیر", "mo_app": "برنامه", "q_k_joins": "عضویت", "q_k_reports": "گزارش", "q_k_vision": "هایپر ویژن", "q_k_cases": "ضد خیانت", "lv_open": "آزادتر", "lv_normal": "پیشنهاد ما", "lv_calm": "سخت‌گیرتر", "p_warns": "{n} اخطار", "p_people": "{n} نفر", "p_empty": "خالی", "j_tabchi": "ضد تبچی", "j_new": "عضو تازه", "j_ad": "تبلیغ گروپ",
+UI = {"t_mem": "اعضا", "t_more": "بیشتر", "h_members": "{n} عضو", "h_sub_d": "اشتراک: {n} روز", "h_awake": "محافظ بیدار است", "h_care": "نیاز به توجه", "h_safe": "گروپ امن است", "h_check": "چند چیز را ببین", "h_off": "محافظت خاموش است", "h_today": "امروز {n} پیام مزاحم گرفته شد", "h_level": "سطح محافظت", "h_wait": "منتظر تصمیم تو", "h_wait_n": "{n} مورد منتظر است", "h_none_wait": "چیزی منتظر تو نیست", "h_parts": "بخش‌ها", "h_locks_n": "{n} قفل بسته", "h_games_n": "{n} بازی", "h_stats_s": "7 و 30 روز", "h_sched": "زمان‌بندی", "h_sched_n": "{n} پیام", "h_days_n": "{n} روز", "h_week": "مزاحم در 7 روز", "p_sub": "یک سطح را بردار، یا هر قفل را جدا تنظیم کن", "p_shields": "سپرها", "p_locks_on": "{n} از {m} بسته", "p_all": "تنظیم‌های دیگر", "p_help": "راهنمای این بخش", "q_sub": "{n} مورد", "q_all": "پذیرفتن هر {n} نفر", "m_find": "جستجوی نام یا آیدی", "m_sub": "{n} نفر · {a} مدیر", "m_all": "همه", "m_adm": "مدیران", "m_warned": "اخطاردار", "m_top": "فعال‌ترین‌های هفته", "m_msgs": "{n} پیام", "m_recent": "تازه‌ترین فعالیت", "m_line": "{n} پیام در 7 روز · اخطار {w} از {m}", "m_more": "بیشتر نشان بده", "m_vip": "ویژه", "m_card": "کارت عضو", "m_m7": "پیام 7 روز", "m_about": "دربارهٔ این عضو", "m_last": "آخرین پیام", "m_m30": "پیام در 30 روز", "m_viol30": "تخلف در 30 روز", "m_acts": "کار با این عضو", "m_next": "تا «{t}»", "m_left": "{n} امتیاز مانده", "m_state": "وضعیت", "s_caught": "چه چیزی گرفته شد", "g_sub": "با اعضای گروپ بازی کن", "g_now": "همین حالا", "mo_sub": "ابزارها و تنظیم‌های دیگر", "mo_sched": "پیام زمان‌دار", "mo_active": "{n} فعال", "mo_replies": "پاسخ خودکار", "mo_replies_n": "{n} پاسخ", "mo_welcome": "خوش‌آمدگویی", "mo_on": "روشن", "mo_off": "خاموش", "mo_manage": "مدیریت", "mo_admins": "ستاد مدیران", "mo_admins_n": "{n} مدیر", "mo_app": "برنامه", "q_k_joins": "عضویت", "q_k_reports": "گزارش", "q_k_vision": "هایپر ویژن", "q_k_cases": "ضد خیانت", "lv_open": "آزادتر", "lv_normal": "پیشنهاد ما", "lv_calm": "سخت‌گیرتر", "p_warns": "{n} اخطار", "p_people": "{n} نفر", "p_empty": "خالی", "j_tabchi": "ضد تبچی", "j_new": "عضو تازه", "j_ad": "تبلیغ گروپ", "t_groups": "گروپ‌ها", "t_chats": "چت‌ها", "t_staff": "ستاد", "t_me": "من", "g_sum": "خلاصه", "g_adm": "ادمین‌ها", "g_quick": "کار فوری", "g_find": "جستجوی گروپ", "hello_n": "سلام {n}", "w_all": "در همهٔ گروپ‌ها", "w_susp": "مشکوک", "w_safe": "امن", "w_n": "{n} مورد منتظر", "q_all_set": "همهٔ تنظیم‌ها", "q_renew": "تمدید اشتراک", "mo_tools": "ابزارهای گروپ", "a_manual_n": "{n} ادمین دستی داری", "a_manual_1": "این ادمین دستی است", "a_manual_s": "ربات نمی‌تواند عزلشان کند", "a_make_safe": "امن کن", "a_count": "{n} ادمین", "a_live": "زنده", "a_all_r": "همهٔ دسترسی‌ها", "a_idle": "امروز کاری نکرده", "a_today": "امروز: {t}", "a_ban_n": "{n} بن", "a_mute_n": "{n} سکوت", "a_rules": "چه کاری ادمین را عزل کند", "a_rules_s": "حد هشدار و حد عزل", "a_rights": "دسترسی‌ها", "a_in_tg": "در تلگرام", "a_in_bot": "در ربات", "a_tg_now": "همان لحظه ثبت می‌شود", "a_bot_lacks": "خود ربات این دسترسی را ندارد", "a_his": "کارهای او", "a_senior_s": "همهٔ دسترسی‌ها، جز مالک", "a_owner_all": "مالک گروپ همهٔ دسترسی‌ها را دارد و عوض نمی‌شود.", "a_safe_t": "ادمین امن", "a_s1": "در تلگرام از ادمینی بردارش", "a_s1s": "مدیران گروپ ← نام او ← عزل", "a_s2": "ربات در گروپ می‌پرسد", "a_s2s": "دکمهٔ «ادمین امن کن» را بزن", "a_s3": "تمام", "a_s3s": "از حالا اگر خیانت کند، ربات خودش عزلش می‌کند", "a_manual_list": "ادمین‌های دستی", "a_all_safe": "همهٔ ادمین‌ها امن هستند", "pp_t": "کاربران ربات", "pp_s": "هر کس ربات را استارت یا مینی‌اپ را باز کرده", "pp_total": "همه", "pp_day": "فعال امروز", "pp_new": "تازه امروز", "pp_new1": "تازه", "pp_start": "استارت", "pp_app": "مینی‌اپ", "e_bot_lacks": "خود ربات این دسترسی را ندارد", "e_bot_no_promote": "ربات حق «افزودن ادمین» ندارد", "e_tg_refused": "تلگرام قبول نکرد",
       "d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you2": "خودت", "pc_photo": "عکس", "pc_draft": "پیش‌نویس:", "pc_call_on": "تماس در جریان · {n} نفر", "pc_new": "شروع چت تازه", "pc_new_h": "در گروپ روی پیام شخص ریپلای کن و این را بنویس. وقتی قبول کند، چت اینجا می‌آید", "pc_priv": "فقط اعضای همین چت می‌بینند · پیام‌ها بعد از 7 روز پاک می‌شوند", "pc_sub": "{n} نفر", "pc_join": "پیوستن", "pc_re": "جواب به {n}", "pc_ph": "پیام بنویس…", "pc_newl": "پیام‌های تازه", "pc_s_new": "چت خصوصی ساخته شد", "pc_s_join": "{n} آمد", "pc_s_leave": "{n} رفت", "pc_s_kick": "{n} بیرون شد", "pc_s_callinv": "{n} به تماس دعوت کرد", "pc_reply": "جواب دادن", "pc_del": "پاک کردن برای همه", "pc_del0": "پاک کردن", "pc_mem": "اعضای چت · {n} از {m}", "pc_owner": "سازندهٔ چت", "pc_add": "افزودن عضو", "pc_add_h": "دعوت در گروپ می‌رود و باید قبول کند", "pc_leave": "بیرون شدن", "pc_end": "پایان چت برای همه", "pc_gone": "پیام پاک شده", "pc_over": "این چت دیگر باز نیست", "pc_fail": "نرسید؛ دوباره بفرست", "pc_fail2": "فرستاده نشد؛ دوباره", "pc_off": "در حال وصل شدن…", "pc_kick_q": "{n} از چت بیرون شود؟", "pc_leave_q": "از این چت بیرون می‌شوی؟", "pc_end_q": "چت برای همه بسته و همهٔ پیام‌ها پاک شود؟", "pc_leave_ok": "از چت بیرون شدی", "pc_end_ok": "چت بسته شد", "pc_inv": "دعوت", "pc_inv_ok": "دعوت شد", "pc_inv_sent": "دعوت در گروپ فرستاده شد", "pc_find": "نام یا آیدی عددی…", "pc_full": "چت پر است", "pc_notm": "این شخص دیگر در گروپ نیست", "pc_nobody": "کسی پیدا نشد", "pc_badpic": "این عکس باز نشد", "pc_quota": "برای امروز عکس کافی است؛ فردا دوباره",
       "pf_t": "پروفایل من", "pf_id": "آیدی عددی", "pf_r_developer": "سازندهٔ ربات", "pf_r_assistant": "دستیار ربات", "pf_r_owner": "مالک گروپ", "pf_r_admin": "ادمین", "pf_r_member": "عضو", "pf_chats": "چت‌های خصوصی", "pf_chats_n": "{n} چت فعال", "pf_chats_0": "هنوز چت خصوصی نداری", "pf_act": "فعالیت من", "pf_other": "دیدن گروپ دیگر", "pf_since": "عضویت از", "pf_week": "پیام این هفته", "pf_rank": "رتبه در گروپ", "pf_total": "همهٔ پیام‌ها", "pf_next": "{n} امتیاز تا «{t}»", "pf_top": "بالاترین مقام", "pf_buy": "خریدهای من", "pf_all": "دیدن هر {n} خرید", "pf_o_done": "فعال شد", "pf_o_new": "در انتظار تأیید", "pf_o_unpaid": "رسید نفرستاده‌ای", "pf_o_no": "رد شد", "pf_o_back": "پس داده شد", "pf_help": "راهنمای دستورها", "pf_help_h": "همهٔ دستورهای ربات با مثال", "wd_0": "ش", "wd_1": "ی", "wd_2": "د", "wd_3": "س", "wd_4": "چ", "wd_5": "پ", "wd_6": "ج", "o_unpaid": "بی رسید", "o_no": "رد شد", "o_back": "پس داده شد", "cu_USD": "دالر", "cu_EUR": "یورو",
       "app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "pr_this": "تنظیمات این گروپ", "pr_other": "تنظیمات گروپ دیگر", "sh_this": "اشتراک برای این گروپ", "sh_other_g": "اشتراک برای گروپ دیگر", "sh_more": "بزن و از {n} گروپ دیگرت انتخاب کن", "sh_for": "برای {g}", "sh_till_s": "تا {d}", "sh_star_s": "{n} ستاره", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
@@ -2092,7 +2117,7 @@ async def api_members(req):
         tn = seen([t[0] for t in top])
     import wlog
     out = [{"uid": i, "name": nm or (("@" + un) if un else "") or wlog._name(cid, i) or str(i), "username": un, "m7": m7.get(i, 0), "warns": warns.get(i, 0),
-            "role": roles[i][0] if i in roles else "member", "vip": _is_vip(cid, i)} for i, nm, un, _ts in rows]
+            "role": roles[i][0] if i in roles else "member", "vip": _is_vip(cid, i), "pic": _pic_v(i)} for i, nm, un, _ts in rows]
     return J({"count": count, "admins": len(roles), "warned": len(warns), "warn_max": int(g["s"].get("warn_max", 3)), "more": more, "off": off, "f": f,
               "top": [{"uid": i, "n": n, "name": (tn.get(i) or ("",))[0] or nm or str(i), "pic": _user_pic(i)} for i, n, nm in top], "rows": out})
 
@@ -2111,7 +2136,7 @@ async def api_queue(req):
         for r in rows:
             info = await _chat_name(r["user_chat"] or r["user_id"])
             hm, day, _iso = _when(cid, int(r["ts"]), now)
-            joins.append({"uid": r["user_id"], "name": info["name"], "username": info["username"], "bio": info["bio"], "t": hm, "day": day,
+            joins.append({"pic": _pic_v(r["user_id"]), "uid": r["user_id"], "name": info["name"], "username": info["username"], "bio": info["bio"], "t": hm, "day": day,
                           "mode": "manual" if r["state"] == "manual" else "captcha", "can": boss})
     except Exception as e:
         _log("queue joins: %s" % e)
@@ -3756,6 +3781,96 @@ async def api_set(req):
     return J({"ok": True, "v": ", ".join(val) if isinstance(val, list) else val})
 
 
+async def api_staff_people(req):
+    """staff only: who started the bot or opened the app, newest first, 40 at a time; the page asks again every 5 seconds"""
+    u = await _user(req)
+    if not await _is_staff(u["id"]):
+        raise web.HTTPForbidden()
+    q = (req.query.get("q") or "").strip().lstrip("@")[:40].lower()
+    try:
+        off = max(0, min(100000, int(req.query.get("off") or 0)))
+    except Exception:
+        off = 0
+    now = int(time.time())
+    with B.db() as c:
+        tot = c.execute("select count(*), sum(last>=?), sum(first>=?) from wk_people", (now - 86400, now - 86400)).fetchone()
+        sel = "select user_id, name, username, first, last, how from wk_people "
+        if q and q.isdigit():
+            cur = c.execute(sel + "where user_id=?", (int(q),))
+        elif q:
+            like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            cur = c.execute(sel + "where name like ? escape '\\' or username like ? escape '\\' order by last desc limit 41 offset ?", (like, like, off))
+        else:
+            cur = c.execute(sel + "order by last desc limit 41 offset ?", (off,))
+        rows = [tuple(r) for r in cur]
+    out = []
+    for i, nm, un, first, last, how in rows[:40]:
+        hm, dd, _iso = _when(0, int(last), now)
+        out.append({"uid": int(i), "name": nm or (("@" + un) if un else str(i)), "username": un or "", "pic": _pic_v(int(i), 300), "when": dd + " " + hm,
+                    "new": int(first) >= now - 86400, "start": how == "start"})
+    return J({"total": int(tot[0] or 0), "day": int(tot[1] or 0), "new": int(tot[2] or 0), "rows": out, "more": len(rows) > 40, "off": off})
+
+
+TG_RIGHTS = (("can_delete_messages", "پاک کردن پیام"), ("can_restrict_members", "بن و سکوت"), ("can_pin_messages", "سنجاق پیام"), ("can_invite_users", "دعوت با لینک"),
+             ("can_manage_video_chats", "مدیریت ویس‌چت"), ("can_change_info", "تغییر نام و عکس گروپ"), ("can_promote_members", "ادمین کردن دیگران"))
+TG_OWNER_ONLY = ("can_change_info", "can_promote_members")      # a senior admin may not hand these out
+
+
+def _pic_v(uid, fresh=0):
+    """address of a person's picture that changes when the picture does; fresh = seconds after which Telegram is asked again (in the background)"""
+    u = _user_pic(uid)
+    v = _UPIC.get(uid)
+    if not u:
+        if fresh and v and v[0] - time.time() < 600 - fresh:
+            _spawn(("up", uid), _pic_fetch(uid))
+        return ""
+    if v and v[1]:
+        import zlib
+        u += "?v=%x" % (zlib.crc32(v[1][:4096]) ^ len(v[1]))
+        if fresh and v[0] - time.time() < 21600 - fresh:
+            _spawn(("up", uid), _pic_fetch(uid))
+    return u
+
+
+async def api_admins(req):
+    """the admins of one group as they are NOW: the page asks every 5 seconds. One call to Telegram for the list; pictures are looked at again every 30 seconds."""
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    uid = u["id"]
+    lang = _pref_lang(uid) or _lang(cid)
+    bot = _bot()
+    mp = await _fresh_admins(cid)
+    rights, role = await P.rights_of(bot, cid, uid)
+    me = mp.get((P.APP.get("ME") or {}).get("id")) if mp else None
+    sen = set(g["s"].get("seniors") or [])
+    today0 = int((time.time() + B.KABUL) // 86400 * 86400 - B.KABUL)
+    did = {}
+    try:
+        with B.db() as c:
+            for r in c.execute("select actor, kind, count(distinct victim) from wk_abm_ev where chat_id=? and ts>=? group by actor, kind", (cid, today0)):
+                did.setdefault(int(r[0]), {})[r[1]] = int(r[2])
+    except Exception:
+        pass
+    out = []
+    for a in (mp or {}).values():
+        if a.user.is_bot:
+            continue
+        owner = getattr(a.status, "value", a.status) == "creator"
+        try:
+            br, _r = await P.rights_of(bot, cid, a.user.id)
+        except Exception:
+            br = set()
+        out.append({"id": a.user.id, "name": ((a.user.first_name or "") + " " + (a.user.last_name or "")).strip()[:40] or str(a.user.id), "username": a.user.username or "",
+                    "pic": _pic_v(a.user.id, 30), "owner": owner, "senior": a.user.id in sen, "safe": bool(getattr(a, "can_be_edited", False)),
+                    "title": getattr(a, "custom_title", None) or "", "rights": sorted(br), "tg": {k: bool(owner or getattr(a, k, False)) for k, _fa in TG_RIGHTS},
+                    "did": did.get(a.user.id, {})})
+    out.sort(key=lambda x: (not x["owner"], not x["senior"], not x["safe"], x["name"]))
+    boss = role in ("owner", "developer", "assistant")
+    return J({"admins": out, "can_grant": bool(P.can_grant(role)), "is_owner": boss, "me": uid,
+              "bot": {k: bool(me is not None and getattr(me, k, False)) for k, _fa in TG_RIGHTS},
+              "tgr": [[k, await _t(fa, lang)] + ([1] if k in TG_OWNER_ONLY else []) for k, fa in TG_RIGHTS]})
+
+
 # ---------------- api: admins (rights / senior / demote) ----------------
 async def api_admin(req):
     u = await _user(req)
@@ -3789,6 +3904,37 @@ async def api_admin(req):
             s_.setdefault("rights", {}).setdefault(str(target), {})[r] = new
         P._apply(cid, uid, "حق %s برای %d: %s" % (P.R_FA[r], target, "داد" if new else "گرفت"), fn)
         return J({"ok": True, "v": new})
+    if act == "tg":
+        # one of Telegram's own rights of an admin the bot appointed. The bot can only hand out what it has itself.
+        r = str(d.get("right", ""))
+        if r not in dict(TG_RIGHTS):
+            return J({"ok": False, "error": "bad_value"}, 400)
+        if r in TG_OWNER_ONLY and role not in ("owner", "developer", "assistant"):
+            return J({"ok": False, "error": "owner_only"}, 403)
+        on = d.get("value") in (1, True, "1", "true")
+        cm = (await _fresh_admins(cid) or {}).get(target)
+        if cm is None or getattr(cm.status, "value", cm.status) != "administrator" or not getattr(cm, "can_be_edited", False):
+            return J({"ok": False, "error": "not_bot_promoted"}, 400)
+        me = await P._me(bot, cid, fresh=True)
+        if me is None or not getattr(me, "can_promote_members", False):
+            return J({"ok": False, "error": "bot_no_promote"}, 400)
+        if on and not getattr(me, r, False):
+            return J({"ok": False, "error": "bot_lacks"}, 400)
+        import wrank
+        new = {k: bool(getattr(cm, k, False)) and bool(getattr(me, k, False)) for k in wrank.ALL_RIGHTS}
+        new[r] = bool(on)
+        new["can_manage_chat"] = True                    # stays an admin even with every switch off
+        ok, res = await P.api(bot, "promoteChatMember", chat_id=cid, user_id=target, **new)
+        if not ok:
+            _log("tg right: %s" % str(res)[:80])
+            return J({"ok": False, "error": "tg_refused"}, 400)
+        title = getattr(cm, "custom_title", None)
+        if title:
+            await P.api(bot, "setChatAdministratorCustomTitle", chat_id=cid, user_id=target, custom_title=title)
+        P._ADMS.pop(cid, None)
+        P._MEM.pop((cid, target), None)
+        P.APP["logit"](cid, target, "panel", "حق تلگرام %s: %s (%d)" % (dict(TG_RIGHTS)[r], "داد" if on else "گرفت", uid))
+        return J({"ok": True, "v": 1 if on else 0})
     if act == "senior":
         if role not in ("owner", "developer", "assistant"):
             return J({"ok": False, "error": "owner_only"}, 403)
@@ -3923,6 +4069,17 @@ _S = {"menu": False}
 _MENU_CHAT = {}            # chat_id -> last time the per-chat menu button was pointed at the new app
 
 
+async def _start_seen(bot, chat_id):
+    """/start in the private chat: the person is noted with name (asked from Telegram once, in the background)"""
+    try:
+        if chat_id > 0:
+            ch = await asyncio.wait_for(bot.get_chat(chat_id), 8)
+            _seen_person(chat_id, ((ch.first_name or "") + " " + (ch.last_name or "")).strip(), ch.username or "", "start")
+    except Exception:
+        _SEENP.pop(chat_id, None)
+        _seen_person(chat_id, "", "", "start")
+
+
 async def _menu_for_chat(bot, chat_id):
     """bot.py's /start sets a per-chat menu button to the old web app; a per-chat button beats the default one, so after a /start
     the «پنل» button must be pointed at the new mini app again (for that chat), a moment after bot.py's handler ran"""
@@ -3943,6 +4100,7 @@ def menu_for_chat(bot, chat_id):
             _MENU_CHAT.pop(k, None)
     try:
         asyncio.get_running_loop().create_task(_menu_for_chat(bot, chat_id))
+        _spawn(("st", chat_id), _start_seen(bot, chat_id))
     except Exception:
         pass
 
@@ -4105,6 +4263,8 @@ def install(app, wglobals):
     app.router.add_get("/wk/api/s/g/{cid}", api_group)
     app.router.add_post("/wk/api/s/g/{cid}/set", api_set)
     app.router.add_post("/wk/api/s/g/{cid}/admin", api_admin)
+    app.router.add_get("/wk/api/s/g/{cid}/admins", api_admins)
+    app.router.add_get("/wk/api/s/staff/people", api_staff_people)
     app.router.add_post("/wk/api/s/g/{cid}/free", api_free)
     app.router.add_post("/wk/api/s/g/{cid}/reply", api_reply)
     app.router.add_get("/wk/api/s/g/{cid}/timeline", api_timeline)

@@ -51,16 +51,16 @@ s = s[:a] + css + skin + s[b:]
 rep('<div class="top"><div class="hd2"><div class="meb" id="meb" role="button" onclick="go(\'me\')"></div><div><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><div class="lg" id="lg" onclick="langMenu(event)">',
     '<div class="top" id="top"><div class="hrow"><div class="hd2" id="hd2"><div class="htx"><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><span id="hpill"></span><div class="meb" id="meb"></div><div class="lg" id="lg">')
 rep('<div class="ib" id="topbtn" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/><path d="M9 12l2 2 4-4"/></svg></div></div></div>',
-    '<div class="ib" id="topbtn" role="button" aria-label="back" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div></div></div></div>')
+    '<div class="ib" id="topbtn" role="button" aria-label="back" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div></div></div><div class="gnav" id="gnav" role="tablist"></div></div>')
 rep('<div class="room" id="room"></div>', '<i id="fsp"></i><div class="room" id="room"></div>')
-rep('<div class="scr" id="s-group"></div>\n<div class="scr" id="s-staff"></div>', '<div class="scr" id="s-group"></div>\n<div class="scr" id="s-mem"></div>\n<div class="scr" id="s-more"></div>\n<div class="scr" id="s-staff"></div>')
+rep('<div class="scr" id="s-group"></div>\n<div class="scr" id="s-staff"></div>', '<div class="scr" id="s-gsum"></div>\n<div class="scr" id="s-group"></div>\n<div class="scr" id="s-adm"></div>\n<div class="scr" id="s-mem"></div>\n<div class="scr" id="s-more"></div>\n<div class="scr" id="s-staff"></div>')
 a = s.index('<div class="tab">'); b = s.index('</div>\n</div>\n<div class="shade"', a)
 s = s[:a] + '''<div class="tab" role="tablist">
- <div id="t-home" class="on" role="tab" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 00-1-1h-4a1 1 0 00-1 1v8"/><path d="M3 10a2 2 0 01.7-1.5l7-6a2 2 0 012.6 0l7 6A2 2 0 0121 10v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span>خانه</span></div>
- <div id="t-group" role="tab" onclick="go('group')"><svg class="i" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 01-.6 0C7.500 20.500 4 18 4 13V6a1 1 0 011-1c2 0 4.500-1.200 6.200-2.700a1.200 1.200 0 011.600 0C14.500 3.800 17 5 19 5a1 1 0 011 1z"/></svg><span>محافظت</span></div>
- <div id="t-mem" role="tab" onclick="go('mem')"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.900M16 3.100a4 4 0 010 7.800"/></svg><span>اعضا</span></div>
+ <div id="t-home" class="on" role="tab" onclick="go('home')"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.900M16 3.100a4 4 0 010 7.800"/></svg><span>گروپ‌ها</span></div>
+ <div id="t-pc" role="tab" onclick="go('pc')"><svg class="i" viewBox="0 0 24 24"><path d="M7.900 20A9 9 0 104 16.100L2 22z"/></svg><span>چت‌ها</span></div>
  <div id="t-games" role="tab" onclick="go('games')"><svg class="i" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.300 5H6.700a4 4 0 00-4 3.600C2.600 9.400 2 14.500 2 16a3 3 0 003 3c1 0 1.500-.5 2-1l1.400-1.400a2 2 0 011.400-.6h4.400a2 2 0 011.400.6L17 18c.5.5 1 1 2 1a3 3 0 003-3c0-1.500-.6-6.600-.7-7.300A4 4 0 0017.300 5z"/></svg><span>بازی</span></div>
- <div id="t-more" role="tab" onclick="go('more')"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.500"/><rect x="14" y="3" width="7" height="7" rx="1.500"/><rect x="14" y="14" width="7" height="7" rx="1.500"/><rect x="3" y="14" width="7" height="7" rx="1.500"/></svg><span>بیشتر</span></div>
+ <div id="t-staff" role="tab" style="display:none" onclick="go('staff')"><svg class="i" viewBox="0 0 24 24"><path d="M20 13c0 5-3.500 7.500-7.700 9a1 1 0 01-.6 0C7.500 20.500 4 18 4 13V6a1 1 0 011-1c2 0 4.500-1.200 6.200-2.700a1.200 1.200 0 011.600 0C14.500 3.800 17 5 19 5a1 1 0 011 1z"/><path d="M9 12l2 2 4-4"/></svg><span>ستاد</span></div>
+ <div id="t-me" role="tab" onclick="go('me')"><svg class="i" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 00-4-4H9a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>من</span></div>
 ''' + s[b:]
 # ---------------- start-up ----------------
 rep('''window.WK0 = (function () { try { var d = new URLSearchParams(location.hash.slice(1)).get("tgWebAppData") || ""; if (!d) return null; return {init: d, p: fetch("/wk/api/s/me", {headers: {"X-Init-Data": d}}).then(function (r) { return r.status === 200 ? r.json() : null; }).catch(function () { return null; })}; } catch (e) { return null; } })();''',
@@ -71,7 +71,7 @@ rep('if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor("#120a0c"); TG.s
     '''if (TG) { try { TG.ready(); TG.expand(); TG.setHeaderColor("#E23D4D"); TG.setBackgroundColor("#FFF5F2"); } catch (e) {} try { TG.setBottomBarColor("#FFF5F2"); } catch (e) {}
   /* on a phone the app takes the whole screen: the red band reaches the top and Telegram's own close / back button lies on it */
   try { if (INIT && /^(ios|android)$/.test(TG.platform || "") && TG.isVersionAtLeast && TG.isVersionAtLeast("8.0") && TG.requestFullscreen && !TG.isFullscreen) TG.requestFullscreen(); } catch (e) {} }''')
-rep('const MEV = 28;', 'const MEV = 34;')
+rep('const MEV = 28;', 'const MEV = 37;')
 # ---------------- old pages out ----------------
 lines = s.split('\n')
 TOP = re.compile(r'^(async function |function |const |let |var |// |/\* |document\.|window\.|addEventListener|\(\(\) =>|loadMe\(\);|</script>)')
@@ -116,6 +116,7 @@ for x, y, n in (('style="width:28px;height:28px;color:#7ee2a8"', 'style="width:2
     if x in s: s = s.replace(x, y)
 rep('const NCOL = ["#ff9d9d", "#ffd166", "#7ee2a8", "#9cc2ff", "#d9b3ff", "#ffb39c"];', 'const NCOL = ["#C02350", "#8A5600", "#0B7F73", "#2A56B8", "#6B3FC0", "#B4532A"];')      # names in a chat: readable on a white bubble
 rep('<span class="tg2" style="background:#ffffff0c;color:var(--mut);margin:0 0 0 6px;cursor:pointer"', '<span class="tg2" style="background:#F4ECF1;color:var(--mut);margin:0 0 0 6px;cursor:pointer"')
+rep('async function openGuide() { go("home"); if (await ensureHelp()) { const e = $("help-card"); if (e) e.scrollIntoView({block: "start"}); } }', 'async function openGuide() { openHelpHome(); }')
 new = open(M + 'new.js', encoding='utf-8').read()
 rep('loadMe();\n</script></body></html>', new + 'loadMe();\n</script></body></html>')
 left = sorted(set(re.findall(r'#(?:7ee2a8|ffffff0c|2fbf7122|120a0c|0b0809)\b', s[s.index('</style>'):])))

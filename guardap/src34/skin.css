@@ -186,3 +186,27 @@ input[type=checkbox]:checked{background:var(--red)!important;border-color:var(--
 html.inr .toast{top:calc(72px + var(--fst))}
 .gfr u{border-color:rgba(255,255,255,.14);border-top-color:#E23D4D}
 @media (max-width:350px){:root{--px:12px}.top{padding-inline:14px}.tls,.tp3{gap:8px}.hr .ht b{font-size:19px}.drg{width:80px;height:80px}.drg img{width:76px;height:76px}.top h1{font-size:19px}}
+/* ---- rev 37: the list of groups, the pages of a group in the red band, live lists ---- */
+.gnav{display:none;gap:3px;padding:4px;border-radius:16px;background:rgba(60,10,30,.24);margin-top:10px}.gnav.on{display:flex}
+.gnav span{flex:1;min-width:0;text-align:center;font-weight:700;font-size:12.5px;line-height:34px;height:34px;border-radius:12px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.gnav span.on{background:#fff;color:var(--red2)}
+.hgs[role=button] .av{border-radius:50%}.hgs .av img{border-radius:inherit}
+.wt{position:relative;background:#fff;border-radius:22px;box-shadow:var(--sh);padding:10px;margin-bottom:10px}
+.wt .wh{display:flex;justify-content:space-between;align-items:center;padding:0 6px 8px}.wt .wh b{font-size:14.5px}.wt .wh small{color:var(--mut);font-size:11.5px}
+.wt .wc{display:flex;gap:7px}.wt .wc div{flex:1;min-width:0;border-radius:16px;padding:8px 4px 7px;text-align:center;cursor:pointer}.wt .wc div:active{opacity:.65}
+.wt .wc b{display:block;font-size:19px;line-height:1.2;font-variant-numeric:tabular-nums}.wt .wc small{display:block;font-weight:700;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wt .wc .ok{background:#E4F8F4;color:var(--okt)}.wt .wc .w{background:#FFF1CF;color:var(--wat)}.wt .wc .bad{background:#FFE6E3;color:var(--red2)}.wt .wc .z{opacity:.5;pointer-events:none}
+.wt .calm{min-height:44px;padding:0 6px}
+.gc{display:flex;align-items:center;gap:8px;background:#fff;border-radius:20px;box-shadow:var(--sh);padding:9px 11px;margin-bottom:9px}
+.gc .gm{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}.gc .gm:active{opacity:.65}.gc .av{width:44px;height:44px;font-size:17px;flex:none}
+.gc .tx{flex:1;min-width:0}.gc .tx b{display:block;font-size:14.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gc .tx small{display:flex;align-items:center;gap:6px;margin-top:2px;min-width:0}.gc .tx small i{font-style:normal;color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gc .pill{flex:none}
+.qb{width:38px;height:38px;flex:none;border-radius:13px;background:#FBEDEA;color:#5E4B64;display:grid;place-items:center;cursor:pointer}.qb:active{opacity:.65}.qb svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.addg{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:16px;border:1.5px dashed #E3A9B4;color:var(--red2);font-weight:700;font-size:13.5px;cursor:pointer;margin-bottom:12px}.addg:active{opacity:.65}.addg svg{width:18px;height:18px}
+.tl2.qt{border:2px solid transparent;padding:7px 4px 6px}.tl2.qt.on{border-color:var(--ok)}.tl2.qt.on small{color:var(--okt);font-weight:700}
+.h2 i.lv{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:12px;background:#E4F8F4;color:var(--okt);font-weight:700;font-size:11.5px}.h2 i.lv u{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:lvp 1.6s ease-in-out infinite}
+@keyframes lvp{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.h2 i.lv u{animation:none}}
+.bt.sm{flex:none;padding:6px 13px;font-size:12.5px;border-radius:12px}
+.ls.sw .rw{min-height:46px;padding:5px 2px}.ls .rw .tg{flex:none}
+.rw .av img,.mcd .av img,.tp3 .av img,.qc .av img{border-radius:inherit}
+.stp2{display:flex;gap:12px;padding:8px 0}.stp2 em{width:28px;height:28px;flex:none;border-radius:50%;background:#FFE6E3;color:var(--red2);font-style:normal;font-weight:700;font-size:14px;display:grid;place-items:center}.stp2 b{display:block;font-size:13.5px;line-height:1.5}.stp2 small{display:block;color:var(--mut);font-size:12px;line-height:1.6}
+.sheet .sr .av{width:38px;height:38px;font-size:15px;flex:none}.sheet .ls{box-shadow:none;margin-bottom:10px}
