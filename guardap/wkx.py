@@ -3,13 +3,14 @@ loop. wkhyper.install() calls install(); it loads wfun (bio, joke, asl, points �
 admins, the whole help). Every part is loaded on its own: when one of them fails, the others and the bot go on."""
 import asyncio, html, io, re, time
 
-REV = 2
+REV = 3
 P = None
 APP = {}
 ANON = 1087968824
 PARTS = ("wfun", "wtools", "wtrust", "whelp")
 READY = []
 _T = set()
+DIG = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 _S = {"loop": None}
 TEXT, SEEN, PRE, TICK, CB = [], [], [], [], {}       # hooks: async on_text(m, tx, g) · sync seen(m) · async pre(m, g) · async tick(bot) · {letter: async cb(q, op, parts)}
 
@@ -157,12 +158,51 @@ async def picture(bot, fid, limit=15):
     return buf.getvalue()
 
 
+# ---------------- short names ----------------
+# short word -> the command it stands for, who it counts for ("" everybody, "a" an admin, "o" an owner); for everybody else the word is ordinary talk
+CITIES = set("کابل هرات مزار بلخ قندهار ننگرهار جلال‌آباد جلال آباد کندز قندوز بدخشان فیض‌آباد تخار تالقان بغلان پلخمری بامیان غزنی گردیز خوست پکتیا هلمند لشکرگاه فراه نیمروز زرنج بادغیس غور فاریاب میمنه جوزجان شبرغان سرپل پنجشیر پروان چاریکار کاپیسا لوگر وردک زابل لغمان کنر نورستان دایکندی سمنگان ارزگان "
+             "تهران مشهد اصفهان شیراز تبریز قم کرج اهواز کرمان یزد رشت زاهدان همدان ارومیه پاکستان پیشاور کویته اسلام‌آباد لاهور کراچی دهلی استانبول آنکارا دبی دوحه ریاض مکه مدینه جده بغداد نجف کربلا دوشنبه تاشکند مسکو برلین لایپزیگ هامبورگ مونیخ فرانکفورت کلن وین پاریس لندن استکهلم اسلو کپنهاگ آمستردام بروکسل رم مادرید زوریخ تورنتو نیویورک واشنگتن سیدنی ملبورن".split())
+SHORT = [
+    (r"امن", lambda x: "امن کردن ادمین ها", "o"), (r"خیانت", lambda x: "قانون خیانت", "o"), (r"برگشت", lambda x: "برگرداندن بن", "a"),
+    (r"لیمیت (\d{1,3}) (\d{1,4})", lambda x: "لیمیت %s در %s دقیقه" % (x[1], x[2]), "a"), (r"(?:اد|ادد) (\d{1,3} \d{1,4} (?:دقیقه|ساعت|روز))", lambda x: "اد اجباری " + x[1], "a"),
+    (r"آمار (\d{1,2}(?::\d{2})?|روشن|خاموش)", lambda x: "آمار خودکار " + x[1], "a"), (r"ورود (روشن|دستی|خاموش)", lambda x: "ورود با تأیید " + x[1], "a"),
+    (r"(?:یاد|یادم) (\d{1,4} (?:دقیقه|ساعت|روز)(?: [\s\S]+)?)", lambda x: "یادآوری " + x[1], ""), (r"نماز(?: (.+))?", lambda x: "اوقات نماز" + (" " + x[1] if x[1] else "") if not x[1] or x[1].split(" ")[0] in CITIES else None, ""),
+]
+SHORT = [(re.compile(a), b, c) for a, b, c in SHORT]
+
+
+async def long_name(m, tx):
+    """the command behind a short name, written into the message, so that every part of the bot reads it; None = no short name"""
+    for rx, f, who in SHORT:
+        x = rx.fullmatch(tx)
+        if not x:
+            continue
+        t = f(x)
+        if not t:
+            return None
+        if who:
+            role = await P.role_of(m.bot, m.chat.id, m.from_user.id)
+            if role is None or (who == "o" and role not in ("owner", "developer", "assistant")):
+                return None
+        try:
+            import wreply
+            if any(r["mode"] == "exact" and r["key"] == wreply.norm_key(tx) for r in wreply.rows(m.chat.id)):
+                return None                              # the group has its own answer to this word
+        except Exception:
+            pass
+        m.__dict__["text"] = t
+        return t
+    return None
+
+
 # ---------------- the hooks ----------------
 async def _text(m):
     g = APP["group"](m.chat.id)
     tx = P._norm(m.text)
     if not tx or len(tx) > 1200:
         return False
+    if APP["active"](g) and len(tx) < 700:
+        tx = P._norm(await long_name(m, tx.translate(DIG)) or m.text)
     for f in TEXT:
         try:
             if await f(m, tx, g):

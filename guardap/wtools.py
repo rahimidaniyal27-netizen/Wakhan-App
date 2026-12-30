@@ -497,7 +497,7 @@ async def on_text(m, tx, g):
             else:
                 await ask(bot, cid, u.id, "%s <b>%d پیام %s آخر پاک شود؟</b>%s\n<i>نجوا و پیام سنجاق‌شده می‌ماند.</i>" % (P.E("trash", "🧹"), len(ids), span(secs), "\n<i>ربات فقط تا 47 ساعت پیش را می‌تواند.</i>" if secs > KEEP else ""), job(cid, u.id, "msgs", ids, need="purge"), "پاک کن")
         return ok is not None
-    if re.fullmatch(r"(?:حذف|پاک کن|پاکسازی) (?:همه )?(?:ی )?پیام ?ها(?:ی ?ش|یش|ش|ی او|ی این|ی کاربر)?", tx) and r is not None:
+    if r is not None and (tx in ("حذف همه", "حذف همش", "حذف همه اش") or re.fullmatch(r"(?:حذف|پاک کن|پاکسازی) (?:همه )?(?:ی )?پیام ?ها(?:ی ?ش|یش|ش|ی او|ی این|ی کاربر)?", tx)):
         ok = await right("purge")
         if ok:
             t = await X.user_of(m)
@@ -630,10 +630,10 @@ async def on_text(m, tx, g):
     if mt:
         ok = await right("owner")
         if ok:
-            if mt.group(1):
-                P._apply(cid, u.id, tx, lambda s: s.update(anon_ok=1 if mt.group(1) == "روشن" else 0))
+            want = {"روشن": 1, "خاموش": 0}.get(mt.group(1), 0 if g["s"].get("anon_ok") else 1)        # the bare command switches over
+            P._apply(cid, u.id, "ادمین ناشناس %s" % ("روشن" if want else "خاموش"), lambda s: s.update(anon_ok=want))
             on = g["s"].get("anon_ok")
-            await X.note(m, "ادمین ناشناس: <b>%s</b>\n<i>روشن که باشد، ادمینی که «ناشناس» است هم می‌تواند بن، سکوت، اخطار، اخراج، حذف، سنجاق و قفل بزند. مقام و تنظیمات نه. نامش در گزارش‌ها «ناشناس» می‌آید.</i>" % ("روشن" if on else "خاموش"), 40)
+            await X.note(m, "ادمین ناشناس: <b>%s</b>\n<i>روشن که باشد، ادمینی که «ناشناس» است هم می‌تواند بن، سکوت، اخطار، اخراج، حذف، سنجاق و قفل بزند. مقام و تنظیمات نه. دوباره بنویسی، برعکس می‌شود.</i>" % ("روشن" if on else "خاموش"), 40)
         return ok is not None
     mt = re.fullmatch(r"(?:اد|ادد|افزودن) اجباری (\d{1,3}) (?:برای )?" + DUR, tx)
     if mt:

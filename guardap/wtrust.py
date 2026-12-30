@@ -2,7 +2,7 @@
   Rules of a group (only its owners change them): off / warn / remove for: mass ban, mass mute, mass deleting through the bot, naming an admin, removing
   another admin, changing the name or picture, taking rights from the bot. The limits and the messages stay those of wbetray; only an admin the bot itself
   appointed can be removed by it, whoever was made by hand is reported.
-  «امن کردن ادمین‌ها»: the owner switches it on for an hour and takes the admins made by hand out in Telegram; the bot appoints each of them again at once
+  «امن کردن ادمین‌ها» («امن»): the owner switches it on for an hour and takes the admins made by hand out in Telegram; the bot appoints each of them again at once
   with the same rights and title (never the right to add admins) — from then on it can remove them."""
 import contextvars, re, time, types
 import wkx as X
