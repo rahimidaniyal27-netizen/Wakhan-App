@@ -597,7 +597,7 @@ async function loadMe() {
   const same = shown && was === JSON.stringify(ME);
   UI = ME.ui; LANG = ME.lang || "fa"; langUi();
   if (shown) { if (!same && curTab() === "home" && !HTOPIC && !SUB) { const y = scrollY; renderHome(); headHome(); scrollTo(0, y); } else showStaffTab(); }
-  else { renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st); if (st === "pc" && PSTART) openRoom(PSTART); if (PLAY) { const q = PLAY; PLAY = null; playFrom(q); } }
+  else { renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st); if (st === "pc" && PSTART) { openRoom(PSTART); if (PCALL) { PCALL = false; voice(V => V.join("p:" + PSTART)); } } if (PLAY) { const q = PLAY; PLAY = null; playFrom(q); } }
   if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: MEV, me: ME}); if (curTab() === "home" && !HTOPIC && !SUB) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
   setTimeout(() => { const g = ME.groups[0]; if (g && !G && curTab() === "home") fetchGroup(g.id).catch(() => {}); }, 350);
 }
@@ -1044,7 +1044,7 @@ function openSheet(title, body) {
   requestAnimationFrame(() => { $("shade").classList.add("on"); e.classList.add("on"); }); document.documentElement.classList.add("lock");
   tgBack(closeSheet);
 }
-function closeSheet() { $("sheet").classList.remove("on"); $("shade").classList.remove("on"); document.documentElement.classList.remove("lock"); tgBack(RM ? roomBack : null); if (RM) RM.sheet = ""; }
+function closeSheet() { $("sheet").classList.remove("on"); $("shade").classList.remove("on"); document.documentElement.classList.remove("lock"); tgBack(VBK || (RM ? roomBack : null)); if (RM) RM.sheet = ""; }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !MAF) closeSheet(); });
 /* ---- shop: folder of my groups -> half page -> group -> prices -> payment ---- */
 const SH = {d: null, cid: null, m: 1, other: 0, cur: null, porn: 0, promo: null, code: false, ord: null, img: "", busy: false};
@@ -1199,7 +1199,7 @@ function mePick(id) { haptic("medium"); PG = id; LS.set("wk_pg_" + UID0, id); cl
 async function openGuide() { openHelpHome(); }
 /* ---- private chats: the list, and one open chat that lies over the whole page ---- */
 Object.assign(ICONS, {keyb: '<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6.500 10h.01M10.200 10h.01M13.800 10h.01M17.500 10h.01M8 14.300h8"/>', redo: '<path d="M19.500 12a7.500 7.500 0 11-2.300-5.400M19.500 4v4h-4"/>'});
-let PL = null, RM = null, PSTART = "", PLT = 0, SKEW = 0, KB = 0;
+let PL = null, RM = null, PCALL = false, PSTART = "", PLT = 0, SKEW = 0, KB = 0;
 const OUT = {}, FULL = {}, BADP = new Set();
 const NCOL = ["#C02350", "#8A5600", "#0B7F73", "#2A56B8", "#6B3FC0", "#B4532A"];
 const HUE = [[227, 50, 63], [214, 138, 32], [38, 150, 96], [58, 108, 214], [138, 82, 206], [206, 84, 60]], hue = u => { const c = HUE[Math.abs(u) % 6]; return "background:linear-gradient(140deg,rgb(" + c + "),rgb(" + c.map(v => Math.round(v * .48)) + "))"; };
@@ -1251,6 +1251,7 @@ function drawPc() {
 /* -- one chat: opening and closing -- */
 const wmark = () => { const t = '<svg xmlns="http://www.w3.org/2000/svg" width="230" height="170"><text x="18" y="104" transform="rotate(-24 100 85)" fill="#fff" font-family="sans-serif" font-size="15" font-weight="700">ID ' + UID0 + '</text></svg>'; return "url(data:image/svg+xml," + encodeURIComponent(t).replace(/'/g, "%27").replace(/\(/g, "%28").replace(/\)/g, "%29") + ")"; };
 function openRoom(id) {
+  setTimeout(voiceMini, 0); voiceLoad().catch(() => {});
   if (RM) { if (RM.id === id) return; closeRoom(); }
   haptic(); const row = PL && PL.rooms.find(r => r.id === id), e = $("room");
   const R = RM = {id: id, me: UID0, mem: row ? row.mem.map(m => Object.assign({seen: 0}, m)) : [], owner: 0, max: 6, call: row ? row.call : 0, group: "", msgs: [], out: OUT[id] || (OUT[id] = []), kn: {}, pics: {}, els: new Map(), last: 0, seenN: 0, first: 0, sig: "", dist: 0, more: false, ready: false, re: null, eo: false, sheet: "", y: scrollY};
@@ -1268,6 +1269,7 @@ function openRoom(id) {
   roomFit(); roomLoop(R); if (R.out.some(o => o.st === "wait")) pump(R);
 }
 function closeRoom() {
+  setTimeout(voiceMini, 0);
   const R = RM; if (!R) return; const a = document.activeElement; if (a && a.blur && a !== document.body) a.blur();
   DR.set(R.id, $("ptx") ? $("ptx").value.trim() : ""); RM = null; if (R.ro) R.ro.disconnect(); if (R.ctl) R.ctl.abort(); if (R.wake) R.wake(); pzClose();
   if (R.sheet) closeSheet(); tgBack(null); try { TG.enableVerticalSwipes(); } catch (e) {}
@@ -1399,10 +1401,10 @@ function drawMsgs(R, fresh_) {
 function drawHead(R) {
   if (RM !== R) return; const o = R.mem.filter(m => m.uid !== R.me), many = R.mem.length;
   paintTo($("rhd"), '<div class="who" role="button" onclick="roomSheet()">' + pair(o) + '<div class="gt">' + names(o) + '<small' + (R.show ? ' class="off"' : '') + '>' + h(R.show ? T("pc_off") : many ? T("pc_sub", {n: many}) + (R.group ? " · " + R.group : "") : "") + '</small></div></div><div class="ib g" role="button" onclick="roomCall()">' + I("phone") + '</div><div class="ib rbk" role="button" onclick="closeRoom()"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>');
-  paintTo($("rlive"), R.call ? '<div class="live2">' + I("phone") + '<b>' + h(T("pc_call_on", {n: R.call})) + '</b><span class="btn2" role="button" onclick="roomCall()">' + h(T("pc_join")) + '</span></div>' : ''); hold(R);
+  paintTo($("rlive"), R.call ? '<div class="live2">' + I("phone") + '<b>' + h(T("pc_call_on", {n: R.call})) + '</b><span class="btn2" role="button" onclick="roomCall()">' + h(T(VMOD && VMOD.v && VMOD.v.key === "p:" + R.id ? "vc_return" : "pc_join")) + '</span></div>' : ''); hold(R);
 }
 function drawRe(R) { if (RM !== R) return; paintTo($("rrq"), R.re ? '<div class="rq">' + I("reply") + '<div class="gt"><b>' + h(T("pc_re", {n: R.re.uid === R.me ? T("pc_you2") : R.re.name})) + '</b><small dir="auto">' + h(R.re.img ? T("pc_photo") : R.re.text) + '</small></div><span class="rx" role="button" onclick="RM.re=null;drawRe(RM)">' + I("close") + '</span></div>' : ''); hold(R); }
-function roomCall() { const R = RM; if (!R) return; haptic("medium"); DR.set(R.id, $("ptx").value.trim()); location.href = "/wk/?old=1&call=" + R.id + location.hash; }
+function roomCall() { const R = RM; if (!R) return; haptic("medium"); if (GV("voice") !== "0") { const o = R.mem.find(m => m.uid !== R.me); try { document.activeElement.blur(); } catch (e) {} return voice(V => V.join("p:" + R.id, {title: o && R.mem.length < 3 ? o.name : ""})); } DR.set(R.id, $("ptx").value.trim()); location.href = "/wk/?old=1&call=" + R.id + location.hash; }
 /* -- the place in the list -- */
 function hold(R) { const m = $("msgs"); if (RM !== R || !m) return; const t = m.scrollHeight - m.clientHeight - R.dist; if (Math.abs(m.scrollTop - t) > .6) m.scrollTop = t; }
 function onScroll(R) { const m = $("msgs"); if (RM !== R || !m) return; const d = m.scrollHeight - m.clientHeight - m.scrollTop; R.dist = d < 2 ? 0 : d; R.moved = Date.now(); jump(R); if (R.ready && R.more && m.scrollTop < 700) older(R); clearTimeout(R.lk); R.lk = setTimeout(() => look(R), 200); }
@@ -1526,6 +1528,7 @@ async function gfetch(path, body, stop) {      /* like api(), but the group page
   if (r.status === 401) throw new Error("auth"); if (r.status >= 500) throw new Error("server"); return r.json();
 }
 function renderGames() {
+  voiceLoad().catch(() => {});
   $("ttl").textContent = T("games"); $("sub").textContent = T("g_sub"); paintGames(); if (GV("ludo") !== "0" && !MAF) gfetch("/wk/api/s/ld/rooms").then(d => { const m = d && d.mine; LRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
   if (GV("mafia") !== "0" && !MAF) gfetch("/wk/api/s/mf/rooms").then(d => { const m = d && d.mine; MRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
   if (GV("fisk") !== "0" && !MAF) gfetch("/wk/api/s/fk/rooms").then(d => { const m = d && d.mine; FRES = m && m.phase !== "over" && /^[A-Z2-9]{6}$/.test(m.code) ? m : null; paintGames(); }).catch(() => {});
@@ -1545,7 +1548,7 @@ function paintGames() {
     (r ? runCard("lud", "openLudo({c:'" + r.code + "'})", "/wk/gs/ludo/" + h(GV("ludo")) + "/games-ui/assets/flow/gc_ludo.jpg", T(r.started ? "gm_run" : "gm_wait"), T("gm_ludo") + " · " + ppl((r.n || 0) + (r.w || 0) || 1)) : "") +
     '<div class="gx-g">' + GMS.map(([k, a, b]) => '<div class="gx-t ' + k + '" role="button" style="--a:' + a + ";--b2:" + b + '" onclick="openGame(\'' + k + '\')">' + (k === "mafia" ? '<div class="cut">' : "") + '<img src="' + gimg("logo_" + k) + '" alt="">' + (k === "mafia" ? "</div>" : "") + '<div class="tx"><b>' + h(T("gm_" + k)) + "</b><small>" + h(T("gp_" + k)) + "</small></div></div>").join("") + '</div><div class="card"><div class="row" role="button" onclick="openGame(\'voice\')"><div class="ic">' + IP("headset") + '</div><div class="lbl">' + h(T("gm_voice")) + "<small>" + h(T("gp_voice")) + "</small></div></div></div>");
 }
-function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); if (k === "mafia" && GV("mafia") !== "0") return openMafia(); if (k === "court" && GV("fisk") !== "0") return openFisk(); if (k === "chess" && GV("chess") !== "0") return openChess(); if (k === "quiz" && GV("quiz") !== "0") return openQuiz(); if (k === "word" && GV("word") !== "0") return openWord(); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
+function openGame(k) { if (k === "ludo" && GV("ludo") !== "0") return openLudo(); if (k === "mafia" && GV("mafia") !== "0") return openMafia(); if (k === "court" && GV("fisk") !== "0") return openFisk(); if (k === "chess" && GV("chess") !== "0") return openChess(); if (k === "quiz" && GV("quiz") !== "0") return openQuiz(); if (k === "word" && GV("word") !== "0") return openWord(); if (k === "voice" && GV("voice") !== "0") return voice(V => V.pick()); haptic(); location.href = "/wk/?old=1&p=arena&g=" + k + location.hash; }
 /* -- ludo: its table is a page of our own like the other games (openMafia). Of the Wakhan app only the game itself is left. That page lies in a frame of its own UNDER the frame of the table and is
       seen while the frame of the table hides (class "dn"). The table asks for it with the number of a match (mafiaHost.board) and is told what becomes of it: live, min (put away), over, exit -- */
 const openLudo = start => openMafia(start, "ludo");
@@ -1573,10 +1576,15 @@ function ludoEv(M, ev) {
 }
 /* -- mafia, fiskot, chess, quiz and word game: our own pages in a frame over this one. All it knows of us is window.mafiaHost: who I am, the way to the server, Telegram's back button, sharing,
       the safe edges. The frame always covers exactly what can be seen, so a field at its lower end sits on the keyboard -- */
+/* -- the voice room of a group and the call of a private chat: a page and a green strip of this very page, so the sound goes on while one looks around. Loaded when it may be needed -- */
+let VBK = null, VMOD = null, VTRY = 0;
+function voiceLoad() { if (GV("voice") === "0") return Promise.reject(new Error("none")); return VMOD = VMOD || import("/wk/gs/voice/" + GV("voice") + "/voice.js" + (VTRY ? "?r=" + VTRY : "")).then(m => VMOD.v = m.VC).catch(e => { VMOD = null; VTRY++; throw e; }); }
+function voice(f) { if (VMOD && VMOD.v) return f(VMOD.v); voiceLoad().then(f, () => toast(T("vc_net"))); }
+const voiceMini = () => { if (VMOD && VMOD.v && VMOD.v.busy) VMOD.v.mini(); };
 let MAF = null, MRES = null, FRES = null, CRES = null, QRES = null, WRES = null;
 const openFisk = start => openMafia(start, "fisk"), openChess = start => openMafia(start, "chess"), openQuiz = start => openMafia(start, "quiz"), openWord = start => openMafia(start, "word");
 function openMafia(start, k = "mafia") {
-  if (MAF || LUDO) return; haptic();      /* one game at a time; a board of the ludo goes with the frame of its table */
+  if (MAF || LUDO) return; if (k === "mafia" && VMOD && VMOD.v && VMOD.v.busy) { VMOD.v.leave(); toast(T("vc_left")); }      /* the mafia table has its own microphone */ haptic();      /* one game at a time; a board of the ludo goes with the frame of its table */
   const box = document.createElement("div"), M = MAF = {box, back: null, ok: false, on: false, full: false, end: false, kb: false, foc: 0, y: scrollY, stop: new AbortController()};
   box.className = "gfr"; box.innerHTML = '<u></u><s></s><iframe title="' + h(T(k === "fisk" ? "gm_court" : "gm_" + k)) + '" allow="microphone; autoplay" src="/wk/gs/' + k + '/' + h(GV(k)) + '/index.html"></iframe>'; M.f = box.querySelector("iframe");
   const edge = k => parseFloat(getComputedStyle(box.querySelector("s"))[k]) || 0;
@@ -1593,7 +1601,7 @@ function openMafia(start, k = "mafia") {
   M.hooks.forEach(e => e[0].addEventListener(e[1], e[2])); try { TG.onEvent("viewportChanged", M.fit); } catch (e) {}
   const lost = () => { frameClose(M); toast(T("err")); };      /* the page never said that it is there: no black screen without a way out */
   M.f.onload = () => { frameHear(M); if (!M.ok) { clearTimeout(M.lost); M.lost = setTimeout(lost, 12000); } }; M.lost = setTimeout(lost, 45000);
-  document.body.append(box); frameFit(M); M.late = setTimeout(() => frameShow(M), 1500);
+  document.body.append(box); voiceMini(); frameFit(M); M.late = setTimeout(() => frameShow(M), 1500);
   M.tb = () => { if (M.back && M.ok) try { return M.back(); } catch (e) {} frameClose(M); }; try { TG.disableVerticalSwipes(); } catch (e) {} tgBack(M.tb);
 }
 function frameHear(M) { let d = null; try { d = M.f.contentDocument; } catch (e) {} if (!d || d === M.doc) return; M.doc = d; for (const k of ["focusin", "focusout"]) d.addEventListener(k, () => { M.foc = Date.now(); M.soon(); }); }
@@ -1608,17 +1616,19 @@ function frameClose(M) {
   if (M.end) return; M.end = true; M.bcb = M.bmid = null; if (LUDO) { if (LUDO.api) LUDO.api.dispose(); LUDO = null; } clearTimeout(M.late); clearTimeout(M.lost); M.stop.abort(); M.hooks.forEach(e => e[0].removeEventListener(e[1], e[2])); try { TG.offEvent("viewportChanged", M.fit); } catch (e) {}
   try { M.f.contentDocument.activeElement.blur(); } catch (e) {} try { TG.enableVerticalSwipes(); } catch (e) {} tgBack(null);
   document.documentElement.classList.remove("inr"); scrollTo(0, M.y); M.box.classList.remove("on");
-  setTimeout(() => { M.box.remove(); delete window.mafiaHost; MAF = null; if (curTab() === "games") renderGames(); }, 180);      /* with the frame go its microphone and its sound */
+  setTimeout(() => { M.box.remove(); delete window.mafiaHost; MAF = null; voiceMini(); if (curTab() === "games") renderGames(); }, 180);      /* with the frame go its microphone and its sound */
 }
 async function playFrom(q) {      /* opened by a link: an invitation, or the button of a group */
   if (q.mafia) { if (GV("mafia") !== "0") openMafia(q.mafia); return; } if (q.fisk) { if (GV("fisk") !== "0") openFisk(q.fisk); return; } if (q.chess) { if (GV("chess") !== "0") openChess(q.chess); return; } if (q.quiz) { if (GV("quiz") !== "0") openQuiz(q.quiz); return; } if (q.word) { if (GV("word") !== "0") openWord(q.word); return; }
   if (q.ludo && GV("ludo") !== "0") openLudo(q.ludo);
+  if (q.voice) voice(V => V.join("g:" + q.voice));
 }
 function startParam() { const q = new URLSearchParams(location.search); return (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || q.get("p") || ""; }
 function startTab() {
   const q = new URLSearchParams(location.search), sp = (TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param) || q.get("tgWebAppStartParam") || "";
   const p = q.get("p"); if (p === "pc") { PSTART = /^[0-9a-f]{12}$/.test(q.get("r") || "") ? q.get("r") : ""; return "pc"; }
-  if (!p && /^p[0-9a-f]{12}$/.test(sp)) { PSTART = sp.slice(1); return "pc"; }
+  if (!p && /^p[0-9a-f]{12}c?$/.test(sp)) { PSTART = sp.slice(1, 13); PCALL = sp.length === 14 && GV("voice") !== "0"; return "pc"; }
+  const vr = /^v_m(\d{5,20})$/.exec(sp); if (!p && vr && GV("voice") !== "0") { PLAY = {voice: -Number(vr[1])}; return "games"; }
   if (!p && /^gm?\d+$/.test(sp)) { const id = Number(sp.slice(1).replace("m", "-")); if (ME.groups.some(g => Number(g.id) === id)) { CID = ME.groups.find(g => Number(g.id) === id).id; return "group"; } return "home"; }
   const lu = /^ludo(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20})|_[A-Za-z0-9_-]{16,60})$/.exec(sp); if (!p && lu) { PLAY = {ludo: lu[1] ? {c: lu[1]} : lu[2] ? {g: -Number(lu[2])} : {}}; return "games"; }      /* a link of the old kind opens the first page */
   const mf = /^mafia(?:_([A-HJ-KM-NP-Z2-9]{6})|g_m(\d{5,20}))$/.exec(sp); if (!p && mf) { PLAY = {mafia: mf[1] ? {c: mf[1]} : {g: -Number(mf[2])}}; return "games"; }

@@ -3,6 +3,63 @@ UI: key|ps|en for wmini.UI. LAB: Dari text|ps|en for every other label ("#" stan
 import re
 
 _UI = """
+vc_t|غږیزه خونه|Voice room
+vc_gcall|ګروپي زنګ|Group call
+vc_in|{n} کسان په|{n} people in
+vc_n|{n} کسان|{n} people
+vc_wait|نښلېږي…|Connecting…
+vc_now|اوس خبرې کوي|Speaking now
+vc_calm|څوک خبرې نه کوي|Nobody is speaking
+vc_calm_s|د خبرو لپاره خپل مایکروفون پرانیزه|Open your microphone to speak
+vc_on|مایکروفون دې خلاص دی، ټول یې اوري|Your microphone is on, everybody hears you
+vc_on1|مایکروفون دې خلاص دی، {n} یې اوري|Your microphone is on, {n} hears you
+vc_off|مایکروفون دې بند دی، څوک یې نه اوري|Your microphone is off, nobody hears you
+vc_asking|مایکروفون ته اجازه ورکړه…|Allow the microphone…
+vc_deny|مایکروفون ته اجازه ورنه کړل شوه|The microphone was not allowed
+vc_lost|مایکروفون پرې شو؛ یو ځل پاڼه ولمسوه|The microphone stopped; touch the page once
+vc_touch|د غږ اورېدو لپاره یو ځل پاڼه ولمسوه|Touch the page once to hear the sound
+vc_deaf|د ټولو غږ دې بند کړی|You turned the sound of everybody off
+vc_hushed|اډمین ستا مایکروفون بند کړی|An admin closed your microphone
+vc_net|انټرنېټ نشته؛ بیا هڅه کېږي|No connection; trying again
+vc_k_ear|غږ|Sound
+vc_k_add|بلنه|Invite
+vc_k_open|خلاصول|Turn on
+vc_k_close|بندول|Turn off
+vc_k_small|کوچنی|Minimise
+vc_k_chat|چټ|Chat
+vc_k_out|وتل|Leave
+vc_k_end|پرېکول|End
+vc_ring|زنګ ووهل شو، ځواب ته په تمه…|Ringing, waiting for an answer…
+vc_link|نښلېږي…|Connecting…
+vc_noans|ځواب یې ور نه کړ|No answer
+vc_over|له {n} سره زنګ پای ته ورسېد|The call with {n} ended
+vc_with|له {n} سره زنګ|Call with {n}
+vc_talks|{n} خبرې کوي|{n} is speaking
+vc_mute|زما لپاره یې بې غږه کړه|Mute for me
+vc_unmute|غږ یې خلاص کړه|Unmute
+vc_hush|مایکروفون یې بند کړه|Close their microphone
+vc_free|د خبرو اجازه ورکړه|Let them speak
+vc_kick|له خونې یې وباسه (10 دقیقې)|Remove from the room (10 minutes)
+vc_post|په ګروپ کې بلنه|Invite in the group
+vc_share|ملګري ته لینک لېږل|Send the link to a friend
+vc_posted|بلنه په ګروپ کې ولېږل شوه|The invitation is in the group
+vc_rang|بیا زنګ ووهل شو|Called again
+vc_none|لا په داسې ګروپ کې نه یې چې دا بوټ ولري|You are not in a group with this bot yet
+vc_empty|تش|Empty
+vc_return|زنګ ته ستنېدل|Back to the call
+vc_left|له غږیزې خونې ووتلې؛ مافیا خپل غږ لري|You left the voice room; Mafia has its own voice
+vc_game|لومړی لوبه وتړه|Close the game first
+vc_e_full|خونه ډکه ده|The room is full
+vc_e_member|ته د دې ګروپ یا چټ غړی نه یې|You are not a member here
+vc_e_out|اډمین وایستلې؛ 10 دقیقې وروسته بیا راشه|An admin removed you; come back in 10 minutes
+vc_e_moved|دا خونه دې په بل ټیلیفون یا کړکۍ کې خلاصه کړه|You opened this room on another phone or window
+vc_e_taken|دا ځای ونیول شو|This seat was taken
+vc_e_right|دا کس ستا هم‌رتبه یا لوړ دی|This person has the same or a higher rank
+vc_e_told|بلنه همدا اوس ولېږل شوه؛ 10 دقیقې وروسته بیا|Already invited; try again in 10 minutes
+vc_e_rang|همدا اوس زنګ ووهل شو؛ لږ صبر وکړه|Just called; wait a little
+vc_e_note|بوټ په ګروپ کې ونه شو لیکلای|The bot could not write in the group
+vc_e_gone|خونه وتړل شوه|The room closed
+vc_e_auth|مینی اپ وتړه او بیا یې خلاص کړه|Close the app and open it again
 gm_mafia|مافیا|Mafia
 gm_court|فیسکوټ|Fiskot
 gm_ludo|لوډو|Ludo
