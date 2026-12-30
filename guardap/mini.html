@@ -461,7 +461,7 @@ input[type=checkbox]:checked{background:var(--red)!important;border-color:var(--
 .jmp{background:#fff;border:0;box-shadow:0 6px 18px -4px rgba(43,21,48,.35)}.jmp svg{color:#5E4B64}
 .epan{background:#fff}.epan::after{background:linear-gradient(rgba(255,255,255,0),#fff 78%)}.epan .bk{background:#FBEDEA;border:0;color:#5E4B64}
 .pcov{background:var(--bg)}.duo .av{box-shadow:0 0 0 2.5px #fff}.cl1.un .l2 span.m{color:#5E4B64}.cl1 .live{color:var(--okt)}
-.fl{color:var(--red2)}.rhd small.off{color:var(--wat)!important}.inv.done{background:#F4ECF1;color:var(--mut);box-shadow:none}
+html.tgb .rhd .rbk{display:none}.fl{color:var(--red2)}.rhd small.off{color:var(--wat)!important}.inv.done{background:#F4ECF1;color:var(--mut);box-shadow:none}
 .pz{padding-top:max(env(safe-area-inset-top,0px),var(--fst))}
 html.inr .toast{top:calc(72px + var(--fst))}
 .gfr u{border-color:rgba(255,255,255,.14);border-top-color:#E23D4D}
@@ -1398,7 +1398,7 @@ function drawMsgs(R, fresh_) {
 }
 function drawHead(R) {
   if (RM !== R) return; const o = R.mem.filter(m => m.uid !== R.me), many = R.mem.length;
-  paintTo($("rhd"), '<div class="who" role="button" onclick="roomSheet()">' + pair(o) + '<div class="gt">' + names(o) + '<small' + (R.show ? ' class="off"' : '') + '>' + h(R.show ? T("pc_off") : many ? T("pc_sub", {n: many}) + (R.group ? " · " + R.group : "") : "") + '</small></div></div><div class="ib g" role="button" onclick="roomCall()">' + I("phone") + '</div><div class="ib" role="button" onclick="closeRoom()"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>');
+  paintTo($("rhd"), '<div class="who" role="button" onclick="roomSheet()">' + pair(o) + '<div class="gt">' + names(o) + '<small' + (R.show ? ' class="off"' : '') + '>' + h(R.show ? T("pc_off") : many ? T("pc_sub", {n: many}) + (R.group ? " · " + R.group : "") : "") + '</small></div></div><div class="ib g" role="button" onclick="roomCall()">' + I("phone") + '</div><div class="ib rbk" role="button" onclick="closeRoom()"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>');
   paintTo($("rlive"), R.call ? '<div class="live2">' + I("phone") + '<b>' + h(T("pc_call_on", {n: R.call})) + '</b><span class="btn2" role="button" onclick="roomCall()">' + h(T("pc_join")) + '</span></div>' : ''); hold(R);
 }
 function drawRe(R) { if (RM !== R) return; paintTo($("rrq"), R.re ? '<div class="rq">' + I("reply") + '<div class="gt"><b>' + h(T("pc_re", {n: R.re.uid === R.me ? T("pc_you2") : R.re.name})) + '</b><small dir="auto">' + h(R.re.img ? T("pc_photo") : R.re.text) + '</small></div><span class="rx" role="button" onclick="RM.re=null;drawRe(RM)">' + I("close") + '</span></div>' : ''); hold(R); }
@@ -1676,6 +1676,7 @@ function tabLabels() { const m = {home: T("t_groups"), pc: T("t_chats"), games: 
 /* ---- Telegram's own back button stands where its cross was; a sheet, a chat or a game borrows it and gives it back ---- */
 let BKF = null, BKO = null, BKP = false, RET = "more", SY = 0;
 const HASBB = !!(TG && TG.BackButton && INIT) && (!TG.isVersionAtLeast || TG.isVersionAtLeast("6.1"));
+if (HASBB) document.documentElement.classList.add("tgb");      /* Telegram has its own back button: ours is not shown a second time */
 function tgApply() { const want = BKO || (BKP ? topBtn : null); try { if (BKF && BKF !== want) TG.BackButton.offClick(BKF); if (want && BKF !== want) TG.BackButton.onClick(want); BKF = want; if (want) TG.BackButton.show(); else TG.BackButton.hide(); } catch (e) {} }
 function tgBack(f) { BKO = f || null; tgApply(); }
 function setBack(on) { BKP = !!on; $("topbtn").classList.toggle("on", BKP && !HASBB); tgApply(); }
