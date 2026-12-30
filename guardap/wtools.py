@@ -708,6 +708,8 @@ async def on_text(m, tx, g):
             await APP["_del"](bot, cid, m.message_id)
             await P.show(bot, cid, u.id, *(await new_link(bot, cid, g)), page="x", home="h")
         return ok is not None
+    if tx in ("عزل ناشناس", "عزل ادمین ناشناس", "حذف ادمین ناشناس"):
+        tx = "ادمین ناشناس خاموش"
     mt = re.fullmatch(r"ادمین (?:های )?ناشناس(?: (روشن|خاموش))?", tx)
     if mt:
         ok = await right("owner")
