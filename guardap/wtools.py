@@ -708,16 +708,14 @@ async def on_text(m, tx, g):
             await APP["_del"](bot, cid, m.message_id)
             await P.show(bot, cid, u.id, *(await new_link(bot, cid, g)), page="x", home="h")
         return ok is not None
-    if tx in ("عزل ناشناس", "عزل ادمین ناشناس", "حذف ادمین ناشناس"):
-        tx = "ادمین ناشناس خاموش"
-    mt = re.fullmatch(r"ادمین (?:های )?ناشناس(?: (روشن|خاموش))?", tx)
+    mt = re.fullmatch(r"ادمین (?:های )?ناشناس (روشن|خاموش)", tx)         # without a word after it: wtrust (that person becomes one)
     if mt:
         ok = await right("owner")
         if ok:
-            want = {"روشن": 1, "خاموش": 0}.get(mt.group(1), 0 if g["s"].get("anon_ok") else 1)        # the bare command switches over
+            want = 1 if mt.group(1) == "روشن" else 0
             P._apply(cid, u.id, "ادمین ناشناس %s" % ("روشن" if want else "خاموش"), lambda s: s.update(anon_ok=want))
             on = g["s"].get("anon_ok")
-            await X.note(m, "ادمین ناشناس: <b>%s</b>\n<i>روشن که باشد، ادمینی که «ناشناس» است هم می‌تواند بن، سکوت، اخطار، اخراج، حذف، سنجاق و قفل بزند. مقام و تنظیمات نه. دوباره بنویسی، برعکس می‌شود.</i>" % ("روشن" if on else "خاموش"), 40)
+            await X.note(m, "ادمین ناشناس: <b>%s</b>\n<i>روشن که باشد، ادمینی که «ناشناس» است هم می‌تواند بن، سکوت، اخطار، اخراج، حذف، سنجاق و قفل بزند. مقام و تنظیمات نه.</i>" % ("روشن" if on else "خاموش"), 40)
         return ok is not None
     mt = re.fullmatch(r"(?:اد|ادد|افزودن) اجباری (\d{1,3}) (?:برای )?" + DUR, tx)
     if mt:

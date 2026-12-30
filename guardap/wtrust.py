@@ -84,6 +84,17 @@ def hook():
     async def message(m):
         return await _around(o_msg(m), "ab_info", m.chat.id, m.from_user, APP["group"](m.chat.id))
 
+    o_member = B.on_member
+
+    async def member(bot, cmu):
+        """an act of «the group itself» goes on the account of the one unnamed admin there is"""
+        if cmu.from_user is not None and cmu.from_user.id == X.ANON and cmu.chat.type in ("group", "supergroup"):
+            u = await unmask(bot, cmu.chat.id)
+            if u is not None:
+                cmu.__dict__["from_user"] = u
+        return await o_member(bot, cmu)
+    B.on_member = member
+
     async def rank(bot, cmu):
         try:
             if await adopt(bot, cmu):
@@ -246,6 +257,15 @@ def page_rules(cid, boss):
 
 async def on_callback(q, op, parts):
     bot, cid, uid, a = q.bot, q.message.chat.id, q.from_user.id, parts[3] if len(parts) > 3 else ""
+    if op == "zh":
+        if not P.can_grant(await P.role_of(bot, cid, uid)):
+            return await q.answer("فقط مالک و ارشد.", show_alert=True)
+        if not a.isdigit() or int(a) not in [x.user.id for x in await hidden(bot, cid, True)]:
+            await q.answer("دیگر ناشناس نیست.")
+            return await P.show(bot, cid, uid, *(await page_hidden(bot, cid)), page="z")
+        ok, txt = await unhide(bot, cid, uid, int(a))
+        await q.answer("عزل شد" if ok else "نشد")
+        return await P.show(bot, cid, uid, *(await page_hidden(bot, cid, txt)), page="z")
     if await P.role_of(bot, cid, uid) not in OWNERS:
         return await q.answer("فقط مالک گروپ.", show_alert=True)
     if op == "zr" and a in DEF:
@@ -267,6 +287,27 @@ async def on_text(m, tx, g):
     if tx in ("ضد خیانت خاموش", "ضد خیانت روشن"):
         role = await P.role_of(bot, cid, uid)
         return await X.note(m, "ضد خیانت را فقط مالک گروپ عوض می‌کند.") if role in ("senior", "admin") else False
+    mt = re.fullmatch(r"(عزل |حذف )?(?:ادمین (?:های )?)?ناشناس(?: (\d{4,15}))?", tx)
+    if mt and (mt.group(1) or tx.startswith("ادمین")):
+        role = await P.role_of(bot, cid, uid)
+        if role is None:
+            return False
+        if not P.can_grant(role):
+            return await X.note(m, "این دستور برای مالک و ارشد گروپ است.")
+        r = m.reply_to_message
+        named = r is not None and getattr(r, "sender_chat", None) is None or bool(mt.group(2))
+        t = await X.user_of(m, mt.group(2) or "") if named else None
+        if named and (t is None or t.is_bot):
+            return await X.note(m, "این شخص در گروپ پیدا نشد.")
+        if t is None and mt.group(1):                    # nobody named: the only one there is, or a list to choose from
+            hs = [a for a in await hidden(bot, cid, True) if a.status != "creator"]
+            t = hs[0].user if len(hs) == 1 else None
+        if t is None:
+            await APP["_del"](bot, cid, m.message_id)
+            await P.show(bot, cid, uid, *(await page_hidden(bot, cid)), page="z", home="h")
+            return True
+        ok, txt = await (unhide(bot, cid, uid, t.id, t) if mt.group(1) else hide(bot, cid, uid, t))
+        return await X.note(m, txt, 40)
     if tx in ("قانون خیانت", "قانون ضد خیانت", "قوانین خیانت", "تنظیم ضد خیانت"):
         role = await P.role_of(bot, cid, uid)
         if role is None:
@@ -286,10 +327,83 @@ async def on_text(m, tx, g):
     return False
 
 
+# ---------------- unnamed admins ----------------
+async def hidden(bot, cid, fresh=False):
+    """the admins who write as the group: Telegram tells an admin bot who has that switch on"""
+    return [a for a in (await P.admin_map(bot, cid, fresh=fresh)).values() if getattr(a, "is_anonymous", False) and not a.user.is_bot]
+
+
+async def unmask(bot, cid):
+    """who an unnamed act must have come from: known only while there is exactly one such admin and it is not the owner"""
+    hs = await hidden(bot, cid)
+    return hs[0].user if len(hs) == 1 and hs[0].status != "creator" else None
+
+
+async def hide(bot, cid, boss, target):
+    """makes this person an admin who writes as the group -> (done, text)"""
+    import wrank
+    me, why = await wrank._bot_ok(bot, cid)
+    if me is None:
+        return False, why
+    cm = (await P.admin_map(bot, cid, fresh=True)).get(target.id)
+    if cm is not None and cm.status == "creator":
+        return False, "مالک گروپ خودش از تنظیمات تلگرام «ناشناس ماندن» را روشن می‌کند."
+    if cm is not None and not wrank._editable(cm):
+        return False, "این ادمین دستی است؛ ربات نمی‌تواند عوضش کند. اول «امن» را بزن."
+    was = None
+    if cm is not None:
+        rights = {k: bool(getattr(cm, k, False)) and bool(getattr(me, k, False)) for k in wrank.ALL_RIGHTS}
+        was = getattr(cm, "custom_title", None)
+    else:
+        rights = wrank._rights_for(me, "normal")
+    rights.update(is_anonymous=True, can_manage_chat=True)
+    ok, res = await X.call(bot, "promoteChatMember", chat_id=cid, user_id=target.id, **rights)
+    if not ok:
+        P._log("hide: %s" % str(res)[:80])
+        return False, "تلگرام قبول نکرد. در لیست ادمین‌های گروپ، برای واخان حق «ناشناس ماندن» را هم روشن کن و دوباره بزن." if not getattr(me, "is_anonymous", False) else wrank._err_text(res)
+    if was:
+        await X.call(bot, "setChatAdministratorCustomTitle", chat_id=cid, user_id=target.id, custom_title=was)
+    with APP["db"]() as c:
+        c.execute("insert into wk_promoted(chat_id,user_id,actor,level,title,ts) values(?,?,?,?,?,?) on conflict(chat_id,user_id) do update set actor=excluded.actor, ts=excluded.ts", (cid, target.id, boss, "normal", was or "", int(time.time())))
+    await wrank._refresh(bot, cid, target.id)
+    now = (await P.admin_map(bot, cid)).get(target.id)
+    if now is None or not getattr(now, "is_anonymous", False):
+        return False, "ادمین شد، ولی تلگرام ناشناسش نکرد. برای واخان حق «ناشناس ماندن» را روشن کن و دوباره بزن."
+    g = APP["group"](cid)
+    g["s"]["anon_ok"] = 1                                # he can give the bot orders as the group, too
+    APP["save"](g)
+    APP["logit"](cid, target.id, "cmd:promote", str(boss))
+    return True, "%s %s <b>ادمین ناشناس شد</b>.\nپیام‌هایش با نام گروپ می‌آید و با همان نام می‌تواند بن، سکوت، اخطار، حذف و قفل بزند.\nبرکناری: <b>عزل ناشناس</b>" % (P.E("shield", "🛡"), X.link(target.id, X.name(target)))
+
+
+async def unhide(bot, cid, boss, target_id, user=None):
+    """«عزل ناشناس»: out of the admins altogether -> (done, text)"""
+    import wrank
+    role = await P.role_of(bot, cid, boss)
+    if target_id in (APP["group"](cid)["s"].get("seniors") or []) and role not in OWNERS:
+        return False, "ارشد را فقط مالک عزل می‌کند."
+    ok, txt = await wrank._demote(bot, cid, target_id, boss, user)
+    if ok and not [a for a in await hidden(bot, cid) if a.user.id != target_id]:
+        g = APP["group"](cid)
+        g["s"]["anon_ok"] = 0                            # nobody is left who needs it
+        APP["save"](g)
+    return ok, txt
+
+
+async def page_hidden(bot, cid, note=""):
+    import wrank
+    hs = await hidden(bot, cid, True)
+    t = "%s <b>ادمین‌های ناشناس</b>\n\n%s\n\nتازه: روی پیام شخص ریپلای کن و بنویس <b>ادمین ناشناس</b>" % (P.E("crown", "👑"), "\n".join("• %s — %s" % (X.link(a.user.id, X.name(a.user)), "مالک" if a.status == "creator" else "امن" if wrank._editable(a) else "دستی؛ فقط مالک از تلگرام عزلش می‌کند") for a in hs) or "هیچ ادمینی ناشناس نیست.")
+    if note:
+        t = note + "\n\n" + t
+    rows = [[P.B("عزل %s" % re.sub(r"&\w+;", "", X.name(a.user, 20)), "wp:Y:zh:%d" % a.user.id, "danger")] for a in hs if a.status != "creator" and wrank._editable(a)][:20]
+    return t, P.KB(rows + [[P.B("بستن", "wp:x")]])
+
+
 async def anon_did(bot, m, kind, user):
-    """what an unnamed admin did through the bot is counted too (he can not be removed: nobody knows who it was)"""
+    """what an unnamed admin did through the bot is counted too: on his own name when it can only have been him"""
     import wbetray as B
-    a = types.SimpleNamespace(id=X.ANON, first_name="ادمین ناشناس", last_name="", username=None, is_bot=False)
+    a = await unmask(bot, m.chat.id) or types.SimpleNamespace(id=X.ANON, first_name="ادمین ناشناس", last_name="", username=None, is_bot=False)
     B._record(m.chat.id, a, kind, user)
     await B._evaluate(bot, m.chat.id, a, kind, APP["group"](m.chat.id))
 
