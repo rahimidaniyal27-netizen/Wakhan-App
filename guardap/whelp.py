@@ -42,7 +42,7 @@ CMDS = [
 
 # the help the way the owner approved it on 30 Dec 2026: one page per section, the commands grouped by what they do, one short line each.
 # (key, title, icon, line under the title, [(what it does, icon, who, [(command, one line)])]);  who: "" everybody, a admins, o owner and senior, m owner.
-# No quote boxes and no <code>: on an iPhone the text in a quote jumps to the left, and Dari in <code> is thin and stretched (seen on the owner's phone).
+# No quote boxes: on an iPhone the text in a quote jumps to the left (seen on the owner's phone).
 HELP = [
  ("m", "مدیریت اعضا", ("guard", "🛡"), "با ریپلای روی پیام شخص", [
   ("ساکت کردن", ("mute", "🔇"), "a", [("سکوت", "دیگر نمی‌تواند بنویسد"), ("سکوت 2 ساعت", "خودش بعد از 2 ساعت باز می‌شود"), ("حذف سکوت", "دوباره می‌تواند بنویسد"), ("لیست سکوت", "همهٔ ساکت‌شده‌ها"), ("پاکسازی لیست سکوت", "همه آزاد می‌شوند")]),
@@ -105,13 +105,13 @@ def sections(full):
 
 
 def row(c, d):
-    return "\u200f<b>%s</b>: %s" % (X.h(c), X.h(d))
+    return "\u200f<code>%s</code>: %s" % (X.h(c), X.h(d))      # <code>: a tap copies the command (the owner wants that)
 
 
 def menu(full, cb, last, top=""):
     """the first page: three hints and a button for every section, the four that are used most in red"""
-    t = ("\u200f<b>راهنمای دستورها</b> %s\n%s\u200fچه کاری می‌خواهی بکنی؟ یک بخش را بزن.\n\n\u200f<b>سه نکته</b> %s\n\u200fروی پیام شخص <b>ریپلای</b> کن، بعد دستور را بنویس.\n"
-         "\u200fزمان هم می‌گیرد: <b>سکوت 2 ساعت</b>\n\u200fجستجو: <b>راهنما سکوت</b>" % (P.E("help", "❓"), top, P.E("bulb", "💡")))
+    t = ("\u200f<b>راهنمای دستورها</b> %s\n%s\u200fچه کاری می‌خواهی بکنی؟ یک بخش را بزن.\n\n\u200f<b>چهار نکته</b> %s\n\u200fروی پیام شخص <b>ریپلای</b> کن، بعد دستور را بنویس.\n\u200fروی دستور بزنی، <b>کاپی</b> می‌شود.\n"
+         "\u200fزمان هم می‌گیرد: <code>سکوت 2 ساعت</code>\n\u200fجستجو: <code>راهنما سکوت</code>" % (P.E("help", "❓"), top, P.E("bulb", "💡")))
     bs = [button(s[1], cb % s[0], "danger" if s[0] in "mclp" else None) for s in sections(full)]
     return t, P.KB([bs[i:i + 2] for i in range(0, len(bs), 2)] + last)
 
@@ -132,7 +132,7 @@ def section(full, key, cb, last):
     most = max(gs, key=lambda g: len(g[3]))[2]          # who may use most of this page stands once under the title, not at every line
     t = "\u200f<b>%s</b> %s\n\u200f<i>%s</i>" % (title, P.E(*ic), ("برای %s · " % WHO[most] if full else "") + line)
     for name, gi, w, rows in gs:
-        t += "\n\n\u200f<b>%s</b> %s%s\n%s" % (name, P.E(*gi), " <i>%s</i>" % WHO[w] if full and w != most else "", "\n".join(row(c, d) for c, d in rows))
+        t += "\n\n\u200f<b>%s</b> %s%s\n%s" % (name, P.E(*gi), " <i>%s</i>" % (WHO[w] if w == "m" else "برای " + WHO[w]) if full and w != most else "", "\n".join(row(c, d) for c, d in rows))
     nav = [button("بخش قبل", cb % ss[n - 1][0]), button("بخش بعد", cb % ss[(n + 1) % len(ss)][0])] if len(ss) > 1 else []
     return t, P.KB([nav, [button("همهٔ بخش‌ها", cb % "z0", "danger")]] + last)
 
