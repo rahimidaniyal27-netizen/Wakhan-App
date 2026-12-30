@@ -16,11 +16,11 @@ ctx(){ # file, pattern, lines before, lines after, at most N places
 echo "bot=$(systemctl is-active wakhan-guard) mini=$(sed -n 's/^MINI_REV = //p' wmini.py)"
 echo "## owner: where"; grep -nE "مالک اصلی|تنظیم مالک|حذف مالک|مالک\+|لیست مالک" *.py | grep -v "^wmini" | cut -c1-200 | head -40
 F=$(grep -lE "مالک اصلی" *.py | grep -v "^wmini" | head -3)
-for f in $F; do echo "## owner: $f"; sha256sum "$f" | cut -c1-16; grep -nE "^(async )?def |^[A-Z_]+ ?=" "$f" | cut -c1-170 | head -70; ctx "$f" "مالک اصلی" 30 12 4; ctx "$f" "def (is_owner|present|owners|primary|add_owner|set_owner|can_set|authorized)\(" 1 14 8; done
+for f in $F; do echo "## owner: $f"; sha256sum "$f" | cut -c1-16; grep -nE "^(async )?def " "$f" | cut -c1-170 | head -70; ctx "$f" "مالک اصلی" 30 12 4; ctx "$f" "def (is_owner|present|owners|primary|add_owner|set_owner|can_set|authorized)\(" 1 14 8; done
 echo "## owner: tables"; grep -hoE "create table if not exists [a-z_]*own[a-z_]*\([^)]*\)" *.py | sort -u | cut -c1-260
 echo "## owner: used by"; grep -nE "\b(wowners|wco_owner|wgowner|O)\.(is_owner|present|owners|primary)\(" *.py | cut -c1-170 | head -30; grep -nE "^import .*own|^from .*own| as O\b" *.py | cut -c1-140 | head -20
 echo "## lock group"; ctx bot.py '"lockall"' 2 2 3; ctx bot.py 'cmd == "lockall"|cmd in \("lockall"' 3 22 2; ctx bot.py "can_send_messages=True, can_send_audios" 6 8 1
-echo "## cleaning"; grep -nE "^(async )?def |^[A-Z_]+ ?=" wpurge.py 2>/dev/null | cut -c1-200 | head -60; grep -nE "پاکسازی" bot.py wpurge.py wpanel.py 2>/dev/null | cut -c1-200 | head -30
+echo "## cleaning"; grep -nE "^(async )?def " wpurge.py 2>/dev/null | cut -c1-200 | head -60; grep -nE "پاکسازی" bot.py wpurge.py wpanel.py 2>/dev/null | cut -c1-200 | head -30
 echo "## people who started"; "$APP/venv/bin/python" - <<'PY'
 import sqlite3
 c = sqlite3.connect("file:/home/ubuntu/wakhan/data/wakhan.db?mode=ro", uri=True, timeout=20)
