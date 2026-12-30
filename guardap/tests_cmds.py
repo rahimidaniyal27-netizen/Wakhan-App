@@ -204,10 +204,26 @@ async def main():
     DB.execute("insert into wk_owners(chat_id, user_id, plus, name, actor, ts) values(?, 44, 1, 'n44', 1, 1)", (CID,)); wkowners._C.clear(); CALLS.clear(); P.SESS.clear(); await P._configure(msg(CRE, "پیکربندی"), group(CID)); t = out()[-1]; ok("everybody by name " + t, all("id=%d" % i in t for i in (CRE, SEN, ADM, 44, BOT)) and t.index("id=20") > t.index("از طریق ربات") and "مالک+" in t)
     ADMINS.append(adm(34)); P._ADMS.clear(); CALLS.clear(); await P._configure(msg(CRE, "پیکربندی"), group(CID)); t = out()[-1]; ok("made by hand", t.index("id=34") > t.index("دستی از تلگرام"))
     allc = []
-    for i in range(len(H.pages(True))):
-        t, k = await P.page_help(bot, CID, CRE, "z%d" % i); allc.append(t); n = len(re.sub(r"<[^>]+>", "", t)); ok("page fits %d" % n, n < 4000)
-    ok("every command is there", all(X.h(c) in " ".join(allc) for *_, rows in H.CMDS for c, _, _ in rows)); t, k = await P.page_help(bot, CID, MEMB); ok("a member sees only his", "بیو" in t and "سکوت</b>" not in t and "تایید اصل" not in t); t, k = await P.page_help(bot, CID, CRE, None, "لیمیت"); ok("help about one word", "لیمیت 10 30" in t); t, k = await P.page_help(bot, CID, CRE, "m"); ok("the old pages stay", "حذف 10 دقیقه" in t)
-    CALLS.clear(); ok("private", await wowner.handle_private(msg(CRE, "راهنما", cid=CRE)) and "سکوت" in out()[-1]); CALLS.clear(); await wowner.handle_private(msg(MEMB, "/help", cid=MEMB)); ok("private, a member", "بیو" in out()[-1] and "«سکوت 2" not in out()[-1]); CALLS.clear(); await wkhyper.on_callback(cb(CRE, "wp:Y:hp:1", CRE, "private")); ok("next page", last("editMessageText")); CALLS.clear(); await wkhyper.on_callback(cb(CRE, "wp:Y:hs:0", CRE, "private")); ok("from the start message", last("sendMessage"))
+    flat = lambda k: [b for r in k["inline_keyboard"] for b in r]
+    for s_ in H.sections(True):
+        t, k = await P.page_help(bot, CID, CRE, s_[0]); allc.append(t); n = len(re.sub(r"<[^>]+>", "", t)); en = len(re.findall(r"<(?:b|i|tg-emoji)\b", t))
+        ok("page %s fits %d letters %d entities" % (s_[0], n, en), n < 4000 and en < 90); ok("no box, no code " + s_[0], "<blockquote" not in t and "<code" not in t)
+        ok("every line starts from the right " + s_[0], all(l.startswith("\u200f") for l in t.split("\n") if l)); ok("one line each " + s_[0], all(len(re.sub(r"<[^>]+>", "", l)) < 64 for l in t.split("\n")))
+        ok("ways on " + s_[0], {b["callback_data"] for b in flat(k)} >= {"wp:h:z0", "wp:s", "wp:x"} and all(len(b.get("callback_data", "").encode()) <= 64 for b in flat(k)))
+    ok("every command is there", all(("<b>%s</b>" % X.h(c)) in " ".join(allc) for *_, rows in H.CMDS for c, _, _ in rows))
+    for z in (None, "z0", "z5"):
+        t, k = await P.page_help(bot, CID, CRE, z); ok("menu", [b["callback_data"] for b in flat(k)].count("wp:h:m") == 1 and sum(b.get("callback_data", "").startswith("wp:h:") for b in flat(k)) == 10)
+        ok("four are red, the others grey", [b.get("style") for b in flat(k) if b["callback_data"].startswith("wp:h:")].count("danger") == 4 and not any(b.get("style") == "primary" for b in flat(k)))
+    t, k = await P.page_help(bot, CID, MEMB); ok("a member: only his sections", {b["callback_data"] for b in flat(k)} == {"wp:h:%s" % x for x in "rwtfes"} | {"wp:x"})
+    mt_ = " ".join([(await P.page_help(bot, CID, MEMB, x))[0] for x in "rwtfes"]); ok("a member sees only his", "<b>بیو</b>" in mt_ and not any("<b>%s</b>" % c in mt_ for c in ("سکوت", "تایید اصل", "ترفیع", "تنظیمات", "بگو: متن")))
+    t, k = await P.page_help(bot, CID, MEMB, "m"); ok("a member at an admin page gets something", bool(t))
+    t, k = await P.page_help(bot, CID, CRE, None, "لیمیت"); ok("search", "لیمیت 10 30" in t and "wp:h:l" in [b["callback_data"] for b in flat(k)]); t, k = await P.page_help(bot, CID, CRE, None, "سکوت"); ok("the word itself comes first", t.index("<b>سکوت</b>:") < t.index("سکوت 2"))
+    t, k = await P.page_help(bot, CID, MEMB, None, "سکوت"); ok("a member finds nothing of the admins", "پیدا نشد" in t); t, k = await P.page_help(bot, CID, CRE, None, "<b>x&"); ok("search is escaped", "&lt;b&gt;x&amp;" in t)
+    CALLS.clear(); ok("private", await wowner.handle_private(msg(CRE, "راهنما", cid=CRE)) and "سه نکته" in out()[-1]); c_ = last("sendMessage"); ok("private: mini app button, no close", "web_app" in str(c_) and "wp:x" not in str(c_))
+    CALLS.clear(); await wowner.handle_private(msg(CRE, "راهنما سکوت", cid=CRE)); ok("private search", "حذف سکوت" in out()[-1]); CALLS.clear(); await wowner.handle_private(msg(MEMB, "/help", cid=MEMB)); ok("private, a member", "wp:Y:hp:f" in str(last("sendMessage")) and "wp:Y:hp:m" not in str(last("sendMessage")))
+    for d_ in ("m", "z0", "0", "1", "zz"):
+        CALLS.clear(); await wkhyper.on_callback(cb(CRE, "wp:Y:hp:" + d_, CRE, "private")); ok("private page " + d_, last("editMessageText"))
+    CALLS.clear(); await wkhyper.on_callback(cb(CRE, "wp:Y:hs:0", CRE, "private")); ok("from the start message", last("sendMessage"))
     # ---- every command of the help is known to somebody
     w_ = [w for w in warns if "clean list" not in str(w) and "chat not read" not in str(w)]; ok("no warnings %s" % w_[:4], not w_); ok("everything balanced", all(t.count("<b>") == t.count("</b>") and t.count("<blockquote") == t.count("</blockquote>") for t in allc))
     for t_ in list(X._T): t_.cancel()
