@@ -1,0 +1,107 @@
+sl_h|گروپت را به واخان بسپار|خپل ګروپ واخان ته وسپاره|Let Wakhan guard your group
+sl_s|شب و روز بیدار است و خودش مراقب گروپ توست.|شپه او ورځ ويښ دی او ستا د ګروپ ساتنه کوي.|Awake day and night, it looks after your group by itself.
+sl_back|اشتراک این گروپ تمام شده|د دې ګروپ ګډون پای ته رسېدلی|This group's plan has ended
+sl_back_s|تنظیم‌هایت سر جایش است. تمدید کن تا دوباره بیدار شود.|ستا تنظیمات پر ځای دي. تمدید یې کړه چې بیا ويښ شي.|Your settings are still here. Renew it and the guard wakes up again.
+sl_1|ضد پورن|د پورن ضد|Anti-porn
+sl_1s|عکس، فیلم و استیکر|عکس، فلم او سټیکر|Photos, films, stickers
+sl_2|ضد تبچی و حمله|د تبچي او برید ضد|Anti-spam and raids
+sl_2s|تبلیغ و ورود گروهی|اعلانونه او ډله‌ییز ننوتل|Adverts and mass joins
+sl_3|قفل‌ها و ادمین امن|قفلونه او خوندي اډمین|Locks and safe admins
+sl_3s|کنترول کامل گروپ|د ګروپ بشپړ کنټرول|Full control of the group
+sl_4|بازی و سرگرمی|لوبې او تفریح|Games and fun
+sl_4s|مافیا، فیسکوت، لودو|مافیا، فیسکوټ، لوډو|Mafia, Fiskot, Ludo
+sl_price|قیمت‌ها|بیې|Prices
+sl_how|چطور شروع می‌شود|څنګه پیلېږي|How it starts
+sl_h1|ربات را به گروپ اضافه کن|بوټ ګروپ ته ورزیات کړه|Add the bot to your group
+sl_h1s|و ادمینش کن|او اډمین یې کړه|and make it an admin
+sl_h2|مدت را انتخاب و پرداخت کن|موده وټاکه او پیسې ورکړه|Choose how long and pay
+sl_h2s|با استارز فوری فعال می‌شود؛ راه‌های دیگر بعد از بررسی رسید|په سټارز سمدستي فعالېږي؛ نورې لارې د رسید له کتلو وروسته|Stars work at once; other ways after the receipt is checked
+sl_h3|تمام؛ نگهبان بیدار است|بس؛ ساتونکی ويښ دی|Done, the guard is awake
+sl_h3s|همه چیز از همین مینی‌اپ تنظیم می‌شود|هر څه له همدې مینی‌اپ تنظیمېږي|Everything is set from this app
+sl_ask|سوال داری؟|پوښتنه لرې؟|Any questions?
+cl_t|قفل و پاکسازی|قفل او پاکول|Lock and clean
+cl_s|بستن گروپ، پاک کردن پیام‌ها|د ګروپ تړل، د پیغامونو پاکول|Close the group, delete messages
+cl_open|گروپ باز است|ګروپ خلاص دی|The group is open
+cl_open_s|همه می‌توانند بنویسند|ټول لیکلی شي|Everybody can write
+cl_closed|گروپ قفل است|ګروپ تړلی دی|The group is locked
+cl_until|ساعت {t} خودش باز می‌شود|په {t} بجو پخپله خلاصېږي|It opens by itself at {t}
+cl_hand|تا وقتی که خودت باز کنی|تر هغو چې ته یې خلاص کړې|Until you open it
+cl_30|30 دقیقه|30 دقیقې|30 minutes
+cl_1h|1 ساعت|1 ساعت|1 hour
+cl_2h|2 ساعت|2 ساعته|2 hours
+cl_6h|6 ساعت|6 ساعته|6 hours
+cl_8h|8 ساعت|8 ساعته|8 hours
+cl_24|1 روز|1 ورځ|1 day
+cl_47|همه|ټول|All
+cl_me|تا خودم باز کنم|تر هغو چې زه یې خلاص کړم|Until I open it
+cl_do_lock|قفل کن|قفل یې کړه|Lock it
+cl_do_open|باز کن|خلاص یې کړه|Open it
+cl_no|حق این کار را نداری|ته د دې کار حق نه لرې|You do not have this right
+cl_msgs|پاک کردن پیام‌ها|د پیغامونو پاکول|Delete messages
+cl_all|انتخاب همه|ټول وټاکه|Choose all
+cl_none|هیچ‌کدام|هیڅ یو|None
+cl_pick|انتخاب کن چه پاک شود|وټاکه چې څه پاک شي|Choose what to delete
+cl_do_purge|پاک کن: {n} پیام|پاک کړه: {n} پیغامونه|Delete {n} messages
+cl_safe|نجوا و پیام سنجاق‌شده پاک نمی‌شود. تلگرام فقط پیام‌های 47 ساعت آخر را اجازه می‌دهد.|نجوا او سنجاق شوی پیغام نه پاکېږي. ټلګرام یوازې د وروستیو 47 ساعتونو پیغامونه پرېږدي.|Whispers and the pinned message stay. Telegram allows only the last 47 hours.
+cl_ppl|اعضای اضافی|اضافي غړي|Extra members
+cl_dead|اکانت‌های حذف‌شده|حذف شوي اکاونټونه|Deleted accounts
+cl_dead_s|دیگر کسی پشت‌شان نیست|نور څوک نه پکې شته|Nobody uses them any more
+cl_bots|ربات‌ها|بوټونه|Bots
+cl_bots_s|ربات‌های ادمین می‌مانند|اډمین بوټونه پاتې کېږي|Admin bots stay
+cl_find|پیدا کن|پیدا کړه|Find
+cl_look|می‌گردم… شاید یک دقیقه طول بکشد|لټوم… ښايي یوه دقیقه ونیسي|Looking… it may take a minute
+cl_run|در حال پاک کردن {n} پیام…|{n} پیغامونه پاکېږي…|Deleting {n} messages…
+cl_run2|در حال بیرون کردن {n} حساب…|{n} حسابونه ایستل کېږي…|Removing {n} accounts…
+cl_f_dead|{n} اکانت حذف‌شده پیدا شد|{n} حذف شوي اکاونټونه پیدا شول|{n} deleted accounts found
+cl_f_bots|{n} ربات پیدا شد|{n} بوټونه پیدا شول|{n} bots found
+cl_f_none|چیزی پیدا نشد|هیڅ پیدا نه شول|Nothing found
+cl_part|فقط کسانی که خود ربات دیده است|یوازې هغه چې بوټ پخپله لیدلي|Only those the bot has seen itself
+cl_kick|بیرون کن|وباسه|Remove
+cl_done|{n} پیام پاک شد|{n} پیغامونه پاک شول|{n} messages deleted
+cl_done2|{n} حساب بیرون شد|{n} حسابونه وایستل شول|{n} accounts removed
+cl_auto|پاکسازی خودکار|اتومات پاکول|Automatic cleaning
+cl_a_all|هر روز، همهٔ پیام‌ها|هره ورځ، ټول پیغامونه|Every day, all messages
+cl_a_media|فقط عکس، فیلم، ویس و فایل|یوازې عکس، فلم، غږ او فایل|Only photos, films, voice and files
+cl_del|بردار|لرې کړه|Remove
+cl_add|ساعت تازه|نوی ساعت|New time
+cl_add_s|هر روز سر همان ساعت|هره ورځ په هماغه ساعت|Every day at this time
+cl_add_h|هر روز سر این ساعت، پیام‌ها خودش پاک می‌شود.|هره ورځ په دې ساعت پیغامونه پخپله پاکېږي.|Every day at this time the messages are deleted by themselves.
+cl_time|ساعت|ساعت|Time
+cl_q_lock|گروپ قفل شود؟|ګروپ قفل شي؟|Lock the group?
+cl_q_purge|{n} پیام پاک شود؟|{n} پیغامونه پاک شي؟|Delete {n} messages?
+cl_q_purge_s|این کار برنمی‌گردد.|دا کار بېرته نه راګرځي.|This cannot be undone.
+cl_q_kick|{n} حساب بیرون شود؟|{n} حسابونه وایستل شي؟|Remove {n} accounts?
+cl_q_kick_s|ادمین‌ها و ربات‌های واخان نمی‌روند.|اډمینان او د واخان بوټونه پاتې کېږي.|Admins and the Wakhan bots stay.
+cl_yes|پاک کن|پاک یې کړه|Delete
+cl_nope|نه|نه|No
+cl_e_no_right|حق این کار را نداری|ته د دې کار حق نه لرې|You do not have this right
+cl_e_no_bot_right|ربات حق محدود کردن اعضا را ندارد|بوټ د غړو د محدودولو حق نه لري|The bot may not restrict members
+cl_e_busy|یک کار همین حالا در جریان است|یو کار همدا اوس روان دی|Something is already running
+cl_e_nothing|چیزی برای پاک کردن نیست|د پاکولو لپاره هیڅ نشته|There is nothing to delete
+cl_e_full|سقف 5 ساعت پر است|د 5 ساعتونو حد ډک دی|There are already 5 times
+cl_e_old|کهنه شده؛ دوباره «پیدا کن» را بزن|زوړ شوی؛ بیا «پیدا کړه» ووهه|Too old, press Find again
+cl_e_no_plan|اشتراک این گروپ فعال نیست|د دې ګروپ ګډون فعال نه دی|This group has no active plan
+ck_photo|عکس|عکس|Photos
+ck_video|فیلم|فلم|Films
+ck_gif|گیف|ګیف|GIFs
+ck_sticker|استیکر|سټیکر|Stickers
+ck_voice|ویس|غږ|Voice
+ck_music|آهنگ|سندره|Music
+ck_file|فایل|فایل|Files
+ck_text|متن|متن|Text
+ck_svc|ورود و خروج|ننوتل او وتل|Joins and leaves
+dl_t|پیام‌های پاک‌شده|پاک شوي پیغامونه|Removed messages
+dl_s|چرا پاک شد، و برگرداندن|ولې پاک شول، او بېرته راوړل|Why, and putting them back
+dl_h|چیزهایی که ربات پاک کرده و دلیلش. متن و ویس تا 24 ساعت برمی‌گردد.|هغه څه چې بوټ پاک کړي او دلیل یې. متن او غږ تر 24 ساعتونو بېرته راځي.|What the bot removed and why. Text and voice can come back for 24 hours.
+dl_can|برمی‌گردد|راګرځي|Can return
+dl_done|برگشت|راوګرځېد|Back
+dl_none|هنوز چیزی پاک نشده|لا هیڅ نه دي پاک شوي|Nothing was removed yet
+dl_one|پیام پاک‌شده|پاک شوی پیغام|Removed message
+dl_why|دلیل|دلیل|Reason
+dl_voice|پیام صوتی|غږیز پیغام|Voice message
+dl_not|این پیام برنمی‌گردد. ربات فقط متن و ویسی را که با قفل، کلمهٔ ممنوع یا ضد فلود پاک شده، تا 24 ساعت نگه می‌دارد.|دا پیغام نه راګرځي. بوټ یوازې هغه متن او غږ تر 24 ساعتونو ساتي چې د قفل، منع کلمې یا فلوډ له امله پاک شوي وي.|This one cannot come back. Only text and voice removed by a lock, a forbidden word or the flood guard are kept, for 24 hours.
+dl_who|دیدن عضو|غړی وګوره|See the member
+dl_back|برگردان|بېرته یې راوړه|Put it back
+dl_ok|پیام به گروپ برگشت|پیغام ګروپ ته راوګرځېد|The message is back in the group
+dl_gone|وقت برگرداندنش گذشته است|د راګرځولو وخت یې تېر شوی|It is too late to put it back
+cl_save|ذخیره|خوندي کړه|Save

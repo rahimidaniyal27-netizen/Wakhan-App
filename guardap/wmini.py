@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 41
+MINI_REV = 42
 import asyncio
 import contextvars
 import html
@@ -1555,7 +1555,8 @@ async def api_group(req):
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"vc_t": "اتاق صوتی", "vc_gcall": "تماس گروپی", "vc_in": "{n} نفر در", "vc_n": "{n} نفر", "vc_wait": "وصل می‌شود…", "vc_now": "حالا حرف می‌زند", "vc_calm": "کسی حرف نمی‌زند", "vc_calm_s": "برای حرف زدن میکروفونت را باز کن", "vc_on": "میکروفونت باز است، همه می‌شنوند", "vc_on1": "میکروفونت باز است، {n} می‌شنود", "vc_off": "میکروفونت بسته است، کسی نمی‌شنود", "vc_asking": "به میکروفون اجازه بده…", "vc_deny": "اجازهٔ میکروفون داده نشد", "vc_lost": "میکروفون قطع شد؛ یک بار صفحه را لمس کن", "vc_touch": "برای شنیدن صدا یک بار صفحه را لمس کن", "vc_deaf": "صدای همه را بسته‌ای", "vc_hushed": "ادمین میکروفونت را بسته است", "vc_net": "اینترنت وصل نیست؛ دوباره کوشش می‌شود", "vc_k_ear": "صدا", "vc_k_add": "دعوت", "vc_k_open": "باز کردن", "vc_k_close": "بستن", "vc_k_small": "کوچک", "vc_k_chat": "چت", "vc_k_out": "خروج", "vc_k_end": "قطع", "vc_ring": "زنگ زده شد، منتظر جواب…", "vc_link": "وصل می‌شود…", "vc_noans": "جواب نداد", "vc_over": "تماس با {n} تمام شد", "vc_with": "تماس با {n}", "vc_talks": "{n} حرف می‌زند", "vc_mute": "برای خودم بی‌صدا کن", "vc_unmute": "صدایش را باز کن", "vc_hush": "میکروفونش را ببند", "vc_free": "اجازهٔ حرف زدن بده", "vc_kick": "از اتاق بیرون کن (10 دقیقه)", "vc_post": "دعوت در گروپ", "vc_share": "فرستادن لینک به دوست", "vc_posted": "دعوت در گروپ فرستاده شد", "vc_rang": "دوباره زنگ زده شد", "vc_none": "هنوز در گروپی نیستی که این ربات را داشته باشد", "vc_empty": "خالی", "vc_return": "برگشت به تماس", "vc_left": "از اتاق صوتی بیرون شدی؛ مافیا صدای خودش را دارد", "vc_game": "اول بازی را ببند", "vc_e_full": "اتاق پر است", "vc_e_member": "تو عضو این گروپ یا چت نیستی", "vc_e_out": "ادمین تو را بیرون کرد؛ 10 دقیقه بعد دوباره بیا", "vc_e_moved": "این اتاق را در گوشی یا پنجرهٔ دیگری باز کردی", "vc_e_taken": "این جایگاه گرفته شد", "vc_e_right": "این شخص هم‌رتبه یا بالاتر از توست", "vc_e_told": "تازه دعوت فرستاده شد؛ 10 دقیقه بعد دوباره", "vc_e_rang": "تازه زنگ زده شد؛ کمی صبر کن", "vc_e_note": "ربات نتوانست در گروپ بنویسد", "vc_e_gone": "اتاق بسته شد", "vc_e_auth": "مینی‌اپ را ببند و دوباره باز کن",
+UI = {"sl_h": "گروپت را به واخان بسپار", "sl_s": "شب و روز بیدار است و خودش مراقب گروپ توست.", "sl_back": "اشتراک این گروپ تمام شده", "sl_back_s": "تنظیم‌هایت سر جایش است. تمدید کن تا دوباره بیدار شود.", "sl_1": "ضد پورن", "sl_1s": "عکس، فیلم و استیکر", "sl_2": "ضد تبچی و حمله", "sl_2s": "تبلیغ و ورود گروهی", "sl_3": "قفل‌ها و ادمین امن", "sl_3s": "کنترول کامل گروپ", "sl_4": "بازی و سرگرمی", "sl_4s": "مافیا، فیسکوت، لودو", "sl_price": "قیمت‌ها", "sl_how": "چطور شروع می‌شود", "sl_h1": "ربات را به گروپ اضافه کن", "sl_h1s": "و ادمینش کن", "sl_h2": "مدت را انتخاب و پرداخت کن", "sl_h2s": "با استارز فوری فعال می‌شود؛ راه‌های دیگر بعد از بررسی رسید", "sl_h3": "تمام؛ نگهبان بیدار است", "sl_h3s": "همه چیز از همین مینی‌اپ تنظیم می‌شود", "sl_ask": "سوال داری؟", "cl_t": "قفل و پاکسازی", "cl_s": "بستن گروپ، پاک کردن پیام‌ها", "cl_open": "گروپ باز است", "cl_open_s": "همه می‌توانند بنویسند", "cl_closed": "گروپ قفل است", "cl_until": "ساعت {t} خودش باز می‌شود", "cl_hand": "تا وقتی که خودت باز کنی", "cl_30": "30 دقیقه", "cl_1h": "1 ساعت", "cl_2h": "2 ساعت", "cl_6h": "6 ساعت", "cl_8h": "8 ساعت", "cl_24": "1 روز", "cl_47": "همه", "cl_me": "تا خودم باز کنم", "cl_do_lock": "قفل کن", "cl_do_open": "باز کن", "cl_no": "حق این کار را نداری", "cl_msgs": "پاک کردن پیام‌ها", "cl_all": "انتخاب همه", "cl_none": "هیچ‌کدام", "cl_pick": "انتخاب کن چه پاک شود", "cl_do_purge": "پاک کن: {n} پیام", "cl_safe": "نجوا و پیام سنجاق‌شده پاک نمی‌شود. تلگرام فقط پیام‌های 47 ساعت آخر را اجازه می‌دهد.", "cl_ppl": "اعضای اضافی", "cl_dead": "اکانت‌های حذف‌شده", "cl_dead_s": "دیگر کسی پشت‌شان نیست", "cl_bots": "ربات‌ها", "cl_bots_s": "ربات‌های ادمین می‌مانند", "cl_find": "پیدا کن", "cl_look": "می‌گردم… شاید یک دقیقه طول بکشد", "cl_run": "در حال پاک کردن {n} پیام…", "cl_run2": "در حال بیرون کردن {n} حساب…", "cl_f_dead": "{n} اکانت حذف‌شده پیدا شد", "cl_f_bots": "{n} ربات پیدا شد", "cl_f_none": "چیزی پیدا نشد", "cl_part": "فقط کسانی که خود ربات دیده است", "cl_kick": "بیرون کن", "cl_done": "{n} پیام پاک شد", "cl_done2": "{n} حساب بیرون شد", "cl_auto": "پاکسازی خودکار", "cl_a_all": "هر روز، همهٔ پیام‌ها", "cl_a_media": "فقط عکس، فیلم، ویس و فایل", "cl_del": "بردار", "cl_add": "ساعت تازه", "cl_add_s": "هر روز سر همان ساعت", "cl_add_h": "هر روز سر این ساعت، پیام‌ها خودش پاک می‌شود.", "cl_time": "ساعت", "cl_q_lock": "گروپ قفل شود؟", "cl_q_purge": "{n} پیام پاک شود؟", "cl_q_purge_s": "این کار برنمی‌گردد.", "cl_q_kick": "{n} حساب بیرون شود؟", "cl_q_kick_s": "ادمین‌ها و ربات‌های واخان نمی‌روند.", "cl_yes": "پاک کن", "cl_nope": "نه", "cl_e_no_right": "حق این کار را نداری", "cl_e_no_bot_right": "ربات حق محدود کردن اعضا را ندارد", "cl_e_busy": "یک کار همین حالا در جریان است", "cl_e_nothing": "چیزی برای پاک کردن نیست", "cl_e_full": "سقف 5 ساعت پر است", "cl_e_old": "کهنه شده؛ دوباره «پیدا کن» را بزن", "cl_e_no_plan": "اشتراک این گروپ فعال نیست", "ck_photo": "عکس", "ck_video": "فیلم", "ck_gif": "گیف", "ck_sticker": "استیکر", "ck_voice": "ویس", "ck_music": "آهنگ", "ck_file": "فایل", "ck_text": "متن", "ck_svc": "ورود و خروج", "dl_t": "پیام‌های پاک‌شده", "dl_s": "چرا پاک شد، و برگرداندن", "dl_h": "چیزهایی که ربات پاک کرده و دلیلش. متن و ویس تا 24 ساعت برمی‌گردد.", "dl_can": "برمی‌گردد", "dl_done": "برگشت", "dl_none": "هنوز چیزی پاک نشده", "dl_one": "پیام پاک‌شده", "dl_why": "دلیل", "dl_voice": "پیام صوتی", "dl_not": "این پیام برنمی‌گردد. ربات فقط متن و ویسی را که با قفل، کلمهٔ ممنوع یا ضد فلود پاک شده، تا 24 ساعت نگه می‌دارد.", "dl_who": "دیدن عضو", "dl_back": "برگردان", "dl_ok": "پیام به گروپ برگشت", "dl_gone": "وقت برگرداندنش گذشته است", "cl_save": "ذخیره",
+      "vc_t": "اتاق صوتی", "vc_gcall": "تماس گروپی", "vc_in": "{n} نفر در", "vc_n": "{n} نفر", "vc_wait": "وصل می‌شود…", "vc_now": "حالا حرف می‌زند", "vc_calm": "کسی حرف نمی‌زند", "vc_calm_s": "برای حرف زدن میکروفونت را باز کن", "vc_on": "میکروفونت باز است، همه می‌شنوند", "vc_on1": "میکروفونت باز است، {n} می‌شنود", "vc_off": "میکروفونت بسته است، کسی نمی‌شنود", "vc_asking": "به میکروفون اجازه بده…", "vc_deny": "اجازهٔ میکروفون داده نشد", "vc_lost": "میکروفون قطع شد؛ یک بار صفحه را لمس کن", "vc_touch": "برای شنیدن صدا یک بار صفحه را لمس کن", "vc_deaf": "صدای همه را بسته‌ای", "vc_hushed": "ادمین میکروفونت را بسته است", "vc_net": "اینترنت وصل نیست؛ دوباره کوشش می‌شود", "vc_k_ear": "صدا", "vc_k_add": "دعوت", "vc_k_open": "باز کردن", "vc_k_close": "بستن", "vc_k_small": "کوچک", "vc_k_chat": "چت", "vc_k_out": "خروج", "vc_k_end": "قطع", "vc_ring": "زنگ زده شد، منتظر جواب…", "vc_link": "وصل می‌شود…", "vc_noans": "جواب نداد", "vc_over": "تماس با {n} تمام شد", "vc_with": "تماس با {n}", "vc_talks": "{n} حرف می‌زند", "vc_mute": "برای خودم بی‌صدا کن", "vc_unmute": "صدایش را باز کن", "vc_hush": "میکروفونش را ببند", "vc_free": "اجازهٔ حرف زدن بده", "vc_kick": "از اتاق بیرون کن (10 دقیقه)", "vc_post": "دعوت در گروپ", "vc_share": "فرستادن لینک به دوست", "vc_posted": "دعوت در گروپ فرستاده شد", "vc_rang": "دوباره زنگ زده شد", "vc_none": "هنوز در گروپی نیستی که این ربات را داشته باشد", "vc_empty": "خالی", "vc_return": "برگشت به تماس", "vc_left": "از اتاق صوتی بیرون شدی؛ مافیا صدای خودش را دارد", "vc_game": "اول بازی را ببند", "vc_e_full": "اتاق پر است", "vc_e_member": "تو عضو این گروپ یا چت نیستی", "vc_e_out": "ادمین تو را بیرون کرد؛ 10 دقیقه بعد دوباره بیا", "vc_e_moved": "این اتاق را در گوشی یا پنجرهٔ دیگری باز کردی", "vc_e_taken": "این جایگاه گرفته شد", "vc_e_right": "این شخص هم‌رتبه یا بالاتر از توست", "vc_e_told": "تازه دعوت فرستاده شد؛ 10 دقیقه بعد دوباره", "vc_e_rang": "تازه زنگ زده شد؛ کمی صبر کن", "vc_e_note": "ربات نتوانست در گروپ بنویسد", "vc_e_gone": "اتاق بسته شد", "vc_e_auth": "مینی‌اپ را ببند و دوباره باز کن",
       "a_auto": "شروع", "a_auto_on": "روشن است: {n} دقیقهٔ دیگر", "a_auto_s": "حالا در تلگرام عزلشان کن؛ ربات همان لحظه با همان حق‌ها دوباره ادمین می‌کند", "a_auto_off": "خاموش کن", "hr_t": "راهنمای دستورها", "hr_s": "همهٔ دستورها و کاری که می‌کنند", "t_mem": "اعضا", "t_more": "بیشتر", "h_members": "{n} عضو", "h_sub_d": "اشتراک: {n} روز", "h_awake": "محافظ بیدار است", "h_care": "نیاز به توجه", "h_safe": "گروپ امن است", "h_check": "چند چیز را ببین", "h_off": "محافظت خاموش است", "h_today": "امروز {n} پیام مزاحم گرفته شد", "h_level": "سطح محافظت", "h_wait": "منتظر تصمیم تو", "h_wait_n": "{n} مورد منتظر است", "h_none_wait": "چیزی منتظر تو نیست", "h_parts": "بخش‌ها", "h_locks_n": "{n} قفل بسته", "h_games_n": "{n} بازی", "h_stats_s": "7 و 30 روز", "h_sched": "زمان‌بندی", "h_sched_n": "{n} پیام", "h_days_n": "{n} روز", "h_week": "مزاحم در 7 روز", "p_sub": "یک سطح را بردار، یا هر قفل را جدا تنظیم کن", "p_shields": "سپرها", "p_locks_on": "{n} از {m} بسته", "p_all": "تنظیم‌های دیگر", "p_help": "راهنمای این بخش", "q_sub": "{n} مورد", "q_all": "پذیرفتن هر {n} نفر", "m_find": "جستجوی نام یا آیدی", "m_sub": "{n} نفر · {a} مدیر", "m_all": "همه", "m_adm": "مدیران", "m_warned": "اخطاردار", "m_top": "فعال‌ترین‌های هفته", "m_msgs": "{n} پیام", "m_recent": "تازه‌ترین فعالیت", "m_line": "{n} پیام در 7 روز · اخطار {w} از {m}", "m_more": "بیشتر نشان بده", "m_vip": "ویژه", "m_card": "کارت عضو", "m_m7": "پیام 7 روز", "m_about": "دربارهٔ این عضو", "m_last": "آخرین پیام", "m_m30": "پیام در 30 روز", "m_viol30": "تخلف در 30 روز", "m_acts": "کار با این عضو", "m_next": "تا «{t}»", "m_left": "{n} امتیاز مانده", "m_state": "وضعیت", "s_caught": "چه چیزی گرفته شد", "g_sub": "با اعضای گروپ بازی کن", "g_now": "همین حالا", "mo_sub": "ابزارها و تنظیم‌های دیگر", "mo_sched": "پیام زمان‌دار", "mo_active": "{n} فعال", "mo_replies": "پاسخ خودکار", "mo_replies_n": "{n} پاسخ", "mo_welcome": "خوش‌آمدگویی", "mo_on": "روشن", "mo_off": "خاموش", "mo_manage": "مدیریت", "mo_admins": "ستاد مدیران", "mo_admins_n": "{n} مدیر", "mo_app": "برنامه", "q_k_joins": "عضویت", "q_k_reports": "گزارش", "q_k_vision": "هایپر ویژن", "q_k_cases": "ضد خیانت", "lv_open": "آزادتر", "lv_normal": "پیشنهاد ما", "lv_calm": "سخت‌گیرتر", "p_warns": "{n} اخطار", "p_people": "{n} نفر", "p_empty": "خالی", "j_tabchi": "ضد تبچی", "j_new": "عضو تازه", "j_ad": "تبلیغ گروپ", "t_groups": "گروپ‌ها", "t_chats": "چت‌ها", "t_staff": "ستاد", "t_me": "من", "g_sum": "خلاصه", "g_adm": "ادمین‌ها", "g_quick": "کار فوری", "g_find": "جستجوی گروپ", "hello_n": "سلام {n}", "w_all": "در همهٔ گروپ‌ها", "w_susp": "مشکوک", "w_safe": "امن", "w_n": "{n} مورد منتظر", "q_all_set": "همهٔ تنظیم‌ها", "q_renew": "تمدید اشتراک", "mo_tools": "ابزارهای گروپ", "a_manual_n": "{n} ادمین دستی داری", "a_manual_1": "این ادمین دستی است", "a_manual_s": "ربات نمی‌تواند عزلشان کند", "a_make_safe": "امن کن", "a_count": "{n} ادمین", "a_live": "زنده", "a_all_r": "همهٔ دسترسی‌ها", "a_idle": "امروز کاری نکرده", "a_today": "امروز: {t}", "a_ban_n": "{n} بن", "a_mute_n": "{n} سکوت", "a_rules": "چه کاری ادمین را عزل کند", "a_rules_s": "برای هر کار: بی‌خیال، هشدار یا عزل", "a_rights": "دسترسی‌ها", "a_in_tg": "در تلگرام", "a_in_bot": "در ربات", "a_tg_now": "همان لحظه ثبت می‌شود", "a_bot_lacks": "خود ربات این دسترسی را ندارد", "a_his": "کارهای او", "a_senior_s": "همهٔ دسترسی‌ها، جز مالک", "a_owner_all": "مالک گروپ همهٔ دسترسی‌ها را دارد و عوض نمی‌شود.", "a_safe_t": "ادمین امن", "a_s0": "دکمهٔ شروع را بزن", "a_s0s": "یک ساعت روشن می‌ماند", "a_s1": "در تلگرام از ادمینی بردارش", "a_s1s": "مدیران گروپ ← نام او ← عزل", "a_s2": "ربات همان لحظه دوباره ادمینش می‌کند", "a_s2s": "با همان حق‌ها و لقب، جز «افزودن ادمین»", "a_s3": "تمام", "a_s3s": "از حالا اگر خیانت کند، ربات خودش عزلش می‌کند", "a_manual_list": "ادمین‌های دستی", "a_all_safe": "همهٔ ادمین‌ها امن هستند", "pp_t": "کاربران ربات", "pp_s": "هر کس ربات را استارت یا مینی‌اپ را باز کرده", "pp_total": "همه", "pp_day": "فعال امروز", "pp_new": "تازه امروز", "pp_new1": "تازه", "pp_start": "استارت", "pp_app": "مینی‌اپ", "e_bot_lacks": "خود ربات این دسترسی را ندارد", "e_bot_no_promote": "ربات حق «افزودن ادمین» ندارد", "e_tg_refused": "تلگرام قبول نکرد",
       "d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you2": "خودت", "pc_photo": "عکس", "pc_draft": "پیش‌نویس:", "pc_call_on": "تماس در جریان · {n} نفر", "pc_new": "شروع چت تازه", "pc_new_h": "در گروپ روی پیام شخص ریپلای کن و این را بنویس. وقتی قبول کند، چت اینجا می‌آید", "pc_priv": "فقط اعضای همین چت می‌بینند · پیام‌ها بعد از 7 روز پاک می‌شوند", "pc_sub": "{n} نفر", "pc_join": "پیوستن", "pc_re": "جواب به {n}", "pc_ph": "پیام بنویس…", "pc_newl": "پیام‌های تازه", "pc_s_new": "چت خصوصی ساخته شد", "pc_s_join": "{n} آمد", "pc_s_leave": "{n} رفت", "pc_s_kick": "{n} بیرون شد", "pc_s_callinv": "{n} به تماس دعوت کرد", "pc_reply": "جواب دادن", "pc_del": "پاک کردن برای همه", "pc_del0": "پاک کردن", "pc_mem": "اعضای چت · {n} از {m}", "pc_owner": "سازندهٔ چت", "pc_add": "افزودن عضو", "pc_add_h": "دعوت در گروپ می‌رود و باید قبول کند", "pc_leave": "بیرون شدن", "pc_end": "پایان چت برای همه", "pc_gone": "پیام پاک شده", "pc_over": "این چت دیگر باز نیست", "pc_fail": "نرسید؛ دوباره بفرست", "pc_fail2": "فرستاده نشد؛ دوباره", "pc_off": "در حال وصل شدن…", "pc_kick_q": "{n} از چت بیرون شود؟", "pc_leave_q": "از این چت بیرون می‌شوی؟", "pc_end_q": "چت برای همه بسته و همهٔ پیام‌ها پاک شود؟", "pc_leave_ok": "از چت بیرون شدی", "pc_end_ok": "چت بسته شد", "pc_inv": "دعوت", "pc_inv_ok": "دعوت شد", "pc_inv_sent": "دعوت در گروپ فرستاده شد", "pc_find": "نام یا آیدی عددی…", "pc_full": "چت پر است", "pc_notm": "این شخص دیگر در گروپ نیست", "pc_nobody": "کسی پیدا نشد", "pc_badpic": "این عکس باز نشد", "pc_quota": "برای امروز عکس کافی است؛ فردا دوباره",
       "pf_t": "پروفایل من", "pf_id": "آیدی عددی", "pf_r_developer": "سازندهٔ ربات", "pf_r_assistant": "دستیار ربات", "pf_r_owner": "مالک گروپ", "pf_r_admin": "ادمین", "pf_r_member": "عضو", "pf_chats": "چت‌های خصوصی", "pf_chats_n": "{n} چت فعال", "pf_chats_0": "هنوز چت خصوصی نداری", "pf_act": "فعالیت من", "pf_other": "دیدن گروپ دیگر", "pf_since": "عضویت از", "pf_week": "پیام این هفته", "pf_rank": "رتبه در گروپ", "pf_total": "همهٔ پیام‌ها", "pf_next": "{n} امتیاز تا «{t}»", "pf_top": "بالاترین مقام", "pf_buy": "خریدهای من", "pf_all": "دیدن هر {n} خرید", "pf_o_done": "فعال شد", "pf_o_new": "در انتظار تأیید", "pf_o_unpaid": "رسید نفرستاده‌ای", "pf_o_no": "رد شد", "pf_o_back": "پس داده شد", "pf_help": "راهنمای دستورها", "pf_help_h": "همهٔ دستورهای ربات با مثال", "wd_0": "ش", "wd_1": "ی", "wd_2": "د", "wd_3": "س", "wd_4": "چ", "wd_5": "پ", "wd_6": "ج", "o_unpaid": "بی رسید", "o_no": "رد شد", "o_back": "پس داده شد", "cu_USD": "دالر", "cu_EUR": "یورو",
@@ -1929,7 +1930,7 @@ async def api_timeline(req):
             if not res:
                 continue
             c_, html_ = res
-            if cat and c_ != cat:
+            if cat and (not _is_removed(k) if cat == "del" else c_ != cat):
                 continue
             ic, body = _plainify(html_)
             und = None
@@ -1939,7 +1940,9 @@ async def api_timeline(req):
                 if tgt and (ukind in rights or role in ("developer", "owner", "assistant")):
                     und = {"kind": ukind, "uid": tgt}
             hm, day, _iso = _when(cid, int(r["ts"]), now)
-            out.append({"id": r["id"], "ts": int(r["ts"]), "t": hm, "day": day, "cat": c_, "ic": ic, "html": body, "uid": r["user_id"], "undo": und})
+            out.append({"id": r["id"], "ts": int(r["ts"]), "t": hm, "day": day, "cat": c_, "ic": ic, "html": body, "uid": r["user_id"], "undo": und,
+                        "pic": _pic_v(r["user_id"]) if r["user_id"] and r["user_id"] > 0 else "", "nm": wlog._name(cid, r["user_id"]) if cat == "del" else "",
+                        "why": re.sub(r"<[^>]+>", "", body.split(" — ")[0]).strip() if cat == "del" else ""})
             if len(out) >= 40:
                 break
     finally:
@@ -1956,17 +1959,60 @@ async def api_timeline(req):
                     continue
                 hm, day, _iso = _when(cid, int(e["ts"]), now)
                 out.append({"id": -e["id"], "ts": int(e["ts"]), "t": hm, "day": day, "cat": "mod", "ic": {"mute": "mute", "ban": "ban", "kick": "kick"}.get(e["kind"], "crown"),
-                            "html": "<b>%s</b> — %s · توسط %s" % (fa.get(e["kind"], e["kind"]), wlog._who(cid, e["victim"]), wlog._who(cid, e["actor"])), "uid": e["victim"],
+                            "html": "<b>%s</b> — %s · توسط %s" % (fa.get(e["kind"], e["kind"]), wlog._who(cid, e["victim"]), wlog._who(cid, e["actor"])), "uid": e["victim"], "pic": _pic_v(e["victim"]) if e["victim"] else "",
                             "undo": ({"kind": e["kind"], "uid": e["victim"]} if e["kind"] in ("mute", "ban") and now - int(e["ts"]) < 86400 and (e["kind"] in rights or role in ("developer", "owner", "assistant")) else None)})
         except Exception as ex:
             _log("timeline abm: %s" % ex)
     out.sort(key=lambda x: -x["ts"])
     out = out[:40]
+    try:
+        import wcare
+        wcare.attach(cid, out, "purge" in rights or role in ("developer", "owner", "assistant"))
+    except Exception as e:
+        _log("undo list: %s" % type(e).__name__)
     lang = _lang(cid)
     if lang != "fa":
         for it in out:
             it["html"] = await _t(it["html"], lang)
+            if it.get("why"):
+                it["why"] = await _t(it["why"], lang)
     return J({"items": out, "next": out[-1]["ts"] if len(out) >= 40 else 0, "cats": [[k, await _t(v, lang)] for k, v in CAT_FA.items()]})
+
+
+async def api_clean(req):
+    """close / open the group and clean it (wcare): GET what there is, POST one action"""
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    import wcare
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    if req.method == "GET":
+        return J(await wcare.page(_bot(), cid, u["id"], rights, role))
+    try:
+        d = await req.json()
+        assert isinstance(d, dict)
+    except Exception:
+        raise web.HTTPBadRequest()
+    if not (W["sub_of"](g) or {}).get("active") and str(d.get("action")) not in ("open", "auto_del"):
+        return J({"ok": False, "error": "no_plan"}, 403)
+    from aiogram.types import User
+    a, st = await wcare.act(_bot(), cid, User(id=u["id"], is_bot=False, first_name=str(u.get("first_name") or u["id"])), rights, role, d)
+    return J(a, st)
+
+
+async def api_msgback(req):
+    """puts a message back that the guard removed by mistake"""
+    u = await _user(req)
+    g, cid = await _group(req, u)
+    import wcare
+    rights, role = await P.rights_of(_bot(), cid, u["id"])
+    if "purge" not in rights and role not in ("developer", "owner", "assistant"):
+        raise web.HTTPForbidden()
+    try:
+        i = int((await req.json()).get("id"))
+    except Exception:
+        raise web.HTTPBadRequest()
+    bad = await wcare.put_back(_bot(), cid, u["id"], i)
+    return J({"ok": not bad, "error": bad or ""}, 200 if not bad else 409)
 
 
 # ---------------- api: review queue ----------------
@@ -2170,7 +2216,7 @@ async def api_queue(req):
             except Exception:
                 reps = []
             hm, day, _iso = _when(cid, int(r["ts"]), now)
-            reports.append({"id": r["id"], "uid": r["target_id"], "name": r["target_name"] or str(r["target_id"]), "body": (r["body"] or "")[:200],
+            reports.append({"pic": _pic_v(r["target_id"]) if (r["target_id"] or 0) > 0 else "", "id": r["id"], "uid": r["target_id"], "name": r["target_name"] or str(r["target_id"]), "body": (r["body"] or "")[:200],
                             "reason": r["reason"] or "", "n": len(reps), "t": hm, "day": day, "link": wreport._link(cid, r["msg_id"]),
                             "can": {a: (NEED_R.get(a) in rights or role in ("developer", "owner", "assistant")) if NEED_R.get(a) else bool(role) for a in ("del", "warn", "mute", "ban", "ignore", "false")}})
     except Exception as e:
@@ -2188,7 +2234,7 @@ async def api_queue(req):
                 continue
             hm, day, _iso = _when(cid, int(r["ts"]), now)
             import wlog
-            cases.append({"id": r["id"], "actor": r["actor"], "actor_name": wlog._name(cid, r["actor"]), "kind": r["kind"], "tier": r["tier"], "n": r["n"], "t": hm, "day": day,
+            cases.append({"pic": _pic_v(r["actor"]) if (r["actor"] or 0) > 0 else "", "id": r["id"], "actor": r["actor"], "actor_name": wlog._name(cid, r["actor"]), "kind": r["kind"], "tier": r["tier"], "n": r["n"], "t": hm, "day": day,
                           "victim": r["victim"], "victim_name": wlog._name(cid, r["victim"]) if r["victim"] else "", "done": list(st.keys()),
                           "can": role in ("developer", "owner")})
     except Exception as e:
@@ -2198,7 +2244,7 @@ async def api_queue(req):
         import wkhyper
         for it in wkhyper.pending(cid):
             hm, day, _iso = _when(cid, int(it["ts"]), now)
-            it.update(t=hm, day=day, can=bool(role) and ("purge" in rights or boss))
+            it.update(pic=_pic_v(it["uid"]) if (it["uid"] or 0) > 0 else "", t=hm, day=day, can=bool(role) and ("purge" in rights or boss))
             vision.append(it)
     except Exception as e:
         _log("queue vision: %s" % e)
@@ -2701,7 +2747,7 @@ async def api_stats(req):
             pass
         try:
             for r in c.execute("select user_id, max(name) nm, sum(n) s from wk_stat_user where chat_id=? and day>=? group by user_id order by s desc limit 10", (cid, keys[0])):
-                top.append({"uid": r["user_id"], "name": re.sub(r"[<>&]", "", r["nm"] or "")[:28] or str(r["user_id"]), "n": int(r["s"] or 0)})
+                top.append({"pic": _pic_v(r["user_id"]) if r["user_id"] > 0 else "", "uid": r["user_id"], "name": re.sub(r"[<>&]", "", r["nm"] or "")[:28] or str(r["user_id"]), "n": int(r["s"] or 0)})
         except Exception:
             pass
         try:
@@ -3831,6 +3877,8 @@ async def api_staff_people(req):
         d = datetime.datetime.utcfromtimestamp(int(last) + 16200)      # Kabul time: the staff page belongs to no group
         dd = (datetime.datetime.utcfromtimestamp(now + 16200).date() - d.date()).days
         when = ("امروز" if dd == 0 else "دیروز" if dd == 1 else "%d/%02d/%02d" % _g2j(d.year, d.month, d.day)) + " " + d.strftime("%H:%M")
+        if not last:
+            when = "پیش از فهرست"                        # known from the bot of before: nobody wrote down when
         out.append({"uid": int(i), "name": nm or (("@" + un) if un else str(i)), "username": un or "", "pic": _pic_v(int(i), 300), "when": when,
                     "new": int(first) >= now - 86400, "start": how == "start"})
     return J({"total": int(tot[0] or 0), "day": int(tot[1] or 0), "new": int(tot[2] or 0), "rows": out, "more": len(rows) > 40, "off": off})
@@ -4301,6 +4349,9 @@ def install(app, wglobals):
     app.router.add_post("/wk/api/s/g/{cid}/free", api_free)
     app.router.add_post("/wk/api/s/g/{cid}/reply", api_reply)
     app.router.add_get("/wk/api/s/g/{cid}/timeline", api_timeline)
+    app.router.add_get("/wk/api/s/g/{cid}/clean", api_clean)
+    app.router.add_post("/wk/api/s/g/{cid}/clean", api_clean)
+    app.router.add_post("/wk/api/s/g/{cid}/msgback", api_msgback)
     app.router.add_get("/wk/api/s/g/{cid}/queue", api_queue)
     app.router.add_post("/wk/api/s/g/{cid}/queue", api_queue_act)
     app.router.add_get("/wk/api/s/g/{cid}/member", api_member)

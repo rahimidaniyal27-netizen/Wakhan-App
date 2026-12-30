@@ -82,7 +82,7 @@ def cb(uid, data, chat=CID, typ="supergroup", mid=5):
 def last(method): return next((k for m, k in reversed([c for c in CALLS if isinstance(c[1], dict)]) if m == method), None)
 real_sleep = asyncio.sleep
 async def main():
-    ok("all parts ready %s" % warns, X.READY == ["wfun", "wtools", "wtrust", "whelp"] and len(X.TEXT) == 3)
+    ok("all parts ready %s" % warns, X.READY == ["wfun", "wtools", "wtrust", "whelp", "wcare"] and len(X.TEXT) == 3)
     # ---- texts without repeats
     seen = set()
     for i in range(28):

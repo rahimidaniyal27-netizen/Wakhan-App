@@ -490,6 +490,15 @@ html.inr .toast{top:calc(72px + var(--fst))}
 .rw .av img,.mcd .av img,.tp3 .av img,.qc .av img{border-radius:inherit}
 .stp2{display:flex;gap:12px;padding:8px 0}.stp2 em{width:28px;height:28px;flex:none;border-radius:50%;background:#FFE6E3;color:var(--red2);font-style:normal;font-weight:700;font-size:14px;display:grid;place-items:center}.stp2 b{display:block;font-size:13.5px;line-height:1.5}.stp2 small{display:block;color:var(--mut);font-size:12px;line-height:1.6}
 .sheet .sr .av{width:38px;height:38px;font-size:15px;flex:none}.sheet .ls{box-shadow:none;margin-bottom:10px}
+/* rev 42 */
+.sl4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.sl4>div{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:16px;padding:8px;min-width:0}.sl4 .pc,.sl4 .pcf{width:34px;height:34px;flex:none}.sl4 .tx{min-width:0}.sl4 b{display:block;font-size:12.5px;line-height:1.45}.sl4 small{display:block;font-size:11px;line-height:1.5;color:var(--mut)}
+.hr.sl{margin-bottom:12px}.pl.st{cursor:default;min-height:44px}.stp2 small{display:block;color:var(--mut);font-size:12px;line-height:1.6}
+.tl .hi{position:relative}.tl .hi img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+#dlb .mcd .pc{width:44px;height:44px;flex:none}.clk .id .pc,.clk .id .pcf{width:52px;height:52px;flex:none}.clk .chips{margin-top:8px}.clk small{color:var(--mut)}
+.ck9{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 12px}.ck9>div{background:#fff;border-radius:15px;box-shadow:var(--sh);border:2px solid transparent;padding:7px 4px 6px;text-align:center;cursor:pointer;min-width:0}.ck9>div:active{opacity:.65}.ck9 b{display:block;font-size:12.5px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ck9 small{display:block;font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}.ck9>div.on{border-color:var(--red);background:#FFF1EE}.ck9>div.on b{color:var(--red2)}
+.spn{width:20px;height:20px;border-radius:50%;border:2.5px solid #FBCFCB;border-top-color:var(--red);flex:none;animation:spn .8s linear infinite}@keyframes spn{to{transform:rotate(360deg)}}
+.calm .bt.sm{align-self:center}.ls>.calm+.calm,.ls>.rw+.calm{border-top:1px solid var(--line)}
+.dlt{background:var(--soft);border-radius:16px;padding:10px 14px;font-size:14px;line-height:1.8;margin:0 0 12px;max-height:200px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap}.pill.y{background:#FFF1CF;color:var(--wat)}.rw.dlw small{white-space:normal}
 </style></head><body>
 <div class="top" id="top"><div class="hrow"><div class="hd2" id="hd2"><div class="htx"><h1 id="ttl">Wakhan</h1><small id="sub"></small></div></div><div class="r"><span id="hpill"></span><div class="meb" id="meb"></div><div class="lg" id="lg"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span id="lgt">دری</span></div><div class="lgm" id="lgm"></div><div class="ib" id="topbtn" role="button" aria-label="back" onclick="topBtn()"><svg class="i" id="topico" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div></div></div><div class="gnav" id="gnav" role="tablist"></div></div>
 <div class="scr on" id="s-home"><div class="center" id="home-loading">…</div></div>
@@ -630,11 +639,82 @@ async function loadTimeline(reset) {
   let x = '', day = null;
   for (const it of TL.items) {
     if (it.day !== day) { day = it.day; x += '<div class="day">' + h(day) + '</div>'; }
-    x += '<div class="tl" data-id="' + it.id + '"><div class="tm">' + h(it.t) + '</div><div class="hi">' + I(it.ic || "log") + '</div><div class="tx">' + it.html + '</div>' + (it.undo ? '<span class="un" onclick="tlUndo(' + it.undo.uid + ',\'' + it.undo.kind + '\',this)">' + h(T("undo")) + '</span>' : '') + '</div>';
+    x += '<div class="tl" data-id="' + it.id + '"><div class="tm">' + h(it.t) + '</div><div class="hi">' + I(it.ic || "log") + (it.pic ? '<img src="' + h(it.pic) + '" alt="" onerror="this.remove()">' : '') + '</div><div class="tx">' + it.html + '</div>' + (it.undo ? '<span class="un" onclick="tlUndo(' + it.undo.uid + ',\'' + it.undo.kind + '\',this)">' + h(T("undo")) + '</span>' : '') + '</div>';
   }
   if (!TL.items.length) x = '<div class="note">' + h(T("tl_empty")) + '</div>';
   if (TL.next) x += '<div class="chips" style="justify-content:center;padding:10px 0 6px"><span class="btn3" onclick="loadTimeline(false)">' + h(T("tl_more")) + '</span></div>';
   $("tlbox").innerHTML = x;
+}
+/* ---- close the group and clean it ---- */
+const CL = {d: null, secs: 3600, mask: 0, hrs: 47, t: 0};
+const clErr = r => toast(T("cl_e_" + r.error) === "cl_e_" + r.error ? T("fail") : T("cl_e_" + r.error));
+async function openClean() {
+  SUB = "clean"; CL.d = null; CL.mask = 0; subHead(T("cl_t"), G.title); subBox().innerHTML = '<div id="clb"><div class="note">' + h(T("loading")) + '</div></div>'; await clLoad();
+}
+async function clLoad() {
+  const cid = CID; clearTimeout(CL.t); let d; try { d = await api(gurl("clean")); if (!d || !d.can) throw new Error("bad"); } catch (e) { if (SUB === "clean" && cid === CID) { if (CL.d) CL.t = setTimeout(clLoad, 5000); else $("clb").innerHTML = '<div class="center">' + h(T("err")) + '<br><br><span class="btn3" onclick="openClean()">' + h(T("retry")) + '</span></div>'; } return; }
+  if (SUB !== "clean" || cid !== CID || !$("clb")) return; CL.d = d; clDraw(); if (d.job && /^(run|look)$/.test(d.job.st)) CL.t = setTimeout(clLoad, 1500);
+}
+const clN = () => { const d = CL.d, n = d.n[CL.hrs] || {}, all = CL.mask === (1 << d.kinds.length) - 1; return Object.keys(n).reduce((a, k) => a + (all || d.kinds.some((x, i) => x[0] === k && CL.mask >> i & 1) ? n[k] : 0), 0); };
+function clSet(o) { haptic(); Object.assign(CL, o); clDraw(); }
+function clJob(j) {
+  const m = j.kind === "msgs"; if (j.st === "look") return '<div class="calm"><i class="spn"></i>' + h(T("cl_look")) + '</div>'; if (j.st === "run") return '<div class="calm"><i class="spn"></i>' + h(T(m ? "cl_run" : "cl_run2", {n: fmt(j.tot)})) + '</div>';
+  if (j.st === "found") return j.tot ? '<div class="calm">' + pic("warn", "warn", "s") + '<span style="flex:1">' + h(T(j.kind === "bots" ? "cl_f_bots" : "cl_f_dead", {n: fmt(j.tot)})) + (j.full ? "" : '<br><small>' + h(T("cl_part")) + '</small>') + '</span><span class="bt s sm" onclick="clAsk(\'kick\')">' + h(T("cl_kick")) + '</span></div>' : '<div class="calm">' + pic("ok", "ok", "s") + h(T("cl_f_none")) + '</div>';
+  return j.st === "ok" ? '<div class="calm">' + pic("ok", "ok", "s") + h(T(m ? "cl_done" : "cl_done2", {n: fmt(j.n)})) + '</div>' : '<div class="calm">' + pic("warn", "warn", "s") + h(T("fail")) + '</div>';
+}
+function clDraw() {
+  const d = CL.d, c = d.can, y = scrollY, j = d.job, jm = j && j.kind === "msgs" ? '<div class="ls">' + clJob(j) + '</div>' : "", jp = j && j.kind !== "msgs" ? clJob(j) : "", busy = j && /^(run|look)$/.test(j.st), chips = (L, on, f) => '<div class="chips">' + L.map(l => '<span class="chip' + (l[0] === on ? " on" : "") + '" onclick="' + f + l[0] + '})">' + h(T(l[1])) + '</span>').join("") + '</div>';
+  let x = '<section class="mcd clk' + (d.closed ? " off" : "") + '"><div class="id">' + pic(d.closed ? "lock" : "chat") + '<div class="tx"><b>' + h(T(d.closed ? "cl_closed" : "cl_open")) + '</b><small>' + h(d.closed ? (d.until ? T("cl_until", {t: d.until}) : T("cl_hand")) : T("cl_open_s")) + '</small></div></div>' +
+    (!c.lock ? '<div class="note">' + h(T("cl_no")) + '</div>' : d.closed ? '<div class="bts c1" style="margin:12px 0 0"><span class="bt t" onclick="clGo(this,{action:\'open\'})">' + h(T("cl_do_open")) + '</span></div>' :
+      chips([[1800, "cl_30"], [3600, "cl_1h"], [7200, "cl_2h"], [28800, "cl_8h"], [0, "cl_me"]], CL.secs, "clSet({secs:") + '<div class="bts c1" style="margin:8px 0 0"><span class="bt s" onclick="clAsk(\'lock\')">' + h(T("cl_do_lock")) + '</span></div>') + '</section>';
+  if (c.purge) {
+    const n = d.n[CL.hrs] || {}, tot = clN(), all = (1 << d.kinds.length) - 1;
+    x += '<div class="h2">' + h(T("cl_msgs")) + '<span onclick="clSet({mask:' + (CL.mask === all ? 0 : all) + '})">' + h(T(CL.mask === all ? "cl_none" : "cl_all")) + '</span></div>' + chips([[1, "cl_1h"], [6, "cl_6h"], [24, "cl_24"], [47, "cl_47"]], CL.hrs, "clSet({hrs:") + '<div class="ck9">' +
+      d.kinds.map((k, i) => '<div class="' + (CL.mask >> i & 1 ? "on" : "") + '" role="button" onclick="clSet({mask:CL.mask^' + (1 << i) + '})"><b>' + h(T("ck_" + k[0])) + '</b><small>' + fmt(n[k[0]]) + '</small></div>').join("") + '</div>' + jm +
+      '<div class="bts c1"><span class="bt s' + (tot && !busy ? "" : " dis") + '" onclick="' + (tot && !busy ? "clAsk('purge')" : "") + '">' + h(tot ? T("cl_do_purge", {n: fmt(tot)}) : T("cl_pick")) + '</span></div><div class="note" style="padding-top:0">' + h(T("cl_safe")) + '</div>';
+  }
+  if (c.ban) x += '<div class="h2">' + h(T("cl_ppl")) + '</div><div class="ls">' + rw(pic("ban"), h(T("cl_dead")), h(T("cl_dead_s")), '<span class="bt sm' + (busy ? " dis" : "") + '" onclick="clGo(this,{action:\'look\',bots:0})">' + h(T("cl_find")) + '</span>') + rw(pic("bot"), h(T("cl_bots")), h(T("cl_bots_s")), '<span class="bt sm' + (busy ? " dis" : "") + '" onclick="clGo(this,{action:\'look\',bots:1})">' + h(T("cl_find")) + '</span>') + jp + '</div>';
+  if (c.auto) x += '<div class="h2">' + h(T("cl_auto")) + '<i>' + d.auto.length + '/5</i></div><div class="ls">' + d.auto.map(a => rw(pic("time"), '<bdi dir="ltr">' + h(a[0]) + '</bdi>', h(T(a[1] === "media" ? "cl_a_media" : "cl_a_all")), '<span class="bt sm" onclick="clGo(this,{action:\'auto_del\',t:\'' + h(a[0]) + '\'})">' + h(T("cl_del")) + '</span>')).join("") +
+    (d.auto.length < 5 ? rw(pic("calendar"), h(T("cl_add")), h(T("cl_add_s")), CV, "clAuto()") : "") + '</div>';
+  $("clb").innerHTML = x; scrollTo(0, y);
+}
+function clAsk(a) {
+  haptic(); const n = fmt(clN()), dur = {0: "cl_me", 1800: "cl_30", 3600: "cl_1h", 7200: "cl_2h", 28800: "cl_8h"}[CL.secs], q = a === "lock" ? [T("cl_q_lock"), T(dur), T("cl_do_lock"), "{action:'lock',secs:CL.secs}"] : a === "purge" ? [T("cl_q_purge", {n: n}), T("cl_q_purge_s"), T("cl_yes"), "{action:'purge',mask:CL.mask,hrs:CL.hrs}"] : [T("cl_q_kick", {n: fmt(CL.d.job.tot)}), T("cl_q_kick_s"), T("cl_kick"), "{action:'kick'}"];
+  openSheet(q[0], '<div class="note" style="padding:0 0 12px">' + h(q[1]) + '</div><div class="bts"><span class="bt" onclick="closeSheet()">' + h(T("cl_nope")) + '</span><span class="bt s" onclick="clGo(this,' + q[3] + ')">' + h(q[2]) + '</span></div>');
+}
+function clAuto() {
+  haptic(); openSheet(T("cl_add"), '<div class="note" style="padding:0 0 8px">' + h(T("cl_add_h")) + '</div><div class="row"><div class="lbl">' + h(T("cl_time")) + '</div><div class="tm2"><select id="cl-h" aria-label="HH">' + nums(24, 1, 3) + '</select><b>:</b><select id="cl-m" aria-label="MM">' + nums(60, 5, 0) + '</select></div></div>' +
+    '<div class="row"><div class="lbl">' + h(T("cl_a_media")) + '</div><div class="tg" id="cl-k" onclick="haptic();this.classList.toggle(\'on\')"></div></div><div class="bts c1" style="margin:10px 0 0"><span class="bt s" onclick="clGo(this,{action:\'auto_add\',t:$(\'cl-h\').value+\':\'+$(\'cl-m\').value,media:$(\'cl-k\').classList.contains(\'on\')?1:0})">' + h(T("cl_save")) + '</span></div>');
+}
+async function clGo(el, body) {
+  if (el.classList.contains("busy")) return; haptic("medium"); el.classList.add("busy");
+  try { const r = await api(gurl("clean"), body); if (r.ok) { closeSheet(); if (body.action === "purge") CL.mask = 0; else if (!/look|kick/.test(body.action)) toast(T(body.action === "lock" ? "cl_closed" : body.action === "open" ? "cl_open" : "saved")); await clLoad(); return; } clErr(r); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
+}
+/* ---- what the guard removed, why, and the way back ---- */
+const DL = {items: [], next: 0};
+async function openDeleted() { SUB = "del"; subHead(T("dl_t"), G.title); subBox().innerHTML = '<div id="dlb"><div class="note">' + h(T("loading")) + '</div></div>'; await dlLoad(true); }
+async function dlLoad(reset) {
+  const cid = CID; if (reset) { DL.items = []; DL.next = 0; } let r; try { r = await api(gurl("timeline?cat=del" + (DL.next ? "&before=" + DL.next : ""))); if (!r.items) throw new Error("bad"); } catch (e) { toast(T("fail")); return; }
+  if (SUB !== "del" || cid !== CID) return; DL.items = DL.items.concat(r.items); DL.next = r.next; dlDraw();
+}
+function dlDraw() {
+  let x = '<section class="mcd"><div class="id">' + pic("trash") + '<div class="tx" style="font-size:12.5px;line-height:1.8;color:var(--mut)">' + h(T("dl_h")) + '</div></div></section>', day = null, L = [];
+  const put = () => { if (L.length) x += '<div class="h2">' + h(day) + '</div><div class="ls">' + L.join("") + '</div>'; L = []; };
+  DL.items.forEach((it, i) => { if (it.day !== day) { put(); day = it.day; } const m = it.msg; L.push(rw(avc(it.nm || "?", it.uid, it.pic), '<span dir="auto">' + h(it.nm || "") + '</span>', h(it.why) + ' · ' + h(it.t), (m ? '<span class="pill ' + (m.done ? "ok" : "y") + '">' + h(T(m.done ? "dl_done" : "dl_can")) + '</span>' : "") + CV, "dlOpen(" + i + ")")); }); put();
+  if (!DL.items.length) x = '<div class="emp">' + pic("ok", "ok") + h(T("dl_none")) + '</div>'; if (DL.next) x += '<div class="chips" style="justify-content:center;padding:6px 0"><span class="btn3" onclick="dlLoad(false)">' + h(T("tl_more")) + '</span></div>';
+  $("dlb").innerHTML = x;
+}
+function dlOpen(i) {
+  const it = DL.items[i], m = it.msg; haptic();
+  openSheet(T("dl_one"), '<div class="mcd" style="box-shadow:none;padding:0"><div class="id">' + avc(it.nm || "?", it.uid, it.pic) + '<div class="tx"><b dir="auto">' + h(it.nm || "") + '</b><small>' + h(it.day) + ' · ' + h(it.t) + '</small></div></div></div><div class="ls" style="margin-top:10px">' + rw(pic("info", "help"), h(T("dl_why")), h(it.why), "", "", "dlw") + '</div>' +
+    (m && m.tx ? '<div class="dlt" dir="auto">' + h(m.tx) + '</div>' : m ? '<div class="dlt">' + h(T("dl_voice")) + '</div>' : '<div class="note" style="padding:0 0 10px">' + h(T("dl_not")) + '</div>') +
+    '<div class="bts' + (m && m.can && !m.done ? "" : " c1") + '"><span class="bt" onclick="closeSheet();openMember(' + it.uid + ')">' + h(T("dl_who")) + '</span>' + (m && m.can && !m.done ? '<span class="bt s" onclick="dlBack(' + i + ',this)">' + h(T("dl_back")) + '</span>' : "") + '</div>');
+}
+async function dlBack(i, el) {
+  if (el.classList.contains("busy")) return; haptic("medium"); el.classList.add("busy"); const it = DL.items[i];
+  try { const r = await api(gurl("msgback"), {id: it.id}); if (r.ok || r.error === "done") { it.msg.done = true; closeSheet(); toast(T("dl_ok")); if (SUB === "del") { const y = scrollY; dlDraw(); scrollTo(0, y); } return; } toast(T(r.error === "gone" ? "dl_gone" : "fail")); } catch (e) { toast(T("fail")); }
+  el.classList.remove("busy");
 }
 function tlCat(c) { TL.cat = c; loadTimeline(true); }
 async function tlUndo(uid, kind, el) {
@@ -1073,9 +1153,11 @@ function drawShop() {
   const g = shopGroup(); $("sub").textContent = ""; box.classList.toggle("haspay", !!g && d.cur.length > 0);
   let x = "";
   if (!g) {
-    x += '<div class="card"><div class="row gpick" id="shgrp" role="button" onclick="pickGroup()"><div class="ic">' + IP("group") + '</div><div class="lbl b">' + h(T("sh_folder")) + '<small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev">›</span></div></div><div class="shint">' + h(T("sh_hint")) + '</div>';
-    box.innerHTML = x; payBar(); return;
+    x += salesTop(null) + salesPrices() + '<div class="bts c1"><span class="bt s" style="padding:12px" onclick="addGroup()">' + h(T("sh_new")) + '</span></div>';
+    if (d.groups.length) x += '<div class="card"><div class="row gpick" id="shgrp" role="button" onclick="pickGroup()"><div class="ic">' + IP("group") + '</div><div class="lbl b">' + h(T("sh_folder")) + '<small>' + h(d.groups.length ? T("sh_count", {n: d.groups.length}) : T("sh_none")) + '</small></div><span class="chev">›</span></div></div>';
+    box.innerHTML = x + salesHow() + salesAsk(); payBar(); return;
   }
+  const buy = !(g.sub || {}).active && !(g.sub || {}).wait; if (buy) x += salesTop(g);
   x += groupCard(g, subLine(g), "sh_this", "sh_other_g", d.groups.length - 1, "pickGroup()");
   if (!d.cur.length) { box.innerHTML = x + '<div class="shint">' + h(T("sh_off_pay")) + '</div>' + (d.help ? '<span class="btn2 wide" onclick="tgLink(\'https://t.me/' + h(d.help) + '\')">' + h(T("sh_support")) + '</span>' : ''); payBar(); return; }
   const tb = d.table[SH.cur], now = tb[SH.m - 1], off = Math.round((1 - now[0] / now[3]) * 100);
@@ -1089,8 +1171,27 @@ function drawShop() {
   const pd = g.porn_until * 1000 > Date.now() ? T("sh_porn_on", {d: iso(g.porn_until * 1000)}) : "";
   x += '<div class="card"><div class="row"><div class="ic">' + IP("eyeoff") + '</div><div class="lbl">' + h(T("sh_porn")) + '<small>' + h(T("sh_porn_h", {p: money(now[2], SH.cur), m: mon(SH.m)})) + (pd ? ' · ' + h(pd) : '') + '</small></div><div class="tg ' + (SH.porn ? "on" : "") + '" id="shporn" onclick="shopSet({porn:SH.porn?0:1})"></div></div>';
   x += '<div class="row" onclick="if(!SH.code){SH.code=true;drawShop();$(\'shcode\').focus()}"><div class="ic">' + IP("credit") + '</div><div class="lbl">' + h(SH.promo ? T("sh_code_ok", {c: SH.promo.code, n: SH.promo.pct}) : T("sh_code")) + '</div>' + (SH.code ? '' : '<span class="chev">›</span>') + '</div>' + (SH.code ? '<div class="promo"><input id="shcode" maxlength="40" autocomplete="off" value="' + h(SH.promo ? SH.promo.code : "") + '"><span class="btn2" onclick="promoGo(this)">' + h(T("sh_apply")) + '</span></div>' : '') + '</div>';
+  if (buy) x += salesHow() + salesAsk();
   box.innerHTML = x; payBar();
 }
+/* somebody without a plan: what the bot does, what it costs, how it goes on (his own list of plans follows below) */
+function salesTop(g) {
+  const old = g && g.until, f = [["antiporn", "sl_1", "sl_1s"], ["shield", "sl_2", "sl_2s"], ["lock", "sl_3", "sl_3s"], ["game", "sl_4", "sl_4s"]];
+  return '<section class="hr sl"><div class="hx"><div class="ht"><b style="margin-top:0">' + h(T(old ? "sl_back" : "sl_h")) + '</b><p>' + h(T(old ? "sl_back_s" : "sl_s")) + '</p></div><div class="drg">' + (ART("dragon") ? '<img src="' + ART("dragon") + '" alt="" decoding="async" onerror="artBad(this,\'shield\')">' : pic("dragon", "shield")) + '</div></div>' +
+    '<div class="sl4">' + f.map(k => '<div>' + pic(k[0]) + '<div class="tx"><b>' + h(T(k[1])) + '</b><small>' + h(T(k[2])) + '</small></div></div>').join("") + '</div></section>';
+}
+function salesPrices() {
+  const d = SH.d; if (!d.cur.length) return "";
+  if (!d.cur.includes(SH.cur)) { const c = LS.get(CUR0); SH.cur = d.cur.includes(c) ? c : d.cur[0]; }
+  const tb = d.table[SH.cur];
+  return '<div class="h2">' + h(T("sl_price")) + '</div><div class="card" style="padding-bottom:6px"><div class="cur" style="padding-top:10px">' + d.cur.map(c => '<span class="' + (c === SH.cur ? "on" : "") + '" onclick="shopSet({cur:\'' + c + '\'})">' + h(T("cu_" + c)) + '</span>').join("") + '</div>' +
+    [1, 3, 6, 12].filter(m => m <= d.max).map(m => { const r = tb[m - 1]; return '<div class="pl st"><b>' + h(mon(m)) + '</b><span class="pr">' + (r[3] > r[0] ? '<s>' + Number(r[3]).toLocaleString("en-US") + '</s>' : '') + '<b>' + h(money(r[0], SH.cur)) + '</b></span></div>'; }).join("") + '</div>';
+}
+function salesHow() {
+  const s = (n, a, b) => '<div class="stp2"><em>' + n + '</em><div><b>' + h(T(a)) + '</b><small>' + h(T(b)) + '</small></div></div>';
+  return '<div class="h2">' + h(T("sl_how")) + '</div><section class="mcd">' + s(1, "sl_h1", "sl_h1s") + s(2, "sl_h2", "sl_h2s") + s(3, "sl_h3", "sl_h3s") + '</section>';
+}
+const salesAsk = () => SH.d.help ? '<div class="ls" style="margin-top:12px">' + rw(pic("headset"), h(T("sl_ask")), "@" + h(SH.d.help), CV, "tgLink('https://t.me/" + h(SH.d.help) + "')") + '</div>' : "";
 const iso = t => jdate(t);
 function total() {
   const d = SH.d, r = d.table[SH.cur][SH.m - 1], k = SH.promo ? (100 - SH.promo.pct) / 100 : 1; let v = r[SH.porn ? 1 : 0];
@@ -1788,6 +1889,7 @@ function drawSummary() {
     '<div class="lvs"><small>' + h(T("h_level")) + '</small>' + levelSeg() + '</div></section>';
   const qk = QKS.filter(k => modelOf(k[0]));
   if (qk.length) x += '<div class="h2">' + h(T("g_quick")) + '</div><div class="tls">' + qk.map(k => '<div class="tl2 qt' + (qOn(k[0]) ? " on" : "") + '" role="button" onclick="quickT(\'' + k[0] + '\',this,1)">' + pic(k[1]) + '<b>' + h(modelOf(k[0]).label) + '</b><small>' + h(T(qOn(k[0]) ? "mo_on" : "mo_off")) + '</small></div>').join("") + '</div>';
+  x += '<div class="ls">' + rw(pic("lock"), h(T("cl_t")), h(T("cl_s")), CV, "openClean()") + rw(pic("trash"), h(T("dl_t")), h(T("dl_s")), CV, "openDeleted()") + '</div>';
   const rows = QK.filter(k => q[k[0]]).map(k => rw(pic(k[2]), h(T(k[1])), h(T("h_wait_n", {n: q[k[0]]})), '<span class="bg">' + q[k[0]] + '</span>' + CV, "openQueue('" + k[0] + "')"));
   if (bad) rows.push(rw(pic("alert"), h(T("health")), h(T("health_bad", {n: bad})), '<span class="bg">' + bad + '</span>' + CV, "openHealth()"));
   x += '<div class="h2">' + h(T("h_wait")) + '</div><div class="ls">' + (rows.length ? rows.join("") : '<div class="calm">' + pic("ok", "ok", "s") + h(T("h_none_wait")) + '</div>') + '</div>';
@@ -1863,14 +1965,14 @@ function drawQueue() {
   }
   if (QF === "reports") for (const r of Q.reports) {
     const b = (a, cls, label) => bt(cls + (r.can[a] === false ? " dis" : ""), label, {kind: "report", id: r.id, action: a}, "qr-" + r.id);
-    x += '<div class="qc" id="qr-' + r.id + '"><div class="r1">' + avc(r.name, r.id) + '<div class="tx"><b dir="auto">' + h(r.name) + '</b><small>' + h(T("reporters", {n: r.n})) + (r.reason ? ' · ' + h(r.reason) : "") + ' · ' + when(r) + '</small></div>' + (r.link ? '<a class="btn3" href="' + h(r.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a>' : "") + '</div>' + (r.body ? '<div class="bd2">' + h(r.body) + '</div>' : "") +
+    x += '<div class="qc" id="qr-' + r.id + '"><div class="r1">' + avc(r.name, r.uid || r.id, r.pic) + '<div class="tx"><b dir="auto">' + h(r.name) + '</b><small>' + h(T("reporters", {n: r.n})) + (r.reason ? ' · ' + h(r.reason) : "") + ' · ' + when(r) + '</small></div>' + (r.link ? '<a class="btn3" href="' + h(r.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a>' : "") + '</div>' + (r.body ? '<div class="bd2">' + h(r.body) + '</div>' : "") +
       '<div class="bts w">' + b("del", "s", T("r_del")) + b("warn", "y", T("r_warn")) + b("mute", "p", T("rq_mute")) + b("ban", "", T("r_ban")) + b("ignore", "", T("r_ignore")) + b("false", "", T("r_false")) + '</div></div>';
   }
-  if (QF === "vision") for (const v of Q.vision) x += '<div class="qc" id="qv-' + v.id + '"><div class="r1">' + avc(v.name, v.id) + '<div class="tx"><b dir="auto">' + h(v.name) + '</b><small>' + h(v.cat_fa) + ' · ' + h(T("v_conf")) + ' ' + v.score + '% · ' + when(v) + '</small></div>' + (v.link ? '<a class="btn3" href="' + h(v.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a>' : "") + '</div>' +
+  if (QF === "vision") for (const v of Q.vision) x += '<div class="qc" id="qv-' + v.id + '"><div class="r1">' + avc(v.name, v.uid || v.id, v.pic) + '<div class="tx"><b dir="auto">' + h(v.name) + '</b><small>' + h(v.cat_fa) + ' · ' + h(T("v_conf")) + ' ' + v.score + '% · ' + when(v) + '</small></div>' + (v.link ? '<a class="btn3" href="' + h(v.link) + '" target="_blank" style="text-decoration:none">' + h(T("open_msg")) + '</a>' : "") + '</div>' +
     (v.can ? '<div class="bts r">' + bt("s w2", T("v_del"), {kind: "vision", id: v.id, action: "del"}, "qv-" + v.id) + bt("t", T("v_ok"), {kind: "vision", id: v.id, action: "ok"}, "qv-" + v.id) + '</div>' : "") + '</div>';
   if (QF === "cases") for (const c of Q.cases) {
     const d = a => (c.done.includes(a) ? " dis" : "");
-    x += '<div class="qc" id="qc-' + c.id + '"><div class="r1">' + avc(c.actor_name, c.id) + '<div class="tx"><b dir="auto">' + h(c.actor_name) + '</b><small>' + h(T("c_kind_" + c.kind) || c.kind) + ' · ' + c.n + ' · ' + h(T(c.tier === "hard" ? "c_hard" : "c_soft")) + ' · ' + when(c) + '</small></div></div>' +
+    x += '<div class="qc" id="qc-' + c.id + '"><div class="r1">' + avc(c.actor_name, c.actor || c.id, c.pic) + '<div class="tx"><b dir="auto">' + h(c.actor_name) + '</b><small>' + h(T("c_kind_" + c.kind) || c.kind) + ' · ' + c.n + ' · ' + h(T(c.tier === "hard" ? "c_hard" : "c_soft")) + ' · ' + when(c) + '</small></div></div>' +
       (c.can ? '<div class="bts w">' + bt("t" + d("ok"), T("c_ok"), {kind: "case", id: c.id, action: "ok"}, "qc-" + c.id) + bt("s" + d("dm"), T("c_dm"), {kind: "case", id: c.id, action: "dm"}, "qc-" + c.id, 1) + bt(d("un").trim(), c.kind === "mute" ? T("c_un_mute") : T("c_un"), {kind: "case", id: c.id, action: "un"}, null) + '</div>' : "") + '</div>';
   }
   if (!x) x = '<div class="emp">' + pic("ok") + h(T("q_empty")) + '</div>';
@@ -1977,7 +2079,7 @@ function drawStats(r) {
     '<div class="note" style="padding:0 0 6px">' + h(T("vs_prev", {d: r.days})) + ' · ' + h(L.net) + ': <bdi dir="ltr">' + (c.net.now >= 0 ? "+" : "") + c.net.now + '</bdi> · ' + h(L.left) + ': ' + c.left.now + (r.best_day ? ' · ' + h(T("best_day")) + ' <bdi dir="ltr">' + h(jday(r.best_day)) + '</bdi>' : '') + '</div></div>';
   const vk = Object.entries(r.viol).sort((a, b) => b[1] - a[1]);
   if (vk.length) { const vm = vk[0][1] || 1; x += '<div class="h2">' + h(T("s_caught")) + '</div><div class="card" style="padding:2px 14px">' + vk.map(([k, n]) => '<div class="mt"><div class="l"><span>' + h(T("v_" + k)) + '</span><b>' + fmt(n) + '</b></div><div class="t"><i style="width:' + Math.max(3, Math.round(100 * n / vm)) + '%"></i></div></div>').join("") + '</div>'; }
-  if (r.top.length) x += '<div class="h2">' + h(T("top")) + '</div><div class="ls">' + r.top.map((t, i) => rw('<span class="vl2" style="width:16px;text-align:center">' + (i + 1) + '</span>' + avc(t.name, t.uid), '<span dir="auto">' + h(t.name) + '</span>', "", vl2(fmt(t.n), 1) + CV, "openMember(" + t.uid + ")")).join("") + '</div>';
+  if (r.top.length) x += '<div class="h2">' + h(T("top")) + '</div><div class="ls">' + r.top.map((t, i) => rw('<span class="vl2" style="width:16px;text-align:center">' + (i + 1) + '</span>' + avc(t.name, t.uid, t.pic), '<span dir="auto">' + h(t.name) + '</span>', "", vl2(fmt(t.n), 1) + CV, "openMember(" + t.uid + ")")).join("") + '</div>';
   const hx = Math.max(1, ...r.hours);
   x += '<div class="h2">' + h(T("hours")) + (r.best_hour != null ? '<i>' + h(T("best_hour")) + ' ' + String(r.best_hour).padStart(2, "0") + ':00</i>' : '') + '</div><div class="card" style="padding:10px 14px 6px"><div class="bars2" style="height:64px">' + r.hours.map((n, i) => '<i style="height:' + Math.max(3, Math.round(54 * n / hx)) + 'px" title="' + i + ':00 · ' + n + '"' + (i === r.best_hour ? ' class="hi"' : '') + '></i>').join("") + '</div><div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div></div>';
   if (!c.msgs.now && !vk.length) x += '<div class="note">' + h(T("no_data")) + '</div>';
