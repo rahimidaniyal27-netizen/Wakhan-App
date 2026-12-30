@@ -1439,4 +1439,9 @@ def install(app, panel):
         wteach.install(APP, panel, sys.modules[__name__])
     except Exception as e:
         panel._log("hyper teach install: %s" % e)
+    try:
+        import wkowners
+        wkowners.install(APP, panel)
+    except Exception as e:
+        panel._log("hyper owners install: %s" % e)
     threading.Thread(target=_warm, name="hyper-warm", daemon=True).start()
