@@ -128,6 +128,25 @@ async def ask(bot, cid, uid, text, jid, yes):
 
 async def on_callback(q, op, parts):
     bot, cid, uid = q.bot, q.message.chat.id, q.from_user.id
+    if op in ("xp", "xg"):
+        if "purge" not in (await P.rights_of(bot, cid, uid))[0]:
+            return await q.answer("حق پاکسازی نداری.", show_alert=True)
+        mask, hrs = [int(x) if x.isdigit() else 0 for x in (parts + ["", ""])[3:5]]
+        mask &= ALLK; hrs = max(1, min(hrs, 47))
+        await q.answer()
+        return await (P.show(bot, cid, uid, *purge_page(cid, mask, hrs), page="x") if op == "xp" else purge_ask(bot, cid, uid, mask, hrs))
+    if op == "xd":
+        if "ban" not in (await P.rights_of(bot, cid, uid))[0]:
+            return await q.answer("حق بن نداری.", show_alert=True)
+        if wait(cid, "people", 60):
+            return await q.answer("یک دقیقه بعد دوباره.")
+        await q.answer()
+        return X.bg(clean_people(q, parts[-1] == "1"), "clean people")
+    if op == "xo":
+        if not P.can_grant((await P.rights_of(bot, cid, uid))[1]):
+            return await q.answer("فقط مالک و ارشد.", show_alert=True)
+        await q.answer()
+        return await P.show(bot, cid, uid, *auto_page(cid), page="x")
     if op == "xa":                                       # take one time out of «پاکسازی خودکار»
         rights, role = await P.rights_of(bot, cid, uid)
         if not P.can_grant(role):
@@ -200,8 +219,9 @@ async def people(bot, cid, bots):
 
 
 async def clean_people(m, bots):
-    bot, cid, uid = m.bot, m.chat.id, m.from_user.id
-    await APP["_del"](bot, cid, m.message_id)
+    bot, cid, uid = m.bot, (m.chat if hasattr(m, "chat") else m.message.chat).id, m.from_user.id      # a message, or a button of the panel
+    if hasattr(m, "message_id"):
+        await APP["_del"](bot, cid, m.message_id)
     what = "ربات" if bots else "اکانت حذف‌شده"
     await P.show(bot, cid, uid, "در حال گشتن… ممکن است یک دقیقه طول بکشد.", P.KB([[P.B("بستن", "wp:x")]]), page="x", home="h")
     ids, full = await people(bot, cid, bots)
@@ -209,6 +229,50 @@ async def clean_people(m, bots):
     if not ids:
         return await P.show(bot, cid, uid, "%s %s پیدا نشد.%s" % (P.E("ok", "✅"), what, tail), P.KB([[P.B("بستن", "wp:x")]]), page="x")
     await ask(bot, cid, uid, "%s <b>%d %s در گروپ است.</b>\nبیرون شوند؟%s%s" % (P.E("trash", "🧹"), len(ids), what, "\n<i>ربات‌های ادمین و ربات‌های واخان نمی‌روند.</i>" if bots else "", tail), job(cid, uid, "people", ids, need="ban"), "بیرون کن")
+
+
+# ---------------- the panel «پاکسازی» ----------------
+PK = [("photo", "عکس"), ("video", "فیلم"), ("gif", "گیف"), ("sticker", "استیکر"), ("voice", "ویس"), ("music", "آهنگ"), ("file", "فایل"), ("text", "متن"), ("svc", "ورود و خروج")]
+ALLK = (1 << len(PK)) - 1
+SPAN = [(1, "1 ساعت"), (6, "6 ساعت"), (24, "1 روز"), (47, "همه")]
+PWORD = {"عکس": 1, "عکس ها": 1, "فیلم": 2, "ویدیو": 2, "فیلم ها": 2, "گیف": 4, "گیف ها": 4, "استیکر": 8, "استیکرها": 8, "استیکر ها": 8, "ویس": 16, "ویس ها": 16, "آهنگ": 32, "اهنگ": 32, "موزیک": 32, "فایل": 64, "متن": 128, "پیام ها": ALLK,
+         "رسانه": 127, "ورود و خروج": 256, "همه": ALLK}
+
+
+def picked(mask):
+    return [k for i, (k, _) in enumerate(PK) if mask >> i & 1]
+
+
+def names(mask):
+    return "همهٔ پیام‌ها" if mask == ALLK else "، ".join(fa for i, (_, fa) in enumerate(PK) if mask >> i & 1)
+
+
+def chosen(cid, mask, hrs):
+    return find(cid, time.time() - hrs * 3600, None, picked(mask) + (["other"] if mask == ALLK else [])) if mask else []
+
+
+def purge_page(cid, mask=0, hrs=47):
+    flush()
+    with APP["db"]() as c:
+        n = {r[0]: r[1] for r in c.execute("select kind, count(*) from wk_msgidx where chat_id=? and keep=0 and ts>=? group by kind", (cid, max(int(time.time() - hrs * 3600), int(time.time()) - KEEP))).fetchall()}
+    tot = sum(v for k, v in n.items() if mask == ALLK or k in picked(mask))
+    t = "%s <b>پاکسازی</b>\n\nچه چیزی پاک شود؟ انتخاب کن، بعد «پاک کن» را بزن.\n\nزمان: <b>%s</b>\nانتخاب: <b>%s</b>\n\n<i>با دستور هم می‌شود: «پاکسازی عکس»، «پاکسازی گیف 2 ساعت»، «حذف 100».\nنجوا و پیام سنجاق‌شده می‌ماند. پیام‌های قدیمی‌تر از 47 ساعت: «پاکسازی قدیمی»</i>" % (
+        P.E("trash", "🧹"), next((fa for h, fa in SPAN if h == hrs), "%d ساعت" % hrs) + (" (47 ساعت آخر)" if hrs == 47 else " آخر"), (names(mask) + " — %d پیام" % tot) if mask else "هنوز هیچ")
+    cb = lambda m, h: "wp:Y:xp:%d:%d" % (m, h)
+    bs = [P.B("%s%s %d" % ("✓ " if mask >> i & 1 else "", fa, n.get(k, 0)), cb(mask ^ (1 << i), hrs), "success" if mask >> i & 1 else None) for i, (k, fa) in enumerate(PK)]
+    rows = [bs[i:i + 3] for i in range(0, len(bs), 3)]
+    rows.append([P.B(("✓ " if h == hrs else "") + fa, cb(mask, h), "success" if h == hrs else None) for h, fa in SPAN])
+    rows.append([P.B("هیچ‌کدام" if mask == ALLK else "انتخاب همه", cb(0 if mask == ALLK else ALLK, hrs))] + ([P.B("پاک کن: %d پیام" % tot, "wp:Y:xg:%d:%d" % (mask, hrs), "danger")] if tot else []))
+    rows.append([P.B("دیلیت اکانت‌ها", "wp:Y:xd:0"), P.B("ربات‌ها", "wp:Y:xd:1"), P.B("خودکار", "wp:Y:xo")])
+    rows.append([P.B("بستن", "wp:x", "danger")])
+    return t, P.KB(rows)
+
+
+async def purge_ask(bot, cid, uid, mask, hrs):
+    ids = chosen(cid, mask, hrs)
+    if not ids:
+        return await P.show(bot, cid, uid, *purge_page(cid, mask, hrs), page="x")
+    await ask(bot, cid, uid, "%s <b>%d پیام پاک شود؟</b>\n%s، %s" % (P.E("trash", "🧹"), len(ids), names(mask), "47 ساعت آخر" if hrs == 47 else span(hrs * 3600) + " آخر"), job(cid, uid, "msgs", ids, need="purge"), "پاک کن")
 
 
 # ---------------- automatic cleaning ----------------
@@ -557,6 +621,24 @@ async def on_text(m, tx, g):
             P._apply(cid, u.id, "پاکسازی خودکار خاموش", lambda s: s.update(ac=[]))
             await X.note(m, "✅ پاکسازی خودکار خاموش شد.")
         return ok is not None
+    if tx == "پاکسازی قدیمی":                              # the cleaner of before (with the helper it reaches 30 days back)
+        if not _S.get("old_purge"):
+            m.__dict__["text"] = "پاکسازی"
+        return False
+    mt = re.fullmatch(r"(?:پاکسازی|پاک سازی)(?: (.+?))??(?: " + DUR + ")?", tx)
+    if mt and (not mt.group(1) or mt.group(1) in PWORD):
+        ok = await right("purge")
+        if ok:
+            hrs = max(1, min(47, -(-int(mt.group(2)) * UNIT[mt.group(3)] // 3600))) if mt.group(2) else 47
+            await APP["_del"](bot, cid, m.message_id)
+            if mt.group(1):
+                if not chosen(cid, PWORD[mt.group(1)], hrs):
+                    await P.toast(bot, cid, u.id, "چیزی برای پاک کردن نبود.")
+                else:
+                    await purge_ask(bot, cid, u.id, PWORD[mt.group(1)], hrs)
+            else:
+                await P.show(bot, cid, u.id, *purge_page(cid, 0, hrs), page="x", home="h")
+        return ok is not None
     bots = re.fullmatch(r"پاکسازی (?:لیست )?ربات ?ها", tx)
     if bots or re.fullmatch(r"پاکسازی (?:دیلیت ?اکانت ?(?:ها)?|اکانت ?های? حذف ?شده|حساب ?های? حذف ?شده)", tx):
         ok = await right("ban")
@@ -754,6 +836,13 @@ def install(app, panel):
     APP.update(app)
     tables()
     hook()
+    try:                                                 # the cleaner of before answers to «پاکسازی قدیمی» now, wherever it stands in the row
+        import wpurge
+        if wpurge.COMMAND.match("پاکسازی"):
+            wpurge.COMMAND = re.compile(r"^[/!]?(?:پاکسازی|پاک سازی) قدیمی(?:@([A-Za-z0-9_]+))?$")
+            _S["old_purge"] = True
+    except Exception as e:  # noqa: BLE001
+        P._log("old purge: %s" % type(e).__name__)
     X.TEXT.append(on_text)
     X.SEEN.append(seen)
     X.PRE.append(pre)
