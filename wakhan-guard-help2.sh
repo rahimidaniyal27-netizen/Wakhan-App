@@ -107,7 +107,7 @@ def get(p):
     except urllib.error.HTTPError as e: return e.code, {}
     except Exception: return 0, {}
 a, me = get("/wk/api/s/me"); b, hp = get("/wk/api/s/help")
-n = sum(len(t.get("items") or []) for t in hp.get("topics") or []); has = n > 150
+n = sum(len(t.get("items") or []) for t in hp.get("topics") or []); has = any(i.get("c") == "بیو" for t in hp.get("topics") or [] for i in t.get("items") or [])
 print("LG login=%s me=%s help=%s commands=%d" % ("OK" if (a, b) == (200, 200) and has else "FAIL", a, b, n))
 PYL
 )
