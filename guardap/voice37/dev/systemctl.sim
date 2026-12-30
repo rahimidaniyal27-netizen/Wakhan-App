@@ -1,0 +1,4 @@
+#!/bin/sh
+S=/home/claude/new36/vsim; D=$(cat $S/cur); V(){ cat $D/wkgames/$1/VERSION 2>/dev/null; }
+case "$1" in is-active) [ "$2" = "--quiet" ] || echo active; exit 0;; stop) : > $S/journal.txt;;
+ start|restart) { [ -e $S/nostart ] && [ -e $D/wvoice.py ] && echo "Traceback (most recent call last):"; echo "Run polling for bot"; echo "hyper vision ready"; VO=$(V voice); echo "2026-12-30 09:20:09,429 INFO wakhan: games ready: art=a62 chess=$(V chess) fisk=$(V fisk) ludo=$(V ludo) mafia=$(V mafia) quiz=$(V quiz) ui=u37e05b0ee ${VO:+voice=$VO }word=$(V word)"; echo "mini app rev $(sed -n 's/^MINI_REV = //p' $D/wmini.py) at /wk/s"; } > $S/journal.txt;; esac; exit 0
