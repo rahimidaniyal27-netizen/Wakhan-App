@@ -151,6 +151,9 @@ async def on_callback(q, op, parts):
     async def go():
         n = await (wipe(bot, cid, j["ids"]) if j["kind"] == "msgs" else kick(bot, cid, j["ids"]))
         APP["logit"](cid, uid, "cmd:purge" if j["kind"] == "msgs" else "cmd:clean", str(n))
+        if j["kind"] == "msgs":
+            import wtrust
+            await wtrust.purged(bot, cid, q.from_user, n)
         await P.show(bot, cid, uid, "%s <b>%d از %d %s</b>" % (P.E("trash", "🧹"), n, len(j["ids"]), "پیام پاک شد" if j["kind"] == "msgs" else "حساب بیرون شد"), P.KB([[P.B("بستن", "wp:x")]]), page="x")
     X.bg(go(), "clean")
 
@@ -462,6 +465,9 @@ async def anon(m, g):
             await X.call(bot, "unbanChatMember", chat_id=cid, user_id=t.id, only_if_banned=True)
     if ok:
         APP["logit"](cid, t.id, "cmd:" + cmd, str(X.ANON))
+        if cmd in ("ban", "kick", "mute"):
+            import wtrust
+            await wtrust.anon_did(bot, m, cmd, t)
     return await X.note(m, "%s %s %s." % (P.E("ok", "✅"), nm, fa) if ok else "ربات این حق را ندارد.")
 
 
@@ -485,6 +491,8 @@ async def on_text(m, tx, g):
             elif len(ids) <= 50:
                 n = await wipe(bot, cid, ids)
                 APP["logit"](cid, u.id, "cmd:purge", str(n))
+                import wtrust
+                await wtrust.purged(bot, cid, u, n)
                 await P.toast(bot, cid, u.id, "%s %d پیام پاک شد" % (P.E("trash", "🗑"), n))
             else:
                 await ask(bot, cid, u.id, "%s <b>%d پیام %s آخر پاک شود؟</b>%s\n<i>نجوا و پیام سنجاق‌شده می‌ماند.</i>" % (P.E("trash", "🧹"), len(ids), span(secs), "\n<i>ربات فقط تا 47 ساعت پیش را می‌تواند.</i>" if secs > KEEP else ""), job(cid, u.id, "msgs", ids, need="purge"), "پاک کن")

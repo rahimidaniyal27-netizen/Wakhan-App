@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 38
+MINI_REV = 39
 import asyncio
 import contextvars
 import html
@@ -23,6 +23,7 @@ HTML = None
 
 # ---- the settings model: section -> items. type: t (switch) · c (choice) · r (range) · x (text) · L (locks) · A (admins) · S (stats)
 HV_OPTS = [("delete", "پاک"), ("review", "بررسی"), ("punish", "پاک+مجازات"), ("off", "خاموش")]
+AB_OPTS = [("off", "بی‌خیال"), ("warn", "هشدار"), ("remove", "عزل")]
 MODEL = [
     ("quick", "حالت سریع", "zap", [
         ("preset", "c", "پیش‌تنظیم", "همهٔ قفل‌ها و محافظت‌ها را یک‌جا تنظیم می‌کند", None, [("calm", "آرام"), ("normal", "معمولی"), ("open", "باز")]),
@@ -51,6 +52,13 @@ MODEL = [
         ("abm", "t", "ضد خیانت", "اخراج یا سکوت دسته‌جمعی: اول هشدار به مالک، بعد عزل", 1),
         ("abm_soft", "r", "حد هشدار", "نفر در 1 دقیقه", 3, (2, 10)),
         ("abm_hard", "r", "حد عزل", "نفر در 3 دقیقه", 6, (3, 30)),
+        ("ab_kick", "c", "بن و اخراج دسته‌جمعی", "", "remove", AB_OPTS),
+        ("ab_mute", "c", "سکوت دسته‌جمعی", "", "remove", AB_OPTS),
+        ("ab_purge", "c", "پاک کردن دسته‌جمعی با ربات", "300 پیام در 10 دقیقه با دستور ربات", "warn", AB_OPTS),
+        ("ab_promote", "c", "ادمین کردن کسی", "ادمینی که خودش کسی را ادمین کند", "warn", AB_OPTS),
+        ("ab_demote", "c", "برداشتن ادمین دیگر", "", "warn", AB_OPTS),
+        ("ab_info", "c", "تغییر نام یا عکس گروپ", "", "warn", AB_OPTS),
+        ("ab_bot", "c", "گرفتن حق‌های ربات", "ربات را از ادمینی بردارد یا حقش را بگیرد", "warn", AB_OPTS),
         ("lock_info", "t", "قفل نام و عکس گروپ", "ادمینی عوض کند، ربات خودش از پشتیبان برمی‌گرداند", 0),
         ("admins", "A", "ادمین‌های گروپ", "", None),
         ("backup_tools", "K", "پشتیبان گروپ", "نام، عکس، اجازه‌ها، ادمین‌ها، سنجاق — هر روز خودکار", None),
@@ -1541,7 +1549,7 @@ async def api_group(req):
               "bot_ok": _bot_ok(cid), "ui": await _ui_strings(lang)})
 
 
-UI = {"hr_t": "راهنمای دستورها", "hr_s": "همهٔ دستورها و کاری که می‌کنند", "t_mem": "اعضا", "t_more": "بیشتر", "h_members": "{n} عضو", "h_sub_d": "اشتراک: {n} روز", "h_awake": "محافظ بیدار است", "h_care": "نیاز به توجه", "h_safe": "گروپ امن است", "h_check": "چند چیز را ببین", "h_off": "محافظت خاموش است", "h_today": "امروز {n} پیام مزاحم گرفته شد", "h_level": "سطح محافظت", "h_wait": "منتظر تصمیم تو", "h_wait_n": "{n} مورد منتظر است", "h_none_wait": "چیزی منتظر تو نیست", "h_parts": "بخش‌ها", "h_locks_n": "{n} قفل بسته", "h_games_n": "{n} بازی", "h_stats_s": "7 و 30 روز", "h_sched": "زمان‌بندی", "h_sched_n": "{n} پیام", "h_days_n": "{n} روز", "h_week": "مزاحم در 7 روز", "p_sub": "یک سطح را بردار، یا هر قفل را جدا تنظیم کن", "p_shields": "سپرها", "p_locks_on": "{n} از {m} بسته", "p_all": "تنظیم‌های دیگر", "p_help": "راهنمای این بخش", "q_sub": "{n} مورد", "q_all": "پذیرفتن هر {n} نفر", "m_find": "جستجوی نام یا آیدی", "m_sub": "{n} نفر · {a} مدیر", "m_all": "همه", "m_adm": "مدیران", "m_warned": "اخطاردار", "m_top": "فعال‌ترین‌های هفته", "m_msgs": "{n} پیام", "m_recent": "تازه‌ترین فعالیت", "m_line": "{n} پیام در 7 روز · اخطار {w} از {m}", "m_more": "بیشتر نشان بده", "m_vip": "ویژه", "m_card": "کارت عضو", "m_m7": "پیام 7 روز", "m_about": "دربارهٔ این عضو", "m_last": "آخرین پیام", "m_m30": "پیام در 30 روز", "m_viol30": "تخلف در 30 روز", "m_acts": "کار با این عضو", "m_next": "تا «{t}»", "m_left": "{n} امتیاز مانده", "m_state": "وضعیت", "s_caught": "چه چیزی گرفته شد", "g_sub": "با اعضای گروپ بازی کن", "g_now": "همین حالا", "mo_sub": "ابزارها و تنظیم‌های دیگر", "mo_sched": "پیام زمان‌دار", "mo_active": "{n} فعال", "mo_replies": "پاسخ خودکار", "mo_replies_n": "{n} پاسخ", "mo_welcome": "خوش‌آمدگویی", "mo_on": "روشن", "mo_off": "خاموش", "mo_manage": "مدیریت", "mo_admins": "ستاد مدیران", "mo_admins_n": "{n} مدیر", "mo_app": "برنامه", "q_k_joins": "عضویت", "q_k_reports": "گزارش", "q_k_vision": "هایپر ویژن", "q_k_cases": "ضد خیانت", "lv_open": "آزادتر", "lv_normal": "پیشنهاد ما", "lv_calm": "سخت‌گیرتر", "p_warns": "{n} اخطار", "p_people": "{n} نفر", "p_empty": "خالی", "j_tabchi": "ضد تبچی", "j_new": "عضو تازه", "j_ad": "تبلیغ گروپ", "t_groups": "گروپ‌ها", "t_chats": "چت‌ها", "t_staff": "ستاد", "t_me": "من", "g_sum": "خلاصه", "g_adm": "ادمین‌ها", "g_quick": "کار فوری", "g_find": "جستجوی گروپ", "hello_n": "سلام {n}", "w_all": "در همهٔ گروپ‌ها", "w_susp": "مشکوک", "w_safe": "امن", "w_n": "{n} مورد منتظر", "q_all_set": "همهٔ تنظیم‌ها", "q_renew": "تمدید اشتراک", "mo_tools": "ابزارهای گروپ", "a_manual_n": "{n} ادمین دستی داری", "a_manual_1": "این ادمین دستی است", "a_manual_s": "ربات نمی‌تواند عزلشان کند", "a_make_safe": "امن کن", "a_count": "{n} ادمین", "a_live": "زنده", "a_all_r": "همهٔ دسترسی‌ها", "a_idle": "امروز کاری نکرده", "a_today": "امروز: {t}", "a_ban_n": "{n} بن", "a_mute_n": "{n} سکوت", "a_rules": "چه کاری ادمین را عزل کند", "a_rules_s": "حد هشدار و حد عزل", "a_rights": "دسترسی‌ها", "a_in_tg": "در تلگرام", "a_in_bot": "در ربات", "a_tg_now": "همان لحظه ثبت می‌شود", "a_bot_lacks": "خود ربات این دسترسی را ندارد", "a_his": "کارهای او", "a_senior_s": "همهٔ دسترسی‌ها، جز مالک", "a_owner_all": "مالک گروپ همهٔ دسترسی‌ها را دارد و عوض نمی‌شود.", "a_safe_t": "ادمین امن", "a_s1": "در تلگرام از ادمینی بردارش", "a_s1s": "مدیران گروپ ← نام او ← عزل", "a_s2": "ربات در گروپ می‌پرسد", "a_s2s": "دکمهٔ «ادمین امن کن» را بزن", "a_s3": "تمام", "a_s3s": "از حالا اگر خیانت کند، ربات خودش عزلش می‌کند", "a_manual_list": "ادمین‌های دستی", "a_all_safe": "همهٔ ادمین‌ها امن هستند", "pp_t": "کاربران ربات", "pp_s": "هر کس ربات را استارت یا مینی‌اپ را باز کرده", "pp_total": "همه", "pp_day": "فعال امروز", "pp_new": "تازه امروز", "pp_new1": "تازه", "pp_start": "استارت", "pp_app": "مینی‌اپ", "e_bot_lacks": "خود ربات این دسترسی را ندارد", "e_bot_no_promote": "ربات حق «افزودن ادمین» ندارد", "e_tg_refused": "تلگرام قبول نکرد",
+UI = {"a_auto": "شروع", "a_auto_on": "روشن است: {n} دقیقهٔ دیگر", "a_auto_s": "حالا در تلگرام عزلشان کن؛ ربات همان لحظه با همان حق‌ها دوباره ادمین می‌کند", "a_auto_off": "خاموش کن", "hr_t": "راهنمای دستورها", "hr_s": "همهٔ دستورها و کاری که می‌کنند", "t_mem": "اعضا", "t_more": "بیشتر", "h_members": "{n} عضو", "h_sub_d": "اشتراک: {n} روز", "h_awake": "محافظ بیدار است", "h_care": "نیاز به توجه", "h_safe": "گروپ امن است", "h_check": "چند چیز را ببین", "h_off": "محافظت خاموش است", "h_today": "امروز {n} پیام مزاحم گرفته شد", "h_level": "سطح محافظت", "h_wait": "منتظر تصمیم تو", "h_wait_n": "{n} مورد منتظر است", "h_none_wait": "چیزی منتظر تو نیست", "h_parts": "بخش‌ها", "h_locks_n": "{n} قفل بسته", "h_games_n": "{n} بازی", "h_stats_s": "7 و 30 روز", "h_sched": "زمان‌بندی", "h_sched_n": "{n} پیام", "h_days_n": "{n} روز", "h_week": "مزاحم در 7 روز", "p_sub": "یک سطح را بردار، یا هر قفل را جدا تنظیم کن", "p_shields": "سپرها", "p_locks_on": "{n} از {m} بسته", "p_all": "تنظیم‌های دیگر", "p_help": "راهنمای این بخش", "q_sub": "{n} مورد", "q_all": "پذیرفتن هر {n} نفر", "m_find": "جستجوی نام یا آیدی", "m_sub": "{n} نفر · {a} مدیر", "m_all": "همه", "m_adm": "مدیران", "m_warned": "اخطاردار", "m_top": "فعال‌ترین‌های هفته", "m_msgs": "{n} پیام", "m_recent": "تازه‌ترین فعالیت", "m_line": "{n} پیام در 7 روز · اخطار {w} از {m}", "m_more": "بیشتر نشان بده", "m_vip": "ویژه", "m_card": "کارت عضو", "m_m7": "پیام 7 روز", "m_about": "دربارهٔ این عضو", "m_last": "آخرین پیام", "m_m30": "پیام در 30 روز", "m_viol30": "تخلف در 30 روز", "m_acts": "کار با این عضو", "m_next": "تا «{t}»", "m_left": "{n} امتیاز مانده", "m_state": "وضعیت", "s_caught": "چه چیزی گرفته شد", "g_sub": "با اعضای گروپ بازی کن", "g_now": "همین حالا", "mo_sub": "ابزارها و تنظیم‌های دیگر", "mo_sched": "پیام زمان‌دار", "mo_active": "{n} فعال", "mo_replies": "پاسخ خودکار", "mo_replies_n": "{n} پاسخ", "mo_welcome": "خوش‌آمدگویی", "mo_on": "روشن", "mo_off": "خاموش", "mo_manage": "مدیریت", "mo_admins": "ستاد مدیران", "mo_admins_n": "{n} مدیر", "mo_app": "برنامه", "q_k_joins": "عضویت", "q_k_reports": "گزارش", "q_k_vision": "هایپر ویژن", "q_k_cases": "ضد خیانت", "lv_open": "آزادتر", "lv_normal": "پیشنهاد ما", "lv_calm": "سخت‌گیرتر", "p_warns": "{n} اخطار", "p_people": "{n} نفر", "p_empty": "خالی", "j_tabchi": "ضد تبچی", "j_new": "عضو تازه", "j_ad": "تبلیغ گروپ", "t_groups": "گروپ‌ها", "t_chats": "چت‌ها", "t_staff": "ستاد", "t_me": "من", "g_sum": "خلاصه", "g_adm": "ادمین‌ها", "g_quick": "کار فوری", "g_find": "جستجوی گروپ", "hello_n": "سلام {n}", "w_all": "در همهٔ گروپ‌ها", "w_susp": "مشکوک", "w_safe": "امن", "w_n": "{n} مورد منتظر", "q_all_set": "همهٔ تنظیم‌ها", "q_renew": "تمدید اشتراک", "mo_tools": "ابزارهای گروپ", "a_manual_n": "{n} ادمین دستی داری", "a_manual_1": "این ادمین دستی است", "a_manual_s": "ربات نمی‌تواند عزلشان کند", "a_make_safe": "امن کن", "a_count": "{n} ادمین", "a_live": "زنده", "a_all_r": "همهٔ دسترسی‌ها", "a_idle": "امروز کاری نکرده", "a_today": "امروز: {t}", "a_ban_n": "{n} بن", "a_mute_n": "{n} سکوت", "a_rules": "چه کاری ادمین را عزل کند", "a_rules_s": "برای هر کار: بی‌خیال، هشدار یا عزل", "a_rights": "دسترسی‌ها", "a_in_tg": "در تلگرام", "a_in_bot": "در ربات", "a_tg_now": "همان لحظه ثبت می‌شود", "a_bot_lacks": "خود ربات این دسترسی را ندارد", "a_his": "کارهای او", "a_senior_s": "همهٔ دسترسی‌ها، جز مالک", "a_owner_all": "مالک گروپ همهٔ دسترسی‌ها را دارد و عوض نمی‌شود.", "a_safe_t": "ادمین امن", "a_s0": "دکمهٔ شروع را بزن", "a_s0s": "یک ساعت روشن می‌ماند", "a_s1": "در تلگرام از ادمینی بردارش", "a_s1s": "مدیران گروپ ← نام او ← عزل", "a_s2": "ربات همان لحظه دوباره ادمینش می‌کند", "a_s2s": "با همان حق‌ها و لقب، جز «افزودن ادمین»", "a_s3": "تمام", "a_s3s": "از حالا اگر خیانت کند، ربات خودش عزلش می‌کند", "a_manual_list": "ادمین‌های دستی", "a_all_safe": "همهٔ ادمین‌ها امن هستند", "pp_t": "کاربران ربات", "pp_s": "هر کس ربات را استارت یا مینی‌اپ را باز کرده", "pp_total": "همه", "pp_day": "فعال امروز", "pp_new": "تازه امروز", "pp_new1": "تازه", "pp_start": "استارت", "pp_app": "مینی‌اپ", "e_bot_lacks": "خود ربات این دسترسی را ندارد", "e_bot_no_promote": "ربات حق «افزودن ادمین» ندارد", "e_tg_refused": "تلگرام قبول نکرد",
       "d_today": "امروز", "d_yday": "دیروز", "pc_you": "تو", "pc_you2": "خودت", "pc_photo": "عکس", "pc_draft": "پیش‌نویس:", "pc_call_on": "تماس در جریان · {n} نفر", "pc_new": "شروع چت تازه", "pc_new_h": "در گروپ روی پیام شخص ریپلای کن و این را بنویس. وقتی قبول کند، چت اینجا می‌آید", "pc_priv": "فقط اعضای همین چت می‌بینند · پیام‌ها بعد از 7 روز پاک می‌شوند", "pc_sub": "{n} نفر", "pc_join": "پیوستن", "pc_re": "جواب به {n}", "pc_ph": "پیام بنویس…", "pc_newl": "پیام‌های تازه", "pc_s_new": "چت خصوصی ساخته شد", "pc_s_join": "{n} آمد", "pc_s_leave": "{n} رفت", "pc_s_kick": "{n} بیرون شد", "pc_s_callinv": "{n} به تماس دعوت کرد", "pc_reply": "جواب دادن", "pc_del": "پاک کردن برای همه", "pc_del0": "پاک کردن", "pc_mem": "اعضای چت · {n} از {m}", "pc_owner": "سازندهٔ چت", "pc_add": "افزودن عضو", "pc_add_h": "دعوت در گروپ می‌رود و باید قبول کند", "pc_leave": "بیرون شدن", "pc_end": "پایان چت برای همه", "pc_gone": "پیام پاک شده", "pc_over": "این چت دیگر باز نیست", "pc_fail": "نرسید؛ دوباره بفرست", "pc_fail2": "فرستاده نشد؛ دوباره", "pc_off": "در حال وصل شدن…", "pc_kick_q": "{n} از چت بیرون شود؟", "pc_leave_q": "از این چت بیرون می‌شوی؟", "pc_end_q": "چت برای همه بسته و همهٔ پیام‌ها پاک شود؟", "pc_leave_ok": "از چت بیرون شدی", "pc_end_ok": "چت بسته شد", "pc_inv": "دعوت", "pc_inv_ok": "دعوت شد", "pc_inv_sent": "دعوت در گروپ فرستاده شد", "pc_find": "نام یا آیدی عددی…", "pc_full": "چت پر است", "pc_notm": "این شخص دیگر در گروپ نیست", "pc_nobody": "کسی پیدا نشد", "pc_badpic": "این عکس باز نشد", "pc_quota": "برای امروز عکس کافی است؛ فردا دوباره",
       "pf_t": "پروفایل من", "pf_id": "آیدی عددی", "pf_r_developer": "سازندهٔ ربات", "pf_r_assistant": "دستیار ربات", "pf_r_owner": "مالک گروپ", "pf_r_admin": "ادمین", "pf_r_member": "عضو", "pf_chats": "چت‌های خصوصی", "pf_chats_n": "{n} چت فعال", "pf_chats_0": "هنوز چت خصوصی نداری", "pf_act": "فعالیت من", "pf_other": "دیدن گروپ دیگر", "pf_since": "عضویت از", "pf_week": "پیام این هفته", "pf_rank": "رتبه در گروپ", "pf_total": "همهٔ پیام‌ها", "pf_next": "{n} امتیاز تا «{t}»", "pf_top": "بالاترین مقام", "pf_buy": "خریدهای من", "pf_all": "دیدن هر {n} خرید", "pf_o_done": "فعال شد", "pf_o_new": "در انتظار تأیید", "pf_o_unpaid": "رسید نفرستاده‌ای", "pf_o_no": "رد شد", "pf_o_back": "پس داده شد", "pf_help": "راهنمای دستورها", "pf_help_h": "همهٔ دستورهای ربات با مثال", "wd_0": "ش", "wd_1": "ی", "wd_2": "د", "wd_3": "س", "wd_4": "چ", "wd_5": "پ", "wd_6": "ج", "o_unpaid": "بی رسید", "o_no": "رد شد", "o_back": "پس داده شد", "cu_USD": "دالر", "cu_EUR": "یورو",
       "app_name": "واخان محافظ", "hello": "سلام {n} · {g} گروپ", "err": "خطا", "app_lang": "زبان اپ", "sh_folder": "انتخاب گروپ", "pr_this": "تنظیمات این گروپ", "pr_other": "تنظیمات گروپ دیگر", "sh_this": "اشتراک برای این گروپ", "sh_other_g": "اشتراک برای گروپ دیگر", "sh_more": "بزن و از {n} گروپ دیگرت انتخاب کن", "sh_for": "برای {g}", "sh_till_s": "تا {d}", "sh_star_s": "{n} ستاره", "sh_count": "{n} گروپ", "sh_pick": "کدام گروپ؟", "sh_hint": "اول گروپت را انتخاب کن؛ بعد قیمت‌ها اینجا می‌آید",
@@ -3694,6 +3702,8 @@ async def api_set(req):
     if not boss and "settings" not in rights:
         raise web.HTTPForbidden()
     s = g["s"]
+    if not boss and (k.startswith("abm") or k.startswith("ab_") or k == "lock_info"):      # rev 39: what is done with a treacherous admin is for the owners alone
+        return J({"ok": False, "error": "owner_only"}, 403)
     if k == "preset":
         if v not in P.PRESETS:
             return J({"ok": False, "error": "bad_value"}, 400)
@@ -3874,7 +3884,7 @@ async def api_admins(req):
                     "did": did.get(a.user.id, {})})
     out.sort(key=lambda x: (not x["owner"], not x["senior"], not x["safe"], x["name"]))
     boss = role in ("owner", "developer", "assistant")
-    return J({"admins": out, "can_grant": bool(P.can_grant(role)), "is_owner": boss, "me": uid,
+    return J({"admins": out, "can_grant": bool(P.can_grant(role)), "is_owner": boss, "me": uid, "arm": -(-max(0, int((g["s"].get("safe_until") or 0) - time.time())) // 60) * 60,
               "bot": {k: bool(me is not None and getattr(me, k, False)) for k, _fa in TG_RIGHTS},
               "tgr": [[k, await _t(fa, lang)] + ([1] if k in TG_OWNER_ONLY else []) for k, fa in TG_RIGHTS]})
 
@@ -3886,13 +3896,21 @@ async def api_admin(req):
     uid = u["id"]
     try:
         d = await req.json()
-        target = int(d.get("uid"))
+        target = int(d.get("uid") or 0)
     except Exception:
         raise web.HTTPBadRequest()
     bot = _bot()
     rights, role = await P.rights_of(bot, cid, uid)
     if not P.can_grant(role):
         raise web.HTTPForbidden()
+    if str(d.get("action")) == "arm":                    # rev 39: «امن کردن ادمین‌ها» for an hour
+        if role not in ("owner", "developer", "assistant"):
+            return J({"ok": False, "error": "owner_only"}, 403)
+        import wtrust
+        bad = await wtrust.arm(bot, cid, uid, bool(d.get("value")))
+        return J({"ok": False, "error": "bot_no_promote"}, 400) if bad else J({"ok": True, "arm": wtrust.armed(P.APP["group"](cid))})
+    if not target:
+        raise web.HTTPBadRequest()
     trole = await _role(cid, target)
     act = str(d.get("action", "right"))
     if trole in ("owner", "developer", "assistant"):

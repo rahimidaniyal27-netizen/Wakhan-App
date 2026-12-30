@@ -24,7 +24,7 @@ def group(cid, title="PULSAR", can=True, queue=(3, 2, 1, 0), bad=0, days=42, act
             if typ == "t": d["v"] = 1 if k in ON else 0
             elif typ == "c":
                 opts = lit(it.elts[5]) if len(it.elts) > 5 else None
-                if not opts: opts = [("off", "خاموش"), ("review", "بررسی"), ("delete", "پاک"), ("ban", "بن")] if k.startswith("hv_") else [("Asia/Kabul", "کابل"), ("Asia/Tehran", "تهران")]
+                if not opts: opts = [("off", "خاموش"), ("review", "بررسی"), ("delete", "پاک"), ("ban", "بن")] if k.startswith("hv_") else [("off", "بی‌خیال"), ("warn", "هشدار"), ("remove", "عزل")] if k.startswith("ab_") else [("Asia/Kabul", "کابل"), ("Asia/Tehran", "تهران")]
                 d["opts"] = [[a, b] for a, b in opts]; d["v"] = STATE.get(k, d["opts"][min(1, len(opts) - 1)][0])
             elif typ == "r": d["v"] = default or 3; d["min"], d["max"] = lit(it.elts[5], (1, 10))
             elif typ == "x": d["v"] = "به گروپ خوش آمدی" if k == "welcome_text" else ""
@@ -121,7 +121,7 @@ def answers37(path, qs, req, state={}):
     return answers(path, qs, req, state)
 PAGES = [("home", "go('home')"), ("quick", "go('home');quickSheet(-1002)"), ("summary", "openGroup(-1001,true)"), ("protect", "go('group')"), ("locksheet", "go('group');lockSheet('link')"), ("section_join", "go('group');openSection('join')"),
          ("queue", "go('gsum');openQueue('joins')"), ("queue_reports", "go('gsum');openQueue('reports')"), ("admins", "go('adm')"), ("admin", "go('adm');setTimeout(()=>openAdmin(6161),260)"), ("admin_manual", "go('adm');setTimeout(()=>openAdmin(7171),260)"), ("safe", "go('adm');setTimeout(openSafe,260)"),
-         ("abm", "go('adm');setTimeout(()=>openSection('admins',['abm','abm_soft','abm_hard','lock_info']),260)"), ("members", "go('mem')"), ("member", "go('mem');openMember(5002)"), ("stats", "go('gsum');openStats(30)"), ("games", "go('games')"), ("more", "go('more')"), ("sched", "go('more');openSection('join',['sched'])"),
+         ("abm", "go('adm');setTimeout(()=>openSection('admins',['abm','ab_kick','ab_mute','ab_purge','ab_promote','ab_demote','ab_info','ab_bot','abm_soft','abm_hard','lock_info']),260)"), ("members", "go('mem')"), ("member", "go('mem');openMember(5002)"), ("stats", "go('gsum');openStats(30)"), ("games", "go('games')"), ("more", "go('more')"), ("sched", "go('more');openSection('join',['sched'])"),
          ("sub", "go('more');shopFor(CID)"), ("timeline", "go('gsum');openTimeline()"), ("backup", "go('more');openBackup()"), ("health", "go('more');openHealth()"), ("help", "go('me');setTimeout(openHelpHome,300)"), ("profile", "go('me')"), ("chats", "go('pc')"), ("staff", "go('staff')"),
          ("people", "go('staff');setTimeout(openPeople,300)"), ("langsheet", "go('me');langSheet()")]
 async def flows(pg, ST):

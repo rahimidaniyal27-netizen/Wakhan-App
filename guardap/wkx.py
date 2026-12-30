@@ -3,11 +3,11 @@ loop. wkhyper.install() calls install(); it loads wfun (bio, joke, asl, points â
 admins, the whole help). Every part is loaded on its own: when one of them fails, the others and the bot go on."""
 import asyncio, html, io, re, time
 
-REV = 1
+REV = 2
 P = None
 APP = {}
 ANON = 1087968824
-PARTS = ("wfun", "wtools", "whelp")
+PARTS = ("wfun", "wtools", "wtrust", "whelp")
 READY = []
 _T = set()
 _S = {"loop": None}

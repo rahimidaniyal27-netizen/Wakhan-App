@@ -2052,7 +2052,7 @@ function drawAdmins() { gHead(); if (AD && AD.cid === CID) paintAdmins(); else $
 async function admLoad(quiet) {
   const cid = CID; let d; try { d = await api(gurl("admins")); } catch (e) { if (!quiet && curTab() === "adm" && !(AD && AD.cid === cid)) $("s-adm").innerHTML = '<div class="center">' + h(e.message === "auth" ? T("auth") : T("err")) + '<br><br><span class="btn3" onclick="admLoad()">' + h(T("retry")) + '</span></div>'; return; }
   if (cid !== CID || !d || !d.admins) return; d.cid = cid; const same = AD && JSON.stringify(AD) === JSON.stringify(d); AD = d; if (same || curTab() !== "adm") return;
-  if (!SUB) { const y = scrollY; paintAdmins(); scrollTo(0, y); } else if (SUB === "adm1" && !document.querySelector("#s-adm .busy")) paintAdmin();
+  if (!SUB) { const y = scrollY; paintAdmins(); scrollTo(0, y); } else if (SUB === "safe") paintSafe(); else if (SUB === "adm1" && !document.querySelector("#s-adm .busy")) paintAdmin();
 }
 const APILL = a => a.owner ? ["st-ban", "role_owner"] : a.senior ? ["st-mute", "role_senior"] : a.safe ? ["ok", "safe_l"] : ["w", "manual_l"];
 function aDid(a) { if (a.owner) return T("a_all_r"); const d = a.did || {}, p = [], b = (d.ban || 0) + (d.kick || 0); if (b) p.push(T("a_ban_n", {n: b})); if (d.mute) p.push(T("a_mute_n", {n: d.mute})); return p.length ? T("a_today", {t: p.join(LANG === "en" ? ", " : "، ")}) : a.title || T("a_idle"); }
@@ -2060,7 +2060,7 @@ function paintAdmins() {
   const L = AD.admins, man = L.filter(a => !a.owner && !a.safe).length; let x = "";
   if (man) x += '<div class="ls">' + rw(pic("shield"), h(T("a_manual_n", {n: man})), h(T("a_manual_s")), '<span class="bt s sm">' + h(T("a_make_safe")) + '</span>', "openSafe()") + '</div>';
   x += '<div class="h2">' + h(T("a_count", {n: L.length})) + '<i class="lv"><u></u>' + h(T("a_live")) + '</i></div><div class="ls">' + L.map(a => { const p = APILL(a); return rw(avc(a.name, a.id, a.pic), '<span dir="auto">' + h(a.name) + '</span>', h(aDid(a)), '<span class="pill ' + p[0] + '">' + h(T(p[1])) + '</span>' + CV, "openAdmin(" + a.id + ")"); }).join("") + '</div>';
-  if (G.sections.some(s => s.key === "admins")) x += '<div class="ls">' + rw(pic("alert"), h(T("a_rules")), h(T("a_rules_s")), CV, "openSection('admins',['abm','abm_soft','abm_hard','lock_info'])") + '</div>';
+  if (G.sections.some(s => s.key === "admins")) x += '<div class="ls">' + rw(pic("alert"), h(T("a_rules")), h(T("a_rules_s")), CV, "openSection('admins',['abm','ab_kick','ab_mute','ab_purge','ab_promote','ab_demote','ab_info','ab_bot','abm_soft','abm_hard','lock_info'])") + '</div>';
   $("s-adm").innerHTML = x;
 }
 function openAdmin(id) { haptic(); SUB = "adm1"; ADU = id; subHead(T("a_rights"), G.title); paintAdmin(); }
@@ -2083,8 +2083,12 @@ async function admTg(uid, k, el) {
   el.classList.remove("busy");
 }
 function openSafe() {
-  haptic(); SUB = "safe"; subHead(T("a_safe_t"), G.title); const man = (AD ? AD.admins : []).filter(a => !a.owner && !a.safe), stp = (n, a, b) => '<div class="stp2"><em>' + n + '</em><div><b>' + h(T(a)) + '</b><small>' + h(T(b)) + '</small></div></div>';
-  $("s-adm").innerHTML = '<section class="mcd">' + stp(1, "a_s1", "a_s1s") + stp(2, "a_s2", "a_s2s") + stp(3, "a_s3", "a_s3s") + '</section>' + (man.length ? '<div class="h2">' + h(T("a_manual_list")) + '</div><div class="ls">' + man.map(a => rw(avc(a.name, a.id, a.pic), '<span dir="auto">' + h(a.name) + '</span>', h(a.title || ""), '<span class="pill w">' + h(T("manual_l")) + '</span>')).join("") + '</div>' : '<div class="emp">' + pic("ok") + h(T("a_all_safe")) + '</div>');
+  haptic(); SUB = "safe"; subHead(T("a_safe_t"), G.title); paintSafe();
+}
+async function armSafe(v) { haptic(); try { const r = await api(gurl("admin"), {action: "arm", value: v}); if (r.ok) { AD.arm = r.arm; if (SUB === "safe") paintSafe(); } else toast(terr(r)); } catch (e) { toast(T("fail")); } }
+function paintSafe() {
+  const man = (AD ? AD.admins : []).filter(a => !a.owner && !a.safe), stp = (n, a, b) => '<div class="stp2"><em>' + n + '</em><div><b>' + h(T(a)) + '</b><small>' + h(T(b)) + '</small></div></div>';
+  $("s-adm").innerHTML = '<section class="mcd">' + stp(1, "a_s0", "a_s0s") + stp(2, "a_s1", "a_s1s") + stp(3, "a_s2", "a_s2s") + '</section>' + (man.length && AD.is_owner ? (AD.arm > 0 ? '<div class="note">' + h(T("a_auto_on", {n: Math.ceil(AD.arm / 60)})) + '. ' + h(T("a_auto_s")) + '</div><div class="bts c1"><span class="bt" onclick="armSafe(0)">' + h(T("a_auto_off")) + '</span></div>' : '<div class="bts c1"><span class="bt p" onclick="armSafe(1)">' + h(T("a_auto")) + '</span></div>') : "") + (man.length ? '<div class="h2">' + h(T("a_manual_list")) + '</div><div class="ls">' + man.map(a => rw(avc(a.name, a.id, a.pic), '<span dir="auto">' + h(a.name) + '</span>', h(a.title || ""), '<span class="pill w">' + h(T("manual_l")) + '</span>')).join("") + '</div>' : '<div class="emp">' + pic("ok") + h(T("a_all_safe")) + '</div>');
 }
 /* ---- staff: everybody who started the bot or opened the app ---- */
 let PP = {d: null, q: "", rows: []}, PPT = 0;

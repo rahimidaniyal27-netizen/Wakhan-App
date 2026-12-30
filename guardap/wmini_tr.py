@@ -635,7 +635,7 @@ a_today|نن: {t}|Today: {t}
 a_ban_n|{n} بن|{n} bans
 a_mute_n|{n} چوپتیا|{n} mutes
 a_rules|کوم کار اډمین لرې کوي|What removes an admin
-a_rules_s|د خبرداري او لرې کولو حد|Warning and removal limits
+a_rules_s|د هر کار لپاره: هېڅ، خبرداری یا لرې کول|For each act: ignore, warn or remove
 a_rights|واکونه|Rights
 a_in_tg|په ټلیګرام کې|In Telegram
 a_in_bot|په بوټ کې|In the bot
@@ -645,10 +645,16 @@ a_his|د هغه کارونه|His actions
 a_senior_s|ټول واکونه، پرته له مالک|Every right except the owner's
 a_owner_all|د ګروپ مالک ټول واکونه لري او نه بدلېږي.|The owner has every right; it cannot be changed.
 a_safe_t|خوندي اډمین|Safe admin
+a_auto|پیل|Start
+a_auto_on|روښانه دی: نور {n} دقیقې|On for {n} more minutes
+a_auto_s|اوس یې په ټلیګرام کې لرې کړه؛ بوټ یې سملاسي له هماغو حقونو سره بیا اډمین کوي|Now remove them in Telegram; the bot appoints them again at once with the same rights
+a_auto_off|بند کړه|Switch off
+a_s0|د پیل تڼۍ کېکاږه|Tap Start
+a_s0s|یو ساعت روښانه پاتې کېږي|Stays on for one hour
 a_s1|په ټلیګرام کې یې له اډمینۍ لرې کړه|Remove him as admin in Telegram
 a_s1s|د ګروپ مدیران ← نوم ← لرې کول|Administrators → his name → dismiss
-a_s2|بوټ په ګروپ کې پوښتنه کوي|The bot asks in the group
-a_s2s|د «خوندي اډمین» تڼۍ کېکاږه|Tap “make safe admin”
+a_s2|بوټ یې سملاسي بیا اډمین کوي|The bot makes him admin again at once
+a_s2s|له هماغو حقونو او لقب سره، پرته له «اډمین زیاتول»|Same rights and title, except “add admins”
 a_s3|بشپړ|Done
 a_s3s|له دې وروسته که خیانت وکړي، بوټ یې پخپله لرې کوي|From now on the bot removes him if he betrays
 a_manual_list|لاسي اډمینان|Hand-made admins
@@ -667,6 +673,19 @@ e_tg_refused|ټلیګرام ونه منله|Telegram refused
 """
 
 _LAB = """
+بن و اخراج دسته‌جمعی|ډله‌ییز بن او ایستل|Mass ban and kick
+سکوت دسته‌جمعی|ډله‌ییز چوپول|Mass mute
+پاک کردن دسته‌جمعی با ربات|د بوټ په مرسته ډله‌ییز پاکول|Mass deleting through the bot
+ادمین کردن کسی|بل څوک اډمین کول|Naming an admin
+برداشتن ادمین دیگر|بل اډمین لرې کول|Removing another admin
+تغییر نام یا عکس گروپ|د ګروپ نوم یا انځور بدلول|Changing the group's name or picture
+گرفتن حق‌های ربات|د بوټ حقونه اخیستل|Taking rights from the bot
+بی‌خیال|هېڅ|Ignore
+هشدار|خبرداری|Warn
+عزل|لرې کول|Remove
+300 پیام در 10 دقیقه با دستور ربات|په 10 دقیقو کې 300 پیغامونه د بوټ په امر|300 messages in 10 minutes by bot command
+ادمینی که خودش کسی را ادمین کند|هغه اډمین چې پخپله څوک اډمین کړي|An admin who appoints someone himself
+ربات را از ادمینی بردارد یا حقش را بگیرد|بوټ له اډمینۍ لرې کړي یا یې حق واخلي|Demotes the bot or takes a right from it
 دستور|امر|Commands
 متن|متن|Plain text
 پیام طولانی|اوږد پیغام|Long messages
