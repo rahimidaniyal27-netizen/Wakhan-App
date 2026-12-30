@@ -38,7 +38,7 @@ class Bot:
 spawned = []
 ns = dict(time=time, json=json, asyncio=asyncio, re=re, web=web, B=NS(db=lambda: Ctx(), KABUL=16200), P=P, _bot=lambda: Bot(), _log=lambda m: calls.append(("warn", m)), _fresh_admins=_fresh_admins, _user=_user, _group=_group, _role=_role, _is_staff=_is_staff, _t=_t,
           _pref_lang=lambda u: None, _lang=lambda c: "fa", _user_pic=lambda u: "/wk/mp/%d/x" % u, _UPIC={20: (time.time() + 21600 - 100, b"JPEG" * 50)}, _pic_fetch=lambda u: ("fetch", u), _spawn=lambda k, c: spawned.append(k),
-          _when=lambda cid, ts, now=None: ("14:05", "امروز", ""), J=lambda d, status=200: dict(d, _st=status))
+          _g2j=lambda y, m, d: (1405, 10, 8), J=lambda d, status=200: dict(d, _st=status))
 exec(compile(code, "wmini37", "exec"), ns)
 bad = []
 def ok(name, cond):

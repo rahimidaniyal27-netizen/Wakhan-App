@@ -538,6 +538,8 @@ h_check|څو شیان وګوره|A few things to check
 h_off|ساتنه بنده ده|Protection is off
 h_today|نن {n} ځوروونکي پیغامونه ونیول شول|{n} unwanted messages caught today
 h_level|د ساتنې کچه|Protection level
+hr_t|د امرونو لارښود|Command guide
+hr_s|ټول امرونه او کار یې|Every command and what it does
 h_wait|ستا پرېکړې ته په تمه|Waiting for you
 h_wait_n|{n} مورده په تمه دي|{n} waiting
 h_none_wait|هېڅ شی ستا په تمه نه دی|Nothing is waiting for you
@@ -665,6 +667,13 @@ e_tg_refused|ټلیګرام ونه منله|Telegram refused
 """
 
 _LAB = """
+دستور|امر|Commands
+متن|متن|Plain text
+پیام طولانی|اوږد پیغام|Long messages
+ویدیو مسیج|ویډیو پیغام|Video messages
+استیکر متحرک|خوځنده سټیکر|Animated stickers
+پاکسازی|پاکول|Cleaning
+سرگرمی|ساعتیري|Fun
 حالت سریع|چټک حالت|Quick setup
 پیش‌تنظیم|چمتو تنظیم|Preset
 همهٔ قفل‌ها و محافظت‌ها را یک‌جا تنظیم می‌کند|ټول قلفونه او ساتنې په یو ځل تنظیموي|Sets all locks and protections at once

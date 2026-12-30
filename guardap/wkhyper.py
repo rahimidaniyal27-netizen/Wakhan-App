@@ -1444,4 +1444,9 @@ def install(app, panel):
         wkowners.install(APP, panel)
     except Exception as e:
         panel._log("hyper owners install: %s" % e)
+    try:
+        import wkx
+        wkx.install(APP, panel)
+    except Exception as e:
+        panel._log("hyper commands install: %s" % e)
     threading.Thread(target=_warm, name="hyper-warm", daemon=True).start()

@@ -596,9 +596,9 @@ async function loadMe() {
   }
   const same = shown && was === JSON.stringify(ME);
   UI = ME.ui; LANG = ME.lang || "fa"; langUi();
-  if (shown) { if (!same && curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); headHome(); scrollTo(0, y); } else showStaffTab(); }
+  if (shown) { if (!same && curTab() === "home" && !HTOPIC && !SUB) { const y = scrollY; renderHome(); headHome(); scrollTo(0, y); } else showStaffTab(); }
   else { renderHome(); go("home"); const st = startTab(); if (st !== "home") go(st); if (st === "pc" && PSTART) openRoom(PSTART); if (PLAY) { const q = PLAY; PLAY = null; playFrom(q); } }
-  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: MEV, me: ME}); if (curTab() === "home" && !HTOPIC) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
+  if (ME.groups.some(g => g.photo === null) && !window._phw) { window._phw = 1; setTimeout(async () => { try { const m = await api("/wk/api/s/me"); if (!m.groups) return; delete m.tok; ME = m; UI = m.ui; if (UID0) LS.set(K, {v: MEV, me: ME}); if (curTab() === "home" && !HTOPIC && !SUB) { const y = scrollY; renderHome(); scrollTo(0, y); } } catch (e) {} }, 2500); }      /* pictures are being fetched for the first time */
   setTimeout(() => { const g = ME.groups[0]; if (g && !G && curTab() === "home") fetchGroup(g.id).catch(() => {}); }, 350);
 }
 const curTab = () => { const e = document.querySelector(".scr.on"); return e ? e.id.slice(2) : "home"; };
@@ -1724,7 +1724,7 @@ async function freshGroup(cid, old) {
   G = g; const a = document.activeElement; if (!MAIN.includes(curTab()) || curTab() === "mem" || curTab() === "adm" || $("sheet").classList.contains("on") || SUB || HTOPIC || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return;
   const y = scrollY; drawRoot(); scrollTo(0, y);
 }
-const subBox = () => $("s-" + (MAIN.includes(curTab()) || curTab() === "me" ? curTab() : "gsum"));
+const subBox = () => $("s-" + (MAIN.includes(curTab()) || curTab() === "me" || curTab() === "home" ? curTab() : "gsum"));
 function subHead(title, sub) { if (!BKP) SY = scrollY; setHead({t: title, s: sub || ""}); setBack(true); window.scrollTo(0, 0); }
 function closeSub() { SUB = null; SECK = null; setBack(MAIN.includes(curTab())); drawRoot(); window.scrollTo(0, SY); }
 function backRow() { return ""; }
@@ -1984,6 +1984,7 @@ function drawMore() {
   if (G.health) r2.push(rw(pic(bad ? "alert" : "ok"), h(T("health")), "", (bad ? '<span class="bg">' + bad + '</span>' : vl2(T("ok"))) + CV, "openHealth()"));
   if (has("report")) r2.push(rw(pic("report"), h(G.sections.find(s => s.key === "report").title), "", CV, "openSection('report')"));
   if (lg) r2.push(rw(pic("lang"), h(lg.title), "", CV, "openSection('lang')"));
+  r2.unshift(rw(pic("help"), h(T("hr_t")), h(T("hr_s")), CV, "openHelpHome()"));
   $("s-more").innerHTML = '<div class="ls">' + rw(pic("premium"), h(T("sub")), h(sub.active && sub.until ? T("sub_until") + " " + sub.until : ""), vl2(sub.active && sub.days != null ? T("h_days_n", {n: sub.days}) : T(sub.wait ? "sub_wait" : "sub_off")) + CV, "shopFor(CID)") + '</div>' +
     (r1.length ? '<div class="h2">' + h(T("mo_tools")) + '</div><div class="ls">' + r1.join("") + '</div>' : "") + '<div class="h2">' + h(T("mo_manage")) + '</div><div class="ls">' + r2.join("") + '</div>';
 }
@@ -2003,7 +2004,7 @@ function openTopic(key) {
   subBox().innerHTML = x; window.scrollTo(0, 0);
 }
 function closeTopic() { HTOPIC = null; if (SUB === "help") { openHelpHome(); return; } const f = HFROM; HFROM = null; if (f && G) openSection(f[0], f[1]); else closeSub(); }
-async function openHelp(sec) { if (!await ensureHelp()) { toast(T("fail")); return; } if (!HELP.topics.some(t => t.key === sec)) return; if (!MAIN.includes(curTab()) && curTab() !== "me") go("me"); if (!SUB) SUB = "help"; openTopic(sec); }
+async function openHelp(sec) { if (!await ensureHelp()) { toast(T("fail")); return; } if (!HELP.topics.some(t => t.key === sec)) return; if (!MAIN.includes(curTab()) && curTab() !== "me" && curTab() !== "home") go("me"); if (!SUB) SUB = "help"; openTopic(sec); }
 /* a fault never leaves an empty page behind: it says so and offers to load again */
 function pageFault(m) { const e = document.querySelector(".scr.on"); if (!e || (e.textContent || "").trim().length > 3) return; e.innerHTML = '<div class="center"><div>خطا در باز شدن صفحه</div><small dir="ltr" style="display:block;margin-top:4px">' + h(String(m || "").slice(0, 120)) + '</small><span class="btn2" style="margin-top:12px" onclick="location.reload()">دوباره</span></div>'; }
 addEventListener("error", e => setTimeout(() => pageFault(e.message), 50)); addEventListener("unhandledrejection", e => setTimeout(() => pageFault(e.reason && e.reason.message), 50));
@@ -2018,6 +2019,7 @@ function drawGroups() {
   const sum = {joins: 0, reports: 0, vision: 0}; gs.forEach(g => { const q = g.queue || {}; sum.joins += q.joins || 0; sum.reports += q.reports || 0; sum.vision += (q.vision || 0) + (q.cases || 0); });
   const had = $("gq") && document.activeElement === $("gq");
   let x = '<section class="wt"><div class="wh"><b>' + h(T("h_wait")) + '</b><small>' + h(T("w_all")) + '</small></div>' + (sum.joins + sum.reports + sum.vision ? '<div class="wc">' + [["joins", "q_k_joins", "ok"], ["reports", "q_k_reports", "w"], ["vision", "w_susp", "bad"]].map(k => '<div class="' + k[2] + (sum[k[0]] ? "" : " z") + '" role="button" onclick="waitOpen(\'' + k[0] + '\')"><b>' + sum[k[0]] + '</b><small>' + h(T(k[1])) + '</small></div>').join("") + '</div>' : '<div class="calm">' + pic("ok", "ok", "s") + h(T("h_none_wait")) + '</div>') + '</section>';
+  x += '<div class="ls" id="hrow" style="margin:10px 0 12px">' + rw(pic("help"), h(T("hr_t")), h(T("hr_s")), CV, "haptic();openHelpHome()") + '</div>';
   x += '<label class="srch">' + I("search") + '<input id="gq" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + h(T("g_find")) + '" value="' + h(GQ) + '" oninput="GQ=this.value;paintGroups()"></label>';
   x += '<div class="h2">' + h(T("my_groups")) + '<i>' + gs.length + '</i></div><div id="gls"></div><div class="addg" role="button" onclick="addGroup()">' + I("plus") + h(T("sh_new")) + '</div>';
   box.innerHTML = x; paintGroups(); if (had) { const e = $("gq"); e.focus(); e.setSelectionRange(GQ.length, GQ.length); }
