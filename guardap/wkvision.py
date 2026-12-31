@@ -21,7 +21,12 @@ EXPOSED = ("FEMALE_GENITALIA_EXPOSED", "MALE_GENITALIA_EXPOSED", "ANUS_EXPOSED",
            "BUTTOCKS_EXPOSED")
 GRAY_PART = 0.15            # any exposed class at least this sure -> second opinion
 GRAY_WHOLE = 0.20           # whole-image NSFW at least this -> second opinion
-STAGE2_PER_MEDIA = 4        # an album/video/sticker gets at most 4 deep checks (its most doubtful frames come first)
+VISION_REV = 2
+EVERY_PER_MEDIA = 12        # rev 2: the fast severity model looks at this many frames even when the first look saw nothing
+PARTS_PER_MEDIA = 1         # rev 2: in one picture (first frame) also the five parts: a small bad picture inside a harmless one
+PART_WHOLE = .80            # a part this suspicious is shown to the severity model
+PART_HIGH = .85             # and only this sure an answer counts
+STAGE2_PER_MEDIA = 8        # an album/video/sticker gets at most 4 deep checks (its most doubtful frames come first)
 _LOCK = threading.Lock()
 _EVA_LOCK = threading.Lock()   # one EVA run at a time, on all 4 cores (faster than two runs fighting for them)
 _TL = threading.local()
@@ -34,7 +39,7 @@ CLEAR_HIGH = .92
 
 def begin():
     """Called by nsfw.classify_images at the start of every media: resets the deep-check budget for this thread."""
-    _TL.left = STAGE2_PER_MEDIA
+    _TL.left = STAGE2_PER_MEDIA; _TL.every = EVERY_PER_MEDIA; _TL.parts = PARTS_PER_MEDIA
 
 MARQO_MEAN = np.array([.5, .5, .5], np.float32)
 MARQO_STD = np.array([.5, .5, .5], np.float32)
@@ -305,6 +310,27 @@ def _severity(im):
         return _sev_of(_S["eva"].run(None, {"x": x})[0])
 
 
+def _quick(im):
+    with _EVA_LOCK:
+        return _sev_of(_S["eva8"].run(None, {"x": _prep_eva(im)})[0])
+
+
+def _look_at_parts(im, out):
+    """four corners and the middle: the first model picks the most suspicious part, the severity model (full size) decides"""
+    w, h = im.size; ox, oy = int(w * .1), int(h * .1)
+    boxes = [(0, 0, w // 2 + ox, h // 2 + oy), (w // 2 - ox, 0, w, h // 2 + oy), (0, h // 2 - oy, w // 2 + ox, h), (w // 2 - ox, h // 2 - oy, w, h), (int(w * .2), int(h * .2), int(w * .8), int(h * .8))]
+    best, crop = 0.0, None
+    for b in boxes:
+        c = im.crop(b); p = float(_softmax(_S["marqo"].run(None, {"x": _prep_marqo(c)})[0])[0, 0])
+        if p > best:
+            best, crop = p, c
+    if best >= PART_WHOLE:
+        STATS["parts"] = STATS.get("parts", 0) + 1
+        sev = _severity(crop)
+        if sev[2] >= PART_HIGH:
+            out["__PART_HIGH__"] = sev[2]
+
+
 def _parts(dets):
     out = {}
     for d in dets or []:
@@ -323,7 +349,16 @@ def enrich(path, small):
         im = _rgb(path)
         whole = float(_softmax(_S["marqo"].run(None, {"x": _prep_marqo(im)})[0])[0, 0])   # labels: NSFW, SFW
         out = dict(small); out["__WHOLE__"] = whole
-        if whole >= GRAY_WHOLE or any(small.get(c, 0) >= GRAY_PART for c in EXPOSED):
+        gate = whole >= GRAY_WHOLE or any(small.get(c, 0) >= GRAY_PART for c in EXPOSED)
+        if not gate and getattr(_TL, "every", EVERY_PER_MEDIA) > 0:
+            _TL.every = getattr(_TL, "every", EVERY_PER_MEDIA) - 1
+            low_, med_, high_ = _quick(im)
+            if high_ >= CLEAR_NEUTRAL["high"] or med_ >= CLEAR_NEUTRAL["medium"]:
+                gate = True; STATS["gate_missed"] = STATS.get("gate_missed", 0) + 1
+        if not gate and getattr(_TL, "parts", PARTS_PER_MEDIA) > 0 and min(im.size) >= 300:
+            _TL.parts = getattr(_TL, "parts", PARTS_PER_MEDIA) - 1
+            _look_at_parts(im, out)
+        if gate:
             left = getattr(_TL, "left", STAGE2_PER_MEDIA)
             if left <= 0:
                 STATS["skipped_budget"] += 1
@@ -370,6 +405,8 @@ def frame_hits(d, level):
     if d.get("__OCR__"):
         return ["TEXT_IN_IMAGE:" + str(d["__OCR__"])[:40]]
     hits = []
+    if d.get("__PART_HIGH__", 0.0) >= PART_HIGH and level >= 2:
+        hits.append("PART_EXPLICIT")
     whole = d.get("__WHOLE__")
     med, high = d.get("__SEV_MED__", 0.0), d.get("__SEV_HIGH__", 0.0)
     for c, thr in PART[level].items():

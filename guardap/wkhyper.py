@@ -18,7 +18,7 @@ Settings per group (g["s"]): hv_gore, hv_violence, hv_child, hv_animal, hv_drugs
 import asyncio, html, io, json, logging, os, re, threading, time
 import numpy as np
 
-HYPER_REV = 6
+HYPER_REV = 7
 log = logging.getLogger("wakhan.hyper")
 APP = {}
 P = None
@@ -41,6 +41,9 @@ EMB_KEEP = 4000                       # frame embeddings kept in RAM for cards /
 SIZE = 256
 SCALE = 100.0
 HV_PER_MEDIA = 12                     # SigLIP2 looks at most at this many frames of one media (nsfw scan order spreads them)
+HEADS = os.path.join(DIR, "hv_heads7.npz")      # rev 7: weapon / violence / drugs, trained on about 2,900 pictures from 15 sources, one head for each model
+HEAD, HEAD_OK, HEAD_FILM = .80, .50, .50        # sure · enough to stand behind the descriptions · what a second frame of a film needs
+HEADED = ("weapon", "violence", "drugs")
 LOOK = .25                            # rev 6: from this hint (full frame or crop) the big model looks as well; before, it was only asked from T_REVIEW on
 GROUP = ("weapon", "violence", "gore", "child_abuse")      # a man who threatens somebody with a gun splits his score over these: summed, with a weapon in it
 G_BASE, G_SO, G_WEAPON = .50, .85, .20
@@ -86,6 +89,30 @@ RECENT = {}          # (cid, uid) -> ts of the last hyper card (wlog skips the d
 
 
 # ---------------- model ----------------
+def _heads():
+    """the trained heads; without the file everything works as in rev 6"""
+    if "heads" not in _S:
+        try:
+            z = np.load(HEADS)
+            _S["heads"] = {k: (z[k][:-1].astype(np.float32), float(z[k][-1])) for k in z.files}
+            assert all(_S["heads"][t + "_" + c][0].shape == (n,) for t, n in (("b", 768), ("s", 1152)) for c in HEADED)
+            log.info("hyper heads ready")
+        except Exception as exc:  # noqa: BLE001
+            _S["heads"] = {}
+            log.warning("hyper heads unavailable: %s", type(exc).__name__)
+    return _S["heads"]
+
+
+def _p(e, t):
+    """-> {"p_weapon": ...} of one normalised picture vector; t = "b" first model, "s" big model"""
+    h = _heads(); out = {}
+    for c in HEADED:
+        if t + "_" + c in h:
+            w, b = h[t + "_" + c]
+            out["p_" + c] = float(1 / (1 + np.exp(-max(-40.0, min(40.0, float(w @ e) + b)))))
+    return out
+
+
 def ready():
     if _S["ready"] is not None:
         return _S["ready"]
@@ -164,7 +191,7 @@ def analyse(path, tiles=False):
     from PIL import Image
     im = _rgb(Image.open(path))
     e = _embed_arr(_arr(im))
-    out = _score(e, _S["txt"])
+    out = _score(e, _S["txt"]); out.update(_p(e, "b"))
     _EID[0] += 1
     EMBS[_EID[0]] = e
     while len(EMBS) > EMB_KEEP:
@@ -230,7 +257,7 @@ def analyse_so(data, box=None):
     sim = vecs @ e
     z = SCALE * sim; z -= z.max(); p = np.exp(z); p /= p.sum()
     out = {c: float(p[pos[c]].sum()) for c in CATS}
-    out["tobacco"] = float(p[tob].sum())
+    out["tobacco"] = float(p[tob].sum()); out.update(_p(e, "s"))
     STATS["so_runs"] += 1
     return out
 
@@ -462,12 +489,24 @@ def verdict(scores, s, porn_hit=False, cid=0, text_cats=()):
         return best_gray
     # rev 6: no part is sure alone → the big model looks too, whenever there is a hint; it may then name another part (branch → confirm)
     live = [c for c in ORDER if setting(s, c) != "off"]
-    hint = max([max(_agg(frames, c)[0] for c in live), max(_gsum(f, s) for f in frames)] if live else [0.0])
+    hint = max([max(_agg(frames, c)[0] for c in live), max(_gsum(f, s) for f in frames), max(_head(f, s)[1] for f in frames)] if live else [0.0])
     if hint >= LOOK and ready_so():
         full = max([max(_frame_score(f, c) - T_REVIEW[c] for f in frames) for c in live] or [-1.0]) >= 0
         cat = best_review["cat"] if best_review else max(live, key=lambda c: _agg(frames, c)[0])
         return {"cat": cat, "action": setting(s, cat), "score": hint, "top": top, "child": child, "sure": False, "strong": False, "look": True, "card": bool(best_review) and full}
     return best_review
+
+
+def _head(f, s, c=None):
+    """(part, score) of the first model's surest trained head among the parts that are switched on"""
+    L = [(x, float(f.get("__HV_p_%s__" % x, 0.0))) for x in HEADED if setting(s, x) != "off" and c in (None, x)]
+    return max(L, key=lambda x: x[1]) if L else ("", 0.0)
+
+
+def _behind(f, d, c):
+    """do the trained heads stand behind what the descriptions say? (parts without a head: yes)"""
+    m = lambda x: (float(f.get("__HV_p_%s__" % x, 1.0)) + float(d.get("p_" + x, 1.0))) / 2
+    return m("drugs") >= HEAD_OK if c == "drugs" else max(m("weapon"), m("violence")) >= HEAD_OK if c in ("weapon", "violence", "child_abuse") else True
 
 
 def _gsum(f, s, pre="__HV_"):
@@ -486,9 +525,10 @@ def _so_order(scores, n_images):
     return order
 
 
-async def big_look(bot, med, scores, s):
-    """the big model on the frames with the strongest hints, asked openly. -> (cat, score, two): cat = the part it is sure of (or its best guess), two = both models
-    agree on the summed group with a weapon in it, which counts as two votes. None when it could not run"""
+async def big_look(bot, med, scores, s, lead=""):
+    """both models together, on the frames with the strongest hints. -> (part, score, votes): 2 = both agree, 1 = one of them is sure, 0 = nobody is. None when it could not run.
+    lead = the part the first model is already sure of. Two votes come from: the trained heads of both models · the descriptions of both models with the heads behind
+    them · the summed scores of what people do to people, with a weapon in it and the heads behind them"""
     if not ready_so():
         return None
     try:
@@ -497,10 +537,11 @@ async def big_look(bot, med, scores, s):
     except Exception as exc:  # noqa: BLE001
         log.info("hyper second opinion: media unreadable (%s)", type(exc).__name__)
         return None
-    frames = _frames(scores); order = _so_order(scores, len(images)); live = [c for c in ORDER if setting(s, c) != "off"]
-    hint = lambda f: max([max(float(f.get("__HV_%s__" % c, 0.0)), float(f.get("__HV_t_%s__" % c, 0.0))) for c in live] + [_gsum(f, s)])
-    best = ("", 0.0, False); sure = False
-    need = sorted((_gsum(f, s) for f in frames), reverse=True); base_ok = bool(need) and (need[1] if len(need) > 1 else need[0]) >= G_BASE      # a film: two frames
+    frames = _frames(scores); order = _so_order(scores, len(images)); live = [c for c in ORDER if setting(s, c) != "off"]; film = len(frames) > 1
+    hint = lambda f: max([max(float(f.get("__HV_%s__" % c, 0.0)), float(f.get("__HV_t_%s__" % c, 0.0))) for c in live] + [_gsum(f, s), _head(f, s)[1]])
+    second = lambda L: sorted(L, reverse=True)[1 if film else 0]                    # one frame of a film is never enough
+    base_ok = second([_gsum(f, s) for f in frames]) >= G_BASE
+    best = (lead, 0.0, 1 if lead else 0)
     for i in sorted(range(len(frames)), key=lambda i: -hint(frames[i]))[:SO_FRAMES]:
         if i >= len(order) or order[i] >= len(images):
             continue
@@ -510,26 +551,38 @@ async def big_look(bot, med, scores, s):
             log.warning("hyper second opinion failed: %s", type(exc).__name__)
             return None
         f = frames[i]
-        if float(d.get("tobacco", 0.0)) >= TOBACCO_MAX or float(f.get("__HV_tobacco__", 0.0)) >= TOBACCO_MAX:
-            d["drugs"] = 0.0
+        smoke = float(d.get("tobacco", 0.0)) >= TOBACCO_MAX or float(f.get("__HV_tobacco__", 0.0)) >= TOBACCO_MAX
+        if smoke:                                          # cigarettes, hookah, naswar stay, whatever else is seen
+            d["drugs"] = 0.0; d["p_drugs"] = 0.0
         if max(float(d.get("child", 0.0)), float(f.get("__HV_child__", 0.0))) < .20:          # nobody small in it: then it is violence between grown-ups
             d["violence"] = float(d.get("violence", 0.0)) + float(d.get("child_abuse", 0.0)); d["child_abuse"] = 0.0
-        g = _gsum(d, s, ""); arm = float(d.get("weapon", 0.0)) + float(f.get("__HV_weapon__", 0.0)) >= G_WEAPON
-        if g >= G_SO and arm:
-            c = max((c for c in GROUP if setting(s, c) != "off"), key=lambda c: float(d.get(c, 0.0)) + float(f.get("__HV_%s__" % c, 0.0)))
-            two = base_ok and _gsum(f, s) >= G_BASE
-            if two:
-                return c, g, True
-            if not sure:
-                best, sure = (c, g, False), True
+        for c in sorted((c for c in HEADED if c in live), key=lambda c: -float(d.get("p_" + c, 0.0))):
+            a, b = float(f.get("__HV_p_%s__" % c, 0.0)), float(d.get("p_" + c, 0.0))
+            if c == "drugs" and smoke:
+                continue
+            if a >= HEAD and b >= HEAD and second([float(x.get("__HV_p_%s__" % c, 0.0)) for x in frames]) >= HEAD_FILM:
+                return c, (a + b) / 2, 2
+            if b >= HEAD and best[2] == 0:
+                best = (c, b, 1)
         for c in live:
             v = float(d.get(c, 0.0))
-            if v >= T_SO[c] and (not sure or v > best[1]):
-                best, sure = (c, v, False), True
-            elif not sure and v > best[1]:
-                best = (c, v, False)
+            if v >= T_SO[c]:
+                if c == lead and _behind(f, d, c):
+                    return c, v, 2
+                if best[2] == 0:
+                    best = (c, v, 1)
+            elif best[2] == 0 and v > best[1]:
+                best = (c, v, 0)
+        g = _gsum(d, s, "")
+        if g >= G_SO and float(d.get("weapon", 0.0)) + float(f.get("__HV_weapon__", 0.0)) >= G_WEAPON:
+            c = max((c for c in GROUP if setting(s, c) != "off"), key=lambda c: float(d.get(c, 0.0)) + float(f.get("__HV_%s__" % c, 0.0)))
+            if base_ok and _gsum(f, s) >= G_BASE and _behind(f, d, c):
+                return c, g, 2
+            if best[2] == 0:
+                best = (c, g, 1)
+        if best[0] == lead and lead:
+            best = (lead, max(best[1], float(d.get(lead, 0.0))), 1)
     return best
-
 
 async def second_opinion(bot, med, scores, cat):
     """so400m on the most suspicious frames. -> (confirmed: bool|None, score). None = could not run (keeps the base decision as review)."""
@@ -738,16 +791,15 @@ async def confirm(bot, med, scores, v, s=None):
     """Before any automatic removal: count strong votes. The first model's own sure score is one vote; the second opinion (so400m) another;
     when exactly one is missing, Gemini is asked, and if Gemini cannot answer, Sightengine. -> (confirmed, info for the card)"""
     cat = v["cat"]
-    if s is not None and not v.get("strong"):          # rev 6: ask the big model what IT sees
-        r = await big_look(bot, med, scores, s)
+    if s is not None:                                  # both models, then the online ones
+        r = await big_look(bot, med, scores, s, cat if v.get("strong") else "")
         if r is not None:
-            cat2, sc, two = r
-            ok_ = bool(cat2) and (two or sc >= T_SO.get(cat2, 1.0) or (cat2 in GROUP and sc >= G_SO))
-            info = {"so": sc, "so_ok": ok_, "votes": 2 if two else 1 if ok_ else 0, "seen": cat2 if ok_ else ""}
+            cat2, sc, n = r
+            info = {"so": sc, "so_ok": n >= 2 or (n == 1 and not v.get("strong")), "votes": n, "seen": cat2 if n and cat2 != cat else ""}
             STATS["looked"] = STATS.get("looked", 0) + 1
-            if two:
+            if n >= 2:
                 return True, info
-            if not ok_:
+            if not n:
                 return False, info
             g_ok, g_conf, g_why = await gemini_vote(bot, med, scores, cat2)
             info.update(gem=g_conf, gem_ok=g_ok, gem_why=g_why)
@@ -756,14 +808,10 @@ async def confirm(bot, med, scores, v, s=None):
                 info.update(se=se_sc, se_ok=se_ok, se_why=se_why)
                 g_ok = se_ok
             if g_ok is True:
-                info["votes"] = 2
+                info["votes"] = 2; STATS["confirmed_3"] += 1
                 return True, info
             return False, info
     votes = 1 if v.get("strong") else 0
-    if votes and cat in GROUP and s is not None and ready_so():      # the big model may split the same scene over the related parts
-        r = await big_look(bot, med, scores, s)
-        if r is not None and r[2]:
-            return True, {"so": r[1], "so_ok": True, "votes": 2}
     so_ok, so_sc = await second_opinion(bot, med, scores, cat)
     info = {"so": so_sc, "so_ok": so_ok, "votes": votes + (1 if so_ok is True else 0)}
     if so_ok is True:
@@ -1625,4 +1673,5 @@ def install(app, panel):
         _wrap_media_of()
     except Exception as e:
         panel._log("hyper media_of: %s" % e)
+    _heads()
     threading.Thread(target=_warm, name="hyper-warm", daemon=True).start()
