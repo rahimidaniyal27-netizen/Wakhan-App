@@ -21,9 +21,10 @@ EXPOSED = ("FEMALE_GENITALIA_EXPOSED", "MALE_GENITALIA_EXPOSED", "ANUS_EXPOSED",
            "BUTTOCKS_EXPOSED")
 GRAY_PART = 0.15            # any exposed class at least this sure -> second opinion
 GRAY_WHOLE = 0.20           # whole-image NSFW at least this -> second opinion
-VISION_REV = 2
+VISION_REV = 3
 EVERY_PER_MEDIA = 12        # rev 2: the fast severity model looks at this many frames even when the first look saw nothing
 PARTS_PER_MEDIA = 1         # rev 2: in one picture (first frame) also the five parts: a small bad picture inside a harmless one
+SOFT_HIGH, SOFT_NEED = .55, 5
 PART_WHOLE = .80            # a part this suspicious is shown to the severity model
 PART_HIGH = .85             # and only this sure an answer counts
 STAGE2_PER_MEDIA = 8        # an album/video/sticker gets at most 4 deep checks (its most doubtful frames come first)
@@ -235,7 +236,11 @@ def _wrap_classify():
                 return {"__KNOWN__": 1.0}
         except Exception as exc:  # noqa: BLE001
             log.warning("fingerprint check failed: %s", type(exc).__name__)
-        scores = orig(images, kind, level)
+        _TL.prog = len(images) if kind != "pdf" else 0
+        try:
+            scores = orig(images, kind, level)
+        finally:
+            _TL.prog = 0
         try:
             if verdict(scores, level)[0]:
                 remember(images, scores)
@@ -430,10 +435,13 @@ def verdict(scores, level):
     if not frames:
         hits = frame_hits(scores, level)
         return bool(hits), hits
-    need = min(2, len(frames))                 # one doubtful video frame never punishes on its own
+    total = max(len(frames), getattr(_TL, "prog", 0) or 0)      # nsfw.py asks after every single picture: the first one alone used to count as the whole film
+    need = min(2, total)                       # one doubtful video frame never punishes on its own
     count = {}
     for f in frames:
         for h in set(frame_hits(f, level)):
+            if h == "WHOLE_EXPLICIT" and f.get("__SEV_HIGH__", 0.0) < SOFT_HIGH:
+                h = "WHOLE_SOFT"                    # swimwear and the like: in a film only when it is most of it, not two moments
             count[h] = count.get(h, 0) + 1
-    hits = sorted(h for h, n in count.items() if n >= need)
+    hits = sorted(h for h, n in count.items() if n >= (min(SOFT_NEED, total) if h == "WHOLE_SOFT" else need))
     return bool(hits), hits

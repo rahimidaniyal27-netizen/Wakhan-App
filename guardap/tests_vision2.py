@@ -11,4 +11,6 @@ q = P[0]; real = V._severity; V._quick = lambda im: (.9, .8, .7); V._severity = 
 V._quick = lambda im: (0, 0, 0); full = V._rgb(q).size; run = V._S["marqo"].run; import numpy as np; N = [0]
 def fake(a, b): N[0] += 1; return [np.array([[9., 0.]]) if N[0] > 1 else np.array([[0., 9.]])]
 V._S["marqo"] = types.SimpleNamespace(run=fake); V.begin(); e = V.enrich(q, {}); ok("a bad part inside a harmless picture %s" % e, V.frame_hits(e, 2) == ["PART_EXPLICIT"] and V.frame_hits(e, 1) == []); V._severity = lambda im: (.9, .9, .5); N[0] = 0; V.begin(); ok("an unsure part does not count", V.frame_hits(V.enrich(q, {}), 3) == [])
+soft = {"__WHOLE__": .9, "__SEV_MED__": .95, "__SEV_HIGH__": .1}; hard = dict(soft, __SEV_HIGH__=.9); fr = lambda *L: {"__frames__": list(L)}; V._TL.prog = 24
+ok("film: the first picture alone is not enough", not V.verdict(fr(hard), 3)[0] and V.verdict(fr(hard, hard), 3)[0]); ok("film: two swimwear moments stay, five do not", not V.verdict(fr(soft, soft, soft), 3)[0] and V.verdict(fr(*[soft] * 5), 3)[0]); V._TL.prog = 0; ok("one picture as before", V.verdict(hard, 3)[0] and V.verdict(soft, 3)[0])
 print("\n".join(bad)); print("RESULT vision2: %s (%d pictures)" % ("OK" if not bad else "FAIL", len(P)))

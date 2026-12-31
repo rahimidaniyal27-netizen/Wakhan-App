@@ -18,7 +18,7 @@ Settings per group (g["s"]): hv_gore, hv_violence, hv_child, hv_animal, hv_drugs
 import asyncio, html, io, json, logging, os, re, threading, time
 import numpy as np
 
-HYPER_REV = 7
+HYPER_REV = 8
 log = logging.getLogger("wakhan.hyper")
 APP = {}
 P = None
@@ -28,6 +28,7 @@ TEXT = os.path.join(DIR, "hv_text6.npz")
 MODEL_SO = os.path.join(DIR, "models", "siglip2so.onnx")          # stage 2: SigLIP2 so400m (second opinion before any automatic removal)
 TEXT_SO = os.path.join(DIR, "hv_text6_so.npz")
 T_SO = {"gore": .80, "violence": .85, "child_abuse": .85, "animal_abuse": .90, "drugs": .80, "weapon": .85, "hate": .85, "selfharm": .85}
+SO_FILM = 6                           # of a film the big model sees up to six
 SO_FRAMES = 2                         # the second opinion looks at the 2 most suspicious frames
 GEM_MIN_CONF = .90                    # Gemini vote counts only with this confidence and visible evidence
 SE_MIN = .80                          # Sightengine vote counts from this probability
@@ -542,7 +543,7 @@ async def big_look(bot, med, scores, s, lead=""):
     second = lambda L: sorted(L, reverse=True)[1 if film else 0]                    # one frame of a film is never enough
     base_ok = second([_gsum(f, s) for f in frames]) >= G_BASE
     best = (lead, 0.0, 1 if lead else 0)
-    for i in sorted(range(len(frames)), key=lambda i: -hint(frames[i]))[:SO_FRAMES]:
+    for i in sorted(range(len(frames)), key=lambda i: -hint(frames[i]))[:SO_FILM if film else SO_FRAMES]:
         if i >= len(order) or order[i] >= len(images):
             continue
         try:
@@ -797,8 +798,15 @@ async def confirm(bot, med, scores, v, s=None):
             cat2, sc, n = r
             info = {"so": sc, "so_ok": n >= 2 or (n == 1 and not v.get("strong")), "votes": n, "seen": cat2 if n and cat2 != cat else ""}
             STATS["looked"] = STATS.get("looked", 0) + 1
-            if n >= 2:
+            if n >= 2 and len(_frames(scores)) < 2:
                 return True, info
+            if n >= 2:                                     # a film: its most suspicious pictures were searched for, so a third one has to agree
+                g_ok, g_conf, g_why = await gemini_vote(bot, med, scores, cat2)
+                info.update(gem=g_conf, gem_ok=g_ok, gem_why=g_why)
+                if g_ok is None:
+                    se_ok, se_sc, se_why = await sightengine_vote(bot, med, scores, cat2)
+                    info.update(se=se_sc, se_ok=se_ok, se_why=se_why); g_ok = se_ok
+                return g_ok is True, info
             if not n:
                 return False, info
             g_ok, g_conf, g_why = await gemini_vote(bot, med, scores, cat2)
@@ -1674,4 +1682,9 @@ def install(app, panel):
     except Exception as e:
         panel._log("hyper media_of: %s" % e)
     _heads()
+    try:
+        import wkfilm
+        wkfilm.install()
+    except Exception as e:
+        log.warning("hyper films install: %s", type(e).__name__)
     threading.Thread(target=_warm, name="hyper-warm", daemon=True).start()
