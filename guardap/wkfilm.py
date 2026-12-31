@@ -170,6 +170,8 @@ def install():
     old = R.frames
     if getattr(old, "_wk_film", False):
         return
+    import asyncio, nsfw
+    nsfw.SEM, nsfw.READ_SEM = asyncio.Semaphore(4), asyncio.Semaphore(4)      # were 2: two films at once would have kept every photo waiting
     def frames(path, kind, *a, **k):
         if kind in ("video", "gif"):
             try:
