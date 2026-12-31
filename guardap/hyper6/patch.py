@@ -8,6 +8,7 @@ def edit(f, L):
     open(D + f, "w", encoding="utf-8").write(s)
 edit("wkhyper.py", [
  ("HYPER_REV = 5\n", "HYPER_REV = 6\n"),
+ ('TEXT = os.path.join(DIR, "models", "hv_text.npz")', 'TEXT = os.path.join(DIR, "hv_text6.npz")'), ('TEXT_SO = os.path.join(DIR, "models", "hv_text_so400m.npz")', 'TEXT_SO = os.path.join(DIR, "hv_text6_so.npz")'),
  ('"hv_animal": "review"', '"hv_animal": "delete"'), ('"hv_weapon": "review"', '"hv_weapon": "delete"'),
  ("HV_PER_MEDIA = 6 ", "HV_PER_MEDIA = 12"),
  ("CATS = (\"gore\"", '''LOOK = .25                            # rev 6: from this hint (full frame or crop) the big model looks as well; before, it was only asked from T_REVIEW on
@@ -224,4 +225,4 @@ edit("wmini.py", [("MINI_REV = 42", "MINI_REV = 43"),
  ('"اول «بررسی» بماند تا دقتش روی گروپ تو معلوم شود", "review"', '"زدن و شکنجهٔ حیوان، سگ‌جنگی؛ نه قربانی و شکار", "delete"'),
  ('"گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»", "review"', '"تفنگ، تفنگچه، مرمی. گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»", "delete"'),
  ('        ("hv_gore", "c", "خون و جسد"', '        ("hv_step", "t", "بن پله‌ای", "خون، خشونت و آزار در 7 روز: بار 1 پاک، بار 2 سکوت 1 روز، بار 3 بن", 1),\n        ("hv_gore", "c", "خون و جسد"')])
-for f in ("hv_text.npz", "hv_text_so400m.npz"): shutil.copy(D + "hyper6/" + f, D + "models/" + f)
+shutil.copy(D + "hyper6/hv_text.npz", D + "hv_text6.npz"); shutil.copy(D + "hyper6/hv_text_so400m.npz", D + "hv_text6_so.npz")
