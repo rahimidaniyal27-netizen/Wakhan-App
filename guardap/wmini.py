@@ -2,7 +2,7 @@
 /wk/api/s/... . Every option is a switch or a short choice, saved at once through the same rules as the in-group panel
 (wpanel._apply: undo snapshot + log). Labels come from the server, so Pashto / English groups get them through wi18n.
 Installed from web.py (patch_mini.py: `wmini.install(app, globals())`). Payments and games stay in the old page (/wk/)."""
-MINI_REV = 42
+MINI_REV = 43
 import asyncio
 import contextvars
 import html
@@ -38,12 +38,13 @@ MODEL = [
     ]),
     ("hyper", "هایپر ویژن", "eye", [
         ("hyper", "t", "هایپر ویژن", "خون، خشونت، مواد، اسلحه و… در عکس، ویدیو، گیف و استیکر — روی خود سرور. «پاک+مجازات» = همان مجازات ضد پورن", 1),
+        ("hv_step", "t", "بن پله‌ای", "خون، خشونت و آزار در 7 روز: بار 1 پاک، بار 2 سکوت 1 روز، بار 3 بن", 1),
         ("hv_gore", "c", "خون و جسد", "", "delete", HV_OPTS),
         ("hv_violence", "c", "خشونت و نزاع", "", "delete", HV_OPTS),
         ("hv_drugs", "c", "مواد مخدر", "چرس، تریاک، هیروئین، شیشه، سرنگ — نه سیگار و چلم", "delete", HV_OPTS),
         ("hv_child", "c", "خشونت علیه کودک", "محتوای جنسی کودک همیشه پاک و بن می‌شود، با هشدار به مالک", "punish", HV_OPTS),
-        ("hv_animal", "c", "آزار حیوان", "اول «بررسی» بماند تا دقتش روی گروپ تو معلوم شود", "review", HV_OPTS),
-        ("hv_weapon", "c", "اسلحه", "گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»", "review", HV_OPTS),
+        ("hv_animal", "c", "آزار حیوان", "زدن و شکنجهٔ حیوان، سگ‌جنگی؛ نه قربانی و شکار", "delete", HV_OPTS),
+        ("hv_weapon", "c", "اسلحه", "تفنگ، تفنگچه، مرمی. گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»", "delete", HV_OPTS),
         ("hv_hate", "c", "نماد نفرت و تروریستی", "صلیب شکسته، پرچم داعش، KKK", "delete", HV_OPTS),
         ("hv_selfharm", "c", "خودآزاری", "بی‌سروصدا پاک می‌شود", "delete", HV_OPTS),
         ("hv_stats", "V", "کارنامهٔ 7 روز", "", 0),

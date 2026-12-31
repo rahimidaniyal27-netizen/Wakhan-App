@@ -892,6 +892,10 @@ _LAB = """
 محتوای جنسی کودک|د ماشوم جنسي محتوا|Child sexual content
 محتوای جنسی کودک همیشه پاک و بن می‌شود، با هشدار به مالک|د ماشوم جنسي محتوا تل پاک او بنېږي، مالک ته خبرتیا ځي|Child sexual content is always deleted and banned, with an alert to the owner
 آزار حیوان|د څارویو ځورول|Animal cruelty
+زدن و شکنجهٔ حیوان، سگ‌جنگی؛ نه قربانی و شکار|د حیوان وهل او شکنجه، سپي‌جنګي؛ نه قرباني او ښکار|Beating and torturing animals, dog fights; not slaughter or hunting
+تفنگ، تفنگچه، مرمی. گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»|ټوپک، تمانچه، مرمۍ. د ښکار او نظامي ګروپونه: «کتنه» یا «بند»|Rifles, pistols, ammunition. Hunting and military groups: “Review” or “Off”
+بن پله‌ای|ګام په ګام بن|Step by step ban
+خون، خشونت و آزار در 7 روز: بار 1 پاک، بار 2 سکوت 1 روز، بار 3 بن|وینه، تاوتریخوالی او ځورول په 7 ورځو کې: 1 ځل پاک، 2 ځل 1 ورځ چوپتیا، 3 ځل بن|Blood, violence and cruelty within 7 days: 1st removed, 2nd silent for 1 day, 3rd banned
 اول «بررسی» بماند تا دقتش روی گروپ تو معلوم شود|لومړی دې «کتنه» وي چې ستا په ګروپ کې یې دقت څرګند شي|Keep it on “Review” first to see how accurate it is in your group
 اسلحه|وسله|Weapons
 گروپ‌های شکار و نظامی: «بررسی» یا «خاموش»|د ښکار او نظامي ګروپونه: «کتنه» یا «بند»|Hunting and military groups: “Review” or “Off”
